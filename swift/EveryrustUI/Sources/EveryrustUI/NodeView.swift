@@ -57,6 +57,7 @@ extension EnvironmentValues {
 
 struct NodeView: View {
     let node: UINode
+    @Environment(Engine.self) private var engine
     @Environment(\.multilineTextAlignment) private var textAlignment
 
     var body: some View {
@@ -127,7 +128,20 @@ struct NodeView: View {
             NavigationNodeView(node: node)
         case .screen(let title):
             ScreenNodeView(node: node, title: title)
-        case .tab, .toolbar:
+        case .image(let source, let label, let size):
+            ImageNodeView(source: source, label: label, size: size)
+        case .toggle(let label, let on):
+            Toggle(
+                label,
+                isOn: Binding {
+                    on
+                } set: { value in
+                    guard value != on else { return }
+                    // Rust assumes that the switch shows this until it says otherwise.
+                    node.widget = .toggle(label: label, on: value)
+                    engine.send(node, .toggle(on: value))
+                })
+        case .tab, .toolbar, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
         }
@@ -294,6 +308,8 @@ private struct TabsNodeView: View {
 
 extension EnvironmentValues {
     @Entry fileprivate var isInNavigation = false
+    /// Closes the sheet that the screen is in.
+    @Entry fileprivate var closeSheet: (@MainActor () -> Void)?
 }
 
 private struct NavigationNodeView: View {
@@ -327,6 +343,7 @@ private struct ScreenNodeView: View {
     let node: UINode
     let title: String
     @Environment(\.isInNavigation) private var isInNavigation
+    @Environment(\.closeSheet) private var closeSheet
 
     private var content: UINode? { node.children.first }
     private var actions: [UINode] {
@@ -350,8 +367,96 @@ private struct ScreenNodeView: View {
         }
         .navigationTitle(title)
         .toolbar {
+            if let closeSheet {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark", action: closeSheet)
+                }
+            }
             ToolbarItemGroup(placement: .primaryAction) {
                 ForEach(actions) { NodeView(node: $0) }
+            }
+        }
+        .modifier(SheetModifier(screen: node))
+        .modifier(AlertModifier(screen: node))
+    }
+}
+
+/// Shows the sheet of a screen.
+private struct SheetModifier: ViewModifier {
+    let screen: UINode
+    /// The node itself, so that a sheet that the app has removed can still be drawn
+    /// while it slides away.
+    @State private var shown: UINode?
+    @Environment(Engine.self) private var engine
+
+    private var sheet: UINode? { screen.children.first { $0.widget == .sheet } }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $shown) { sheet in
+                ChildrenView(node: sheet)
+                    .environment(\.isInNavigation, false)
+                    .environment(\.closeSheet) { engine.send(sheet, .close) }
+                    .presentationDetents([.medium, .large])
+            }
+            .onChange(of: sheet, initial: true) { shown = sheet }
+            .onChange(of: shown) {
+                guard shown == nil, let sheet else { return }
+                // The user swiped it away. The app decides, and may keep it.
+                engine.send(sheet, .close)
+                shown = self.sheet
+            }
+    }
+}
+
+/// Shows the alert of a screen.
+private struct AlertModifier: ViewModifier {
+    let screen: UINode
+    /// Stays while the alert fades away.
+    @State private var shown: UINode?
+    @State private var isPresented = false
+    @Environment(Engine.self) private var engine
+
+    private var alert: UINode? {
+        screen.children.first { if case .alert = $0.widget { true } else { false } }
+    }
+
+    private var texts: (title: String, message: String, close: String) {
+        if case .alert(let title, let message, let close) = shown?.widget {
+            (title, message, close)
+        } else {
+            ("", "", "")
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert(texts.title, isPresented: $isPresented, presenting: shown) { alert in
+                ForEach(alert.children) { button($0) }
+                Button(texts.close, role: .cancel) { engine.send(alert, .close) }
+            } message: { _ in
+                if !texts.message.isEmpty { Text(texts.message) }
+            }
+            .onChange(of: alert, initial: true) {
+                if let alert { shown = alert }
+                isPresented = alert != nil
+            }
+            .onChange(of: isPresented) {
+                guard !isPresented else { return }
+                // Every button closes it. The app decides, and may keep it. Look after
+                // the button has sent its event.
+                Task { if alert != nil { isPresented = true } }
+            }
+    }
+
+    @ViewBuilder
+    private func button(_ node: UINode) -> some View {
+        if case .button(let label, _, let style) = node.widget {
+            let press = { engine.send(node, .press) }
+            switch style {
+            case .standard: Button(label, action: press)
+            case .primary: Button(label, action: press).keyboardShortcut(.defaultAction)
+            case .destructive: Button(label, role: .destructive, action: press)
             }
         }
     }

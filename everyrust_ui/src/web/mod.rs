@@ -66,6 +66,29 @@ where
         });
         let runner = Rc::clone(self);
         listen("resize", move |_| runner.resized());
+        for name in ["cancel", "close"] {
+            let runner = Rc::clone(self);
+            listen(name, move |event| runner.closing(&event));
+        }
+    }
+
+    /// The user closes a dialog in a way that the browser has, such as the Escape key.
+    fn closing(self: &Rc<Self>, event: &Event) {
+        let Some(dialog) = target(event).filter(|e| e.tag_name() == "DIALOG") else {
+            return;
+        };
+        // The app decides. A browser can close it anyway, and then sends "close".
+        event.prevent_default();
+        let is_browsers = event.type_() == "close" && !self.dom.borrow().was_closed(&dialog);
+        if event.type_() == "cancel" || is_browsers {
+            self.close(&dialog);
+        }
+    }
+
+    fn close(self: &Rc<Self>, dialog: &Element) {
+        if let Some(id) = dom::id(dialog) {
+            self.send(id, Action::Close);
+        }
     }
 
     fn clicked(self: &Rc<Self>, event: &Event) {
@@ -76,6 +99,10 @@ where
             let screens = self.dom.borrow().screens_above_root();
             if let Some((navigation, depth @ 1..)) = screens {
                 self.send(navigation, Action::Back { depth: depth - 1 });
+            }
+        } else if button.matches(".er-close").is_ok_and(|yes| yes) {
+            if let Ok(Some(dialog)) = button.closest("dialog") {
+                self.close(&dialog);
             }
         } else if button.matches(".er-delete").is_ok_and(|yes| yes) {
             self.delete(&button);
@@ -114,6 +141,16 @@ where
 
     fn typed(self: &Rc<Self>, event: &Event) {
         let Some(field) = target(event) else { return };
+        if let Some(switch) = field
+            .dyn_ref::<HtmlInputElement>()
+            .filter(|input| input.type_() == "checkbox")
+        {
+            if let Some(id) = dom::owner(&field) {
+                let on = switch.checked();
+                self.send(id, Action::Toggle { on });
+            }
+            return;
+        }
         let text = if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
             input.value()
         } else if let Some(area) = field.dyn_ref::<HtmlTextAreaElement>() {
@@ -193,7 +230,8 @@ fn target(event: &Event) -> Option<Element> {
 fn listen(name: &str, handler: impl FnMut(Event) + 'static) {
     let closure = Closure::<dyn FnMut(Event)>::new(handler);
     window()
-        .add_event_listener_with_callback(name, closure.as_ref().unchecked_ref())
+        // Before the page, because some events reach only their own element.
+        .add_event_listener_with_callback_and_bool(name, closure.as_ref().unchecked_ref(), true)
         .expect("the window accepts listeners");
     // The app lives as long as the page.
     closure.forget();

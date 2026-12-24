@@ -292,6 +292,44 @@
                               "gap": "small",
                               "type": "row"
                             }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 33,
+                            "widget": {
+                              "label": "Apples",
+                              "size": {
+                                "height": 9,
+                                "type": "wide",
+                                "width": 16
+                              },
+                              "source": "https://example.com/a.png",
+                              "type": "image"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": false,
+                            "id": 34,
+                            "widget": {
+                              "label": "",
+                              "size": {
+                                "type": "small"
+                              },
+                              "source": "data:image/gif;base64,R0lG",
+                              "type": "image"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 35,
+                            "widget": {
+                              "label": "Gift",
+                              "on": false,
+                              "type": "toggle"
+                            }
                           }
                         ],
                         "fill": true,
@@ -333,7 +371,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 35,
+                    "id": 38,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -343,7 +381,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 36,
+                    "id": 39,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -352,7 +390,7 @@
                   }
                 ],
                 "fill": false,
-                "id": 34,
+                "id": 37,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -361,7 +399,7 @@
               }
             ],
             "fill": false,
-            "id": 33,
+            "id": 36,
             "widget": {
               "icon": "settings",
               "title": "Icons",

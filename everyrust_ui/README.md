@@ -10,7 +10,7 @@ update() → effects → HTTP and storage of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`.
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Alert`.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
@@ -74,6 +74,37 @@ if model.width.is_wide() {
   while the page scrolls.
 - A field that moves to another place in the tree is a new field, so it loses the
   keyboard focus. Its text is in the model and stays.
+
+## Images, switches, sheets and alerts
+
+```rust
+let content = Column::new()
+    .child(Image::new(&tea.photo_url, "A cup of tea").ratio(16, 9))
+    .child(Toggle::new("Gift", model.is_gift, Event::GiftChanged))
+    .child(Button::new("Order", Event::OrderPressed).primary());
+
+let mut screen = Screen::new("Tea", content);
+if model.is_ordering {
+    screen = screen.sheet(Screen::new("Your order", order(model)), Event::OrderClosed);
+}
+if model.is_asking {
+    screen = screen.alert(
+        Alert::new("Empty the cart?", "Keep", Event::AskClosed)
+            .action(Button::new("Empty", Event::CartEmptied).destructive()),
+    );
+}
+```
+
+- **An image** comes from an `https` URL, or from a file in the app with
+  `include_bytes!("../assets/tea.jpg")`. Such files are for a few small images, because
+  each one is sent to the platform whenever a screen with it opens. PNG, JPEG, GIF and
+  WebP work everywhere. GIF and WebP files move only in browsers.
+- **Its size** is `small()`, `medium()`, or all the free width with `ratio(…)`. It has that
+  size before it is loaded, so nothing jumps. An image that can't be loaded stays gray.
+- **A sheet and an alert** are open as long as `view` has them. When the user closes one,
+  the app receives the event, and decides. If it changes nothing, it stays open.
+- Put an alert on the screen that is in front: on the sheet's screen while a sheet is
+  open.
 
 ## Theme
 

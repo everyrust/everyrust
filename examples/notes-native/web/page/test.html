@@ -224,6 +224,62 @@
           await click("Notes");
         });
 
+        await test("shows an image and a switch", async () => {
+          await click("Widgets");
+          const [large, small] = all(".er-image");
+          await until(() => large.complete && large.naturalWidth === 640);
+          const box = large.getBoundingClientRect();
+          same(Math.round((box.width / box.height) * 100), 200);
+          same([large.alt, small.alt], ["Mountains at sunset", ""]);
+          same(small.getBoundingClientRect().width, 48);
+          const toggle = all(".er-switch")[0];
+          same([toggle.labels[0].textContent, toggle.checked], ["Show an image from the internet", false]);
+          toggle.labels[0].click();
+          same([toggle.checked, all(".er-image").length], [true, 3]);
+          toggle.click();
+          same([toggle.checked, all(".er-image").length], [false, 2]);
+        });
+
+        await test("opens a sheet, and closes it in every way", async () => {
+          const dialogs = () => all("dialog");
+          const cancel = () =>
+            dialogs()[0].dispatchEvent(new (frame.contentWindow.Event)("cancel", { cancelable: true }));
+          for (const close of [() => button("Close").click(), cancel, () => dialogs()[0].close()]) {
+            button("Say hello").focus();
+            button("Say hello").click();
+            same([dialogs().length, dialogs()[0].matches(":modal")], [1, true]);
+            // As high as its content.
+            same(dialogs()[0].offsetHeight < 400, true);
+            close();
+            await until(() => dialogs().length === 0);
+            same(page().activeElement === button("Say hello"), true);
+          }
+        });
+
+        await test("closes a sheet and opens an alert at once", async () => {
+          button("Say hello").click();
+          const [field] = fields().filter((f) => f.closest("dialog"));
+          type(field, "Tashi");
+          same(page().activeElement === field, true);
+          button("Send").click();
+          same(all("dialog").length, 1);
+          same(texts("dialog h2"), ["Hello, Tashi!"]);
+          button("OK").click();
+          same(all("dialog").length, 0);
+        });
+
+        await test("an alert does what its button says", async () => {
+          all(".er-switch")[0].click();
+          button("Reset").click();
+          same(texts("dialog p"), ["Your notes stay as they are."]);
+          button("Cancel").click();
+          same(all(".er-switch")[0].checked, true);
+          button("Reset").click();
+          all("dialog .er-destructive")[0].click();
+          same([all("dialog").length, all(".er-switch")[0].checked], [0, false]);
+          await click("Notes");
+        });
+
         await test("never replaces notes that it can't read", async () => {
           const open = () =>
             new Promise((done, fail) => {

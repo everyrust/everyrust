@@ -30,4 +30,5 @@ a web server to `target/web/site`; leave out `test.html`, which has the browser 
 
 In a wide window, such as on a tablet, the list and the open note are next to each other.
 
-The "10,000 rows" tab is there to try a long list.
+The "10,000 rows" tab is there to try a long list, and the "Widgets" tab to try images, a
+switch, a sheet and alerts.

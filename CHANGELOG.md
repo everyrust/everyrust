@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `Image`, `Toggle` and `Alert` to `everyrust_ui`, and `Screen::sheet` and
+  `Screen::alert`.
 - Added `Theme` to `everyrust_ui`: an accent colour and the corners of buttons, with
   exceptions for a platform. `export_app!` now has names for its settings.
 - Added the command `everyrust new`, which creates an app for iOS, Android and the web, and

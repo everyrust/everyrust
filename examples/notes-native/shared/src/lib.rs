@@ -29,6 +29,14 @@ pub enum Event {
     IdeaPressed(u32),
     IdeaReceived(u32, http::Result<Response<String>>),
     FilterChanged(String),
+    InternetToggled(bool),
+    GreetPressed,
+    NameChanged(String),
+    GreetClosed,
+    GreetingSent,
+    ResetPressed,
+    ResetConfirmed,
+    AlertClosed,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -56,6 +64,21 @@ pub struct Model {
     open: Option<u32>,
     idea: Idea,
     filter: String,
+    demo: Demo,
+}
+
+/// The "Widgets" tab. It is not kept on the device.
+#[derive(Default)]
+struct Demo {
+    internet: bool,
+    name: String,
+    is_greeting: bool,
+    alert: Option<DemoAlert>,
+}
+
+enum DemoAlert {
+    Hello,
+    Reset,
 }
 
 /// The request for an idea, for the open note.
@@ -221,6 +244,17 @@ impl App for Notes {
                 }
             }
             Event::FilterChanged(filter) => model.filter = filter,
+            Event::InternetToggled(on) => model.demo.internet = on,
+            Event::GreetPressed => model.demo.is_greeting = true,
+            Event::NameChanged(name) => model.demo.name = name,
+            Event::GreetClosed => model.demo.is_greeting = false,
+            Event::GreetingSent => {
+                model.demo.is_greeting = false;
+                model.demo.alert = Some(DemoAlert::Hello);
+            }
+            Event::ResetPressed => model.demo.alert = Some(DemoAlert::Reset),
+            Event::ResetConfirmed => model.demo = Demo::default(),
+            Event::AlertClosed => model.demo.alert = None,
         }
         render()
     }
@@ -229,6 +263,7 @@ impl App for Notes {
         Tabs::new(model.tab, Event::TabSelected)
             .tab("Notes", IconName::Note, notes(model))
             .tab("10,000 rows", IconName::List, long_list(model))
+            .tab("Widgets", IconName::Settings, widgets(&model.demo))
             .into()
     }
 }
@@ -333,6 +368,52 @@ fn long_list(model: &Model) -> Navigation<Event> {
         ),
         |_| Event::WentBack,
     )
+}
+
+/// Loaded only when the user asks for it.
+const INTERNET_IMAGE: &str = "https://avatars.githubusercontent.com/u/9919?s=200";
+
+fn widgets(demo: &Demo) -> Screen<Event> {
+    let mountains = include_bytes!("../assets/mountains.png");
+    let mut content = Column::new()
+        .child(Image::new(mountains, "Mountains at sunset").ratio(2, 1))
+        .child(
+            Row::new()
+                .child(Image::new(mountains, "").small())
+                .child(Text::new("The same image, small").fill()),
+        )
+        .child(Toggle::new(
+            "Show an image from the internet",
+            demo.internet,
+            Event::InternetToggled,
+        ));
+    if demo.internet {
+        content = content.child(Image::new(INTERNET_IMAGE, "The GitHub logo").medium());
+    }
+    let content = content
+        .child(Button::new("Say hello", Event::GreetPressed).primary())
+        .child(Button::new("Reset", Event::ResetPressed).destructive());
+
+    let mut screen = Screen::new("Widgets", content);
+    if demo.is_greeting {
+        let form = Column::new()
+            .child(TextField::new("Your name", &demo.name, Event::NameChanged))
+            .child(Button::new("Send", Event::GreetingSent).primary());
+        screen = screen.sheet(Screen::new("Say hello", form), Event::GreetClosed);
+    }
+    match demo.alert {
+        Some(DemoAlert::Hello) => screen.alert(Alert::new(
+            format!("Hello, {}!", demo.name),
+            "OK",
+            Event::AlertClosed,
+        )),
+        Some(DemoAlert::Reset) => screen.alert(
+            Alert::new("Reset this tab?", "Cancel", Event::AlertClosed)
+                .message("Your notes stay as they are.")
+                .action(Button::new("Reset", Event::ResetConfirmed).destructive()),
+        ),
+        None => screen,
+    }
 }
 
 #[cfg(test)]

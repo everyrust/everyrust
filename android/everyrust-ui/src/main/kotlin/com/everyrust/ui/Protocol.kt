@@ -56,6 +56,31 @@ internal sealed interface Widget {
     @Serializable @SerialName("screen") data class Screen(val title: String) : Widget
 
     @Serializable @SerialName("toolbar") data object Toolbar : Widget
+
+    @Serializable
+    @SerialName("image")
+    data class Image(val source: String, val label: String, val size: ImageSize) : Widget
+
+    @Serializable
+    @SerialName("toggle")
+    data class Toggle(val label: String, val on: Boolean) : Widget
+
+    @Serializable @SerialName("sheet") data object Sheet : Widget
+
+    @Serializable
+    @SerialName("alert")
+    data class Alert(val title: String, val message: String, val close: String) : Widget
+}
+
+@Serializable
+internal sealed interface ImageSize {
+    @Serializable @SerialName("small") data object Small : ImageSize
+
+    @Serializable @SerialName("medium") data object Medium : ImageSize
+
+    @Serializable
+    @SerialName("wide")
+    data class Wide(val width: Int, val height: Int) : ImageSize
 }
 
 @Serializable
@@ -242,4 +267,8 @@ internal sealed interface Action {
     @Serializable @SerialName("delete") data class Delete(val row: Long) : Action
 
     @Serializable @SerialName("resize") data class Resize(val width: Int) : Action
+
+    @Serializable @SerialName("toggle") data class Toggle(val on: Boolean) : Action
+
+    @Serializable @SerialName("close") data object Close : Action
 }

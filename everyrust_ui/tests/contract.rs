@@ -72,7 +72,10 @@ impl App for Gallery {
             .child(Button::new("Save", Change).primary().icon(IconName::Edit))
             .child(Button::new("Delete", Change).destructive())
             .child(Button::new("Open", Change).content(Text::new("Content")))
-            .child(price);
+            .child(price)
+            .child(Image::new("https://example.com/a.png", "Apples").ratio(16, 9))
+            .child(Image::new(b"GIF", "").small())
+            .child(Toggle::new("Gift", model.changed, |_| Change));
         Tabs::new(0, |_| Change)
             .tab(
                 "List",
@@ -82,7 +85,20 @@ impl App for Gallery {
                         .toolbar(Button::new("Add", Change).icon(IconName::Add)),
                     |_| Change,
                 )
-                .push("form", Screen::new("Form", form)),
+                .push(
+                    "form",
+                    if model.changed {
+                        Screen::new("Form", form)
+                            .sheet(Screen::new("Help", Text::new("How to")), Change)
+                            .alert(
+                                Alert::new("Delete it?", "Keep", Change)
+                                    .message("For ever.")
+                                    .action(Button::new("Delete", Change).destructive()),
+                            )
+                    } else {
+                        Screen::new("Form", form)
+                    },
+                ),
             )
             .tab(
                 "Icons",
@@ -140,6 +156,8 @@ fn events_from_the_renderer_can_be_read() {
             Action::Back { depth: 1 },
             Action::Delete { row: 9 },
             Action::Resize { width: 834 },
+            Action::Toggle { on: true },
+            Action::Close,
         ]
     );
 }

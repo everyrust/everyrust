@@ -97,6 +97,33 @@ struct EngineTests {
         #expect(price.children.map(\.fill) == [true, false])
     }
 
+    @Test func readsImagesTogglesSheetsAndAlerts() {
+        let engine = Engine(transport: transport)
+        func has(_ widget: Widget) -> Bool { engine.root!.first { $0 == widget } != nil }
+        #expect(
+            has(
+                .image(
+                    source: "https://example.com/a.png", label: "Apples",
+                    size: .wide(width: 16, height: 9))))
+        #expect(has(.image(source: "data:image/gif;base64,R0lG", label: "", size: .small)))
+        #expect(has(.toggle(label: "Gift", on: false)))
+        #expect(!has(.sheet))
+
+        engine.send(engine.root!, .press)
+
+        #expect(has(.toggle(label: "Gift", on: true)))
+        #expect(has(.sheet))
+        #expect(has(.alert(title: "Delete it?", message: "For ever.", close: "Keep")))
+    }
+
+    @Test func loadsAnImageThatIsAPartOfTheApp() async {
+        let pixel =
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        #expect(await ImageLoader.shared.image(pixel)?.image.width == 1)
+        #expect(await ImageLoader.shared.image("data:image/png;base64,AAAA") == nil)
+        #expect(await ImageLoader.shared.image("not a url") == nil)
+    }
+
     @Test func aRejectedEventIsNotAFailure() {
         let engine = Engine(transport: transport)
         transport.reply = #"{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"#
@@ -114,7 +141,7 @@ struct EngineTests {
     @Test func eventsMatchTheFixtureThatRustReads() throws {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
-            .resize(width: 834),
+            .resize(width: 834), .toggle(on: true), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray

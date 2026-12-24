@@ -1,6 +1,8 @@
+use std::borrow::Cow;
 use std::fmt;
 
-use serde::Serialize;
+use base64::{Engine, prelude::BASE64_STANDARD};
+use serde::{Serialize, Serializer};
 
 /// What a node is, and everything a renderer needs to know to draw it.
 ///
@@ -60,6 +62,103 @@ pub enum Widget {
     },
     /// The actions of the [`Widget::Screen`] that contains it.
     Toolbar,
+    Image {
+        source: ImageSource,
+        label: String,
+        size: ImageSize,
+    },
+    Toggle {
+        label: String,
+        on: bool,
+    },
+    /// In front of the [`Widget::Screen`] that contains it. Its child is a screen.
+    Sheet,
+    /// In front of the [`Widget::Screen`] that contains it. Its children are buttons.
+    Alert {
+        title: String,
+        message: String,
+        /// The label of the button that only closes the alert.
+        close: String,
+    },
+}
+
+/// Where an [`Image`] comes from. In JSON it is a URL in both cases.
+#[derive(Clone, PartialEq, Eq)]
+pub enum ImageSource {
+    Url(String),
+    /// A PNG, JPEG, GIF or WebP file that is a part of the app.
+    Embedded(&'static [u8]),
+}
+
+impl ImageSource {
+    pub(crate) fn url(&self) -> Cow<'_, str> {
+        match self {
+            Self::Url(url) => url.into(),
+            Self::Embedded(bytes) => {
+                let kind = match bytes {
+                    [0xFF, 0xD8, ..] => "jpeg",
+                    [b'G', b'I', b'F', ..] => "gif",
+                    [b'R', b'I', b'F', b'F', ..] => "webp",
+                    _ => "png",
+                };
+                let data = BASE64_STANDARD.encode(bytes);
+                format!("data:image/{kind};base64,{data}").into()
+            }
+        }
+    }
+}
+
+impl fmt::Debug for ImageSource {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Url(url) => f.debug_tuple("Url").field(url).finish(),
+            Self::Embedded(bytes) => write!(f, "Embedded({} bytes)", bytes.len()),
+        }
+    }
+}
+
+impl Serialize for ImageSource {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.url())
+    }
+}
+
+impl From<&str> for ImageSource {
+    fn from(url: &str) -> Self {
+        Self::Url(url.into())
+    }
+}
+
+impl From<&String> for ImageSource {
+    fn from(url: &String) -> Self {
+        Self::Url(url.into())
+    }
+}
+
+impl From<String> for ImageSource {
+    fn from(url: String) -> Self {
+        Self::Url(url)
+    }
+}
+
+/// For `include_bytes!`.
+impl<const N: usize> From<&'static [u8; N]> for ImageSource {
+    fn from(file: &'static [u8; N]) -> Self {
+        Self::Embedded(file)
+    }
+}
+
+/// How much room an [`Image`] has. It is the same before the image is loaded, so that
+/// nothing jumps.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum ImageSize {
+    /// A small square, for a row of a list.
+    Small,
+    /// A square.
+    Medium,
+    /// All the free width, and as high as `width` to `height` makes it.
+    Wide { width: u16, height: u16 },
 }
 
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -130,6 +229,8 @@ pub(crate) enum Handler<Event> {
     Select(With<usize, Event>),
     Back(With<usize, Event>),
     Delete(With<String, Event>),
+    Toggle(With<bool, Event>),
+    Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
 
 /// One element of the UI tree.
@@ -198,7 +299,7 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`List`] and a button with content always do.
+    /// fills. A [`TextField`], a [`Toggle`], a wide [`Image`], a [`List`] and a button with content always do.
     fn fill(self) -> Node<Event> {
         let mut node = self.into();
         node.fill = true;
@@ -273,6 +374,170 @@ impl<Event> From<Icon> for Node<Event> {
             name: icon.name,
             label: icon.label,
         })
+    }
+}
+
+/// A picture, cropped to its [size](ImageSize).
+#[derive(Debug, Clone)]
+pub struct Image {
+    source: ImageSource,
+    label: String,
+    size: ImageSize,
+}
+
+impl Image {
+    /// `source` is an `https` URL, or `include_bytes!` of a file that is a part of the
+    /// app. `label` is what assistive technology reads. Leave it empty if the image is
+    /// only decoration.
+    pub fn new(source: impl Into<ImageSource>, label: impl Into<String>) -> Self {
+        Self {
+            source: source.into(),
+            label: label.into(),
+            size: ImageSize::Wide {
+                width: 3,
+                height: 2,
+            },
+        }
+    }
+
+    /// A small square, for a row of a list.
+    #[must_use]
+    pub const fn small(mut self) -> Self {
+        self.size = ImageSize::Small;
+        self
+    }
+
+    /// A square.
+    #[must_use]
+    pub const fn medium(mut self) -> Self {
+        self.size = ImageSize::Medium;
+        self
+    }
+
+    /// All the free width, in this shape. The default is `ratio(3, 2)`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a number is 0.
+    #[must_use]
+    pub const fn ratio(mut self, width: u16, height: u16) -> Self {
+        assert!(
+            width > 0 && height > 0,
+            "an image needs a width and a height"
+        );
+        self.size = ImageSize::Wide { width, height };
+        self
+    }
+}
+
+impl<Event> From<Image> for Node<Event> {
+    fn from(image: Image) -> Self {
+        let mut node = Self::new(Widget::Image {
+            source: image.source,
+            label: image.label,
+            size: image.size,
+        });
+        node.fill = matches!(image.size, ImageSize::Wide { .. });
+        node
+    }
+}
+
+/// A switch that is on or off, with its label.
+pub struct Toggle<Event> {
+    label: String,
+    on: bool,
+    on_change: With<bool, Event>,
+}
+
+impl<Event> Toggle<Event> {
+    /// A switch that always shows `on`. `on_change` receives what the user wants.
+    pub fn new(
+        label: impl Into<String>,
+        on: bool,
+        on_change: impl Fn(bool) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            on,
+            on_change: Box::new(on_change),
+        }
+    }
+}
+
+impl<Event> From<Toggle<Event>> for Node<Event> {
+    fn from(toggle: Toggle<Event>) -> Self {
+        let mut node = Self::new(Widget::Toggle {
+            label: toggle.label,
+            on: toggle.on,
+        });
+        node.handler = Some(Handler::Toggle(toggle.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// A question or a message in front of a [`Screen`]. See [`Screen::alert`].
+///
+/// It is open as long as the app's view has it, so the app has to stop showing it after
+/// each of its events.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { Kept, Deleted }
+/// # let alert =
+/// Alert::new("Delete this note?", "Keep", Event::Kept)
+///     .message("You can't get it back.")
+///     .action(Button::new("Delete", Event::Deleted).destructive())
+/// # ;
+/// ```
+pub struct Alert<Event> {
+    title: String,
+    message: String,
+    close: String,
+    on_close: Event,
+    actions: Vec<Node<Event>>,
+}
+
+impl<Event> Alert<Event> {
+    /// `close` is the label of a button that is always there, such as "OK" or "Cancel".
+    pub fn new(title: impl Into<String>, close: impl Into<String>, on_close: Event) -> Self {
+        Self {
+            title: title.into(),
+            message: String::new(),
+            close: close.into(),
+            on_close,
+            actions: Vec::new(),
+        }
+    }
+
+    #[must_use]
+    pub fn message(mut self, message: impl Into<String>) -> Self {
+        self.message = message.into();
+        self
+    }
+
+    /// Add another button. One or two are enough for a question.
+    #[must_use]
+    pub fn action(mut self, button: Button<Event>) -> Self
+    where
+        Event: Clone + Send + Sync + 'static,
+    {
+        self.actions.push(button.into());
+        self
+    }
+}
+
+impl<Event: Clone + Send + Sync + 'static> From<Alert<Event>> for Node<Event> {
+    fn from(alert: Alert<Event>) -> Self {
+        let event = alert.on_close;
+        let mut node = Self::new(Widget::Alert {
+            title: alert.title,
+            message: alert.message,
+            close: alert.close,
+        });
+        node.handler = Some(Handler::Close(Box::new(move || event.clone())));
+        node.children = alert.actions;
+        node
     }
 }
 
@@ -577,6 +842,8 @@ pub struct Screen<Event> {
     title: String,
     toolbar: Vec<Node<Event>>,
     content: Node<Event>,
+    sheet: Option<Node<Event>>,
+    alert: Option<Node<Event>>,
 }
 
 impl<Event> Screen<Event> {
@@ -585,6 +852,8 @@ impl<Event> Screen<Event> {
             title: title.into(),
             toolbar: Vec::new(),
             content: content.into(),
+            sheet: None,
+            alert: None,
         }
     }
 
@@ -594,6 +863,32 @@ impl<Event> Screen<Event> {
         Event: Clone + Send + Sync + 'static,
     {
         self.toolbar.push(button.into());
+        self
+    }
+
+    /// Show another screen in front of this one, for a short task.
+    ///
+    /// It is open as long as the app's view has it. The user can close it with a button
+    /// or a gesture of the platform, and the app then receives `on_close`.
+    #[must_use]
+    pub fn sheet(mut self, screen: Self, on_close: Event) -> Self
+    where
+        Event: Clone + Send + Sync + 'static,
+    {
+        let mut sheet = Node::new(Widget::Sheet);
+        sheet.handler = Some(Handler::Close(Box::new(move || on_close.clone())));
+        sheet.children.push(screen.into());
+        self.sheet = Some(sheet);
+        self
+    }
+
+    /// Ask the user something, or tell them, before they can go on.
+    #[must_use]
+    pub fn alert(mut self, alert: Alert<Event>) -> Self
+    where
+        Event: Clone + Send + Sync + 'static,
+    {
+        self.alert = Some(alert.into());
         self
     }
 }
@@ -609,6 +904,8 @@ impl<Event> From<Screen<Event>> for Node<Event> {
             toolbar.children = screen.toolbar;
             node.children.push(toolbar);
         }
+        node.children.extend(screen.sheet);
+        node.children.extend(screen.alert);
         node
     }
 }

@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 38,
+            "id": 41,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 39,
+            "id": 42,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 37,
+        "id": 40,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 37,
+      "before": 40,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -88,6 +88,78 @@
         "type": "text",
         "value": "Price"
       }
+    },
+    {
+      "fill": true,
+      "id": 35,
+      "op": "update",
+      "widget": {
+        "label": "Gift",
+        "on": true,
+        "type": "toggle"
+      }
+    },
+    {
+      "before": null,
+      "node": {
+        "children": [
+          {
+            "children": [],
+            "fill": false,
+            "id": 47,
+            "widget": {
+              "icon": null,
+              "label": "Delete",
+              "style": "destructive",
+              "type": "button"
+            }
+          }
+        ],
+        "fill": false,
+        "id": 46,
+        "widget": {
+          "close": "Keep",
+          "message": "For ever.",
+          "title": "Delete it?",
+          "type": "alert"
+        }
+      },
+      "op": "insert",
+      "parent": 20
+    },
+    {
+      "before": 46,
+      "node": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [],
+                "fill": false,
+                "id": 45,
+                "widget": {
+                  "style": "body",
+                  "type": "text",
+                  "value": "How to"
+                }
+              }
+            ],
+            "fill": false,
+            "id": 44,
+            "widget": {
+              "title": "Help",
+              "type": "screen"
+            }
+          }
+        ],
+        "fill": false,
+        "id": 43,
+        "widget": {
+          "type": "sheet"
+        }
+      },
+      "op": "insert",
+      "parent": 20
     }
   ]
 }

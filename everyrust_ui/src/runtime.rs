@@ -39,6 +39,10 @@ pub enum Action {
     Back { depth: usize },
     /// The user deleted the row with the id `row`.
     Delete { row: NodeId },
+    /// The switch is now on or off.
+    Toggle { on: bool },
+    /// The user wants to close a sheet or an alert.
+    Close,
     /// The window is now this wide. The renderer sends it to the root node, and
     /// [`Host`](crate::Host) handles it.
     Resize { width: u32 },
@@ -168,6 +172,13 @@ where
                 }
                 event(index)
             }
+            (Some(Handler::Toggle(event)), Action::Toggle { on }) => {
+                if let Widget::Toggle { on: shown, .. } = &mut node.widget {
+                    *shown = on;
+                }
+                event(on)
+            }
+            (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),
             (Some(Handler::Delete(event)), Action::Delete { row }) => {
                 let key = node
@@ -281,6 +292,38 @@ mod tests {
                 fill: false,
             }]
         );
+    }
+
+    #[test]
+    fn a_switch_the_app_refuses_is_switched_back() {
+        #[derive(Default)]
+        struct Refuses;
+        impl App for Refuses {
+            type Event = bool;
+            type Model = ();
+            type ViewModel = Node<bool>;
+            type Effect = UiEffect;
+            fn update(&self, _: bool, (): &mut ()) -> Command<UiEffect, bool> {
+                render()
+            }
+            fn view(&self, (): &()) -> Node<bool> {
+                crate::Toggle::new("Wi-Fi", false, |on| on).into()
+            }
+        }
+        let mut ui = UiRuntime::<Refuses>::default();
+        ui.start();
+        let event = UiEvent {
+            node: 1,
+            action: Action::Toggle { on: true },
+        };
+        let patches = ui.dispatch(event).unwrap().patches;
+        assert!(matches!(
+            &patches[..],
+            [Patch::Update {
+                widget: Widget::Toggle { on: false, .. },
+                ..
+            }]
+        ));
     }
 
     #[test]

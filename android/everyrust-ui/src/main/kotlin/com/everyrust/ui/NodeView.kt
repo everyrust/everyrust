@@ -2,6 +2,7 @@
 
 package com.everyrust.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,16 +10,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +35,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
@@ -48,25 +55,33 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -79,6 +94,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine") }
@@ -133,7 +149,11 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Tabs -> TabsView(node, widget.selected, modifier)
         is Widget.Navigation -> NavigationView(node, modifier)
         is Widget.Screen -> ScreenView(node, widget.title, modifier)
+        is Widget.Image -> ImageView(widget, modifier)
+        is Widget.Toggle -> ToggleView(node, widget, modifier)
         // Their parents draw these.
+        is Widget.Sheet,
+        is Widget.Alert,
         is Widget.Tab,
         is Widget.Toolbar -> node.children.forEach { NodeView(it, modifier) }
     }
@@ -234,6 +254,44 @@ private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modi
         label = { Text(widget.label) },
         singleLine = !widget.multiline,
         minLines = if (widget.multiline) 3 else 1,
+    )
+}
+
+@Composable
+private fun ToggleView(node: UiNode, widget: Widget.Toggle, modifier: Modifier) {
+    val engine = LocalEngine.current
+    // The label belongs to the switch, for touches and for screen readers.
+    Row(
+        modifier.heightIn(min = 48.dp).toggleable(widget.on, role = Role.Switch) { on ->
+            // Rust assumes that the switch shows this until it says otherwise.
+            node.widget = widget.copy(on = on)
+            engine.send(node, Action.Toggle(on))
+        },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(widget.on, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun ImageView(widget: Widget.Image, modifier: Modifier) {
+    val size =
+        when (val size = widget.size) {
+            ImageSize.Small -> Modifier.size(48.dp)
+            ImageSize.Medium -> Modifier.size(96.dp)
+            is ImageSize.Wide -> Modifier.aspectRatio(size.width.toFloat() / size.height)
+        }
+    AsyncImage(
+        model = widget.source,
+        contentDescription = widget.label.ifEmpty { null },
+        modifier =
+            modifier
+                .then(size)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentScale = ContentScale.Crop,
     )
 }
 
@@ -430,6 +488,84 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
                 NodeView(content, body.verticalScroll(rememberScrollState()).padding(Margin))
         }
     }
+    InFrontOf(node)
+}
+
+/** The sheet and the alert of a screen. */
+@Composable
+private fun InFrontOf(screen: UiNode) {
+    SheetView(screen, screen.children.firstOrNull { it.widget == Widget.Sheet })
+    screen.children
+        .firstOrNull { it.widget is Widget.Alert }
+        ?.let { AlertView(it, it.widget as Widget.Alert) }
+}
+
+@Composable
+private fun SheetView(screen: UiNode, sheet: UiNode?) {
+    val engine = LocalEngine.current
+    val scope = rememberCoroutineScope()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // The node itself, so that a sheet that the app has removed can still be drawn while
+    // it slides away.
+    var shown by remember { mutableStateOf(sheet) }
+    LaunchedEffect(sheet) {
+        try {
+            if (sheet == null && shown != null) state.hide()
+        } finally {
+            shown = sheet
+        }
+    }
+    val node = shown ?: return
+    ModalBottomSheet(
+        onDismissRequest = {
+            if (node in screen.children) engine.send(node, Action.Close)
+            // The app decides, and may have kept it.
+            if (node in screen.children) scope.launch { state.show() }
+        },
+        sheetState = state,
+    ) {
+        node.children.firstOrNull()?.let { SheetScreen(it) }
+    }
+}
+
+/** A sheet has a title and actions like a screen, but no bar of its own. */
+@Composable
+private fun ColumnScope.SheetScreen(screen: UiNode) {
+    val title = (screen.widget as? Widget.Screen)?.title ?: return
+    val content = screen.children.firstOrNull() ?: return
+    val actions = screen.children.firstOrNull { it.widget == Widget.Toolbar }?.children.orEmpty()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Margin),
+        horizontalArrangement = Arrangement.spacedBy(Spacing),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+        )
+        actions.forEach { ToolbarButton(it) }
+    }
+    val body = Modifier.weight(1f, fill = false).imePadding()
+    if (content.scrollsItself) {
+        NodeView(content, body)
+    } else {
+        NodeView(content, body.verticalScroll(rememberScrollState()).padding(Margin))
+    }
+    InFrontOf(screen)
+}
+
+@Composable
+private fun AlertView(node: UiNode, widget: Widget.Alert) {
+    val engine = LocalEngine.current
+    val close = { engine.send(node, Action.Close) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(widget.title) },
+        text = if (widget.message.isEmpty()) null else ({ Text(widget.message) }),
+        dismissButton = { TextButton(close) { Text(widget.close) } },
+        confirmButton = { node.children.forEach { NodeView(it) } },
+    )
 }
 
 @Composable
@@ -457,7 +593,9 @@ private fun MainButton(node: UiNode) {
             shape = shape ?: FloatingActionButtonDefaults.extendedFabShape,
         ) { Text(widget.label) }
     } else {
-        FloatingActionButton(press, shape = shape ?: FloatingActionButtonDefaults.shape) { Icon(widget.icon.vector(), widget.label) }
+        FloatingActionButton(press, shape = shape ?: FloatingActionButtonDefaults.shape) {
+            Icon(widget.icon.vector(), widget.label)
+        }
     }
 }
 

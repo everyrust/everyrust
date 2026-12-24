@@ -4,9 +4,11 @@ import java.io.File
 import kotlin.system.measureTimeMillis
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Uses fixtures that the Rust tests in `everyrust_ui/tests/contract.rs` hold up to date. */
@@ -87,6 +89,24 @@ class EngineTest {
     }
 
     @Test
+    fun readsImagesTogglesSheetsAndAlerts() {
+        val engine = Engine(Replies(fixture("start"), fixture("change")))
+        fun has(widget: Widget) = engine.root!!.first { it == widget } != null
+        assertTrue(
+            has(Widget.Image("https://example.com/a.png", "Apples", ImageSize.Wide(16, 9)))
+        )
+        assertTrue(has(Widget.Image("data:image/gif;base64,R0lG", "", ImageSize.Small)))
+        assertTrue(has(Widget.Toggle("Gift", false)))
+        assertFalse(has(Widget.Sheet))
+
+        engine.send(engine.root!!, Action.Press)
+
+        assertTrue(has(Widget.Toggle("Gift", true)))
+        assertTrue(has(Widget.Sheet))
+        assertTrue(has(Widget.Alert("Delete it?", "For ever.", "Keep")))
+    }
+
+    @Test
     fun aRejectedEventIsNotAFailure() {
         val reply = """{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"""
         val engine = Engine(Replies(fixture("start"), reply))
@@ -112,6 +132,8 @@ class EngineTest {
                 Action.Back(1),
                 Action.Delete(9),
                 Action.Resize(834),
+                Action.Toggle(true),
+                Action.Close,
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })
         assertEquals(

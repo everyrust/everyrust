@@ -4,12 +4,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use wasm_bindgen::JsCast;
 use web_sys::{
-    Document, Element, FocusOptions, HtmlElement, HtmlInputElement, HtmlTextAreaElement,
+    Document, Element, FocusOptions, HtmlDialogElement, HtmlElement, HtmlInputElement,
+    HtmlTextAreaElement,
 };
 
 use super::window;
 use crate::{
-    Align, ButtonStyle, Corners, Gap, IconName, NodeId, Patch, TextStyle, Theme, Widget, WireNode,
+    Align, ButtonStyle, Corners, Gap, IconName, ImageSize, NodeId, Patch, TextStyle, Theme, Widget,
+    WireNode,
 };
 
 const ID: &str = "data-id";
@@ -36,6 +38,7 @@ pub struct Dom {
     views: HashMap<NodeId, View>,
     tabs: BTreeSet<NodeId>,
     navigations: BTreeSet<NodeId>,
+    dialogs: BTreeSet<NodeId>,
     places: HashMap<NodeId, Place>,
 }
 
@@ -108,6 +111,7 @@ impl Dom {
             views: HashMap::new(),
             tabs: BTreeSet::new(),
             navigations: BTreeSet::new(),
+            dialogs: BTreeSet::new(),
             places: HashMap::new(),
         };
         dom.style.set_text_content(Some(STYLE));
@@ -168,6 +172,7 @@ impl Dom {
         }
         self.show_tabs();
         self.show_navigations();
+        self.show_dialogs();
         self.arrive(before);
     }
 
@@ -211,7 +216,9 @@ impl Dom {
         let view = self.view(parent);
         match (&view.widget, child) {
             (Widget::Screen { .. }, Widget::Toolbar) => part(&view.element, "er-header"),
+            (Widget::Screen { .. }, Widget::Sheet | Widget::Alert { .. }) => view.element.clone(),
             (Widget::Screen { .. }, _) => part(&view.element, "er-body"),
+            (Widget::Alert { .. }, _) => part(&view.element, "er-actions"),
             (Widget::Tabs { .. }, _) => part(&view.element, "er-panels"),
             _ => view.element.clone(),
         }
@@ -260,6 +267,9 @@ impl Dom {
             Widget::Navigation => {
                 self.navigations.insert(id);
             }
+            Widget::Sheet | Widget::Alert { .. } => {
+                self.dialogs.insert(id);
+            }
             _ => {}
         }
         let rows = match widget {
@@ -283,6 +293,11 @@ impl Dom {
     }
 
     fn remove(&mut self, id: NodeId) {
+        let element = &self.view(id).element;
+        if let Some(dialog) = element.dyn_ref::<HtmlDialogElement>() {
+            // Gives the focus back to where it was.
+            dialog.close();
+        }
         self.view(id).outer.remove();
         self.forget(id);
     }
@@ -292,6 +307,7 @@ impl Dom {
             return;
         };
         self.tabs.remove(&id);
+        self.dialogs.remove(&id);
         self.navigations.remove(&id);
         self.places.remove(&id);
         if view.element.child_element_count() > 0 {
@@ -357,6 +373,41 @@ impl Dom {
                 screen
             }
             Widget::Toolbar => self.create("div", "er-toolbar"),
+            Widget::Image { .. } => {
+                let image = self.create("img", "");
+                // Only when it is almost visible, and without stopping the page.
+                set(&image, "loading", "lazy");
+                set(&image, "decoding", "async");
+                image
+            }
+            Widget::Toggle { .. } => {
+                let label = self.create("label", "er-toggle");
+                append(&label, &self.create("span", "er-toggle-label"));
+                let switch = self.create("input", "er-switch");
+                set(&switch, "type", "checkbox");
+                set(&switch, "role", "switch");
+                append(&label, &switch);
+                label
+            }
+            Widget::Sheet => {
+                let sheet = self.create("dialog", "er-sheet");
+                // A click outside of it is a "cancel" event too.
+                set(&sheet, "closedby", "any");
+                append(&sheet, &self.icon_button("er-close", "Close", CLOSE));
+                sheet
+            }
+            Widget::Alert { .. } => {
+                let alert = self.create("dialog", "er-alert");
+                set(&alert, "role", "alertdialog");
+                append(&alert, &self.create("h2", "er-alert-title"));
+                append(&alert, &self.create("p", "er-alert-message"));
+                let actions = self.create("div", "er-actions");
+                let close = self.create("button", "er-button er-close");
+                set(&close, "type", "button");
+                append(&actions, &close);
+                append(&alert, &actions);
+                alert
+            }
         }
     }
 
@@ -487,8 +538,49 @@ impl Dom {
                     },
                 );
             }
-            // `show_tabs` and `show_navigations` do the rest.
-            Widget::Tabs { .. } | Widget::Tab { .. } | Widget::Navigation | Widget::Toolbar => {}
+            Widget::Image {
+                source,
+                label,
+                size,
+            } => {
+                let is_same =
+                    matches!(old, Some(Widget::Image { source: old, .. }) if old == source);
+                if !is_same {
+                    set(element, "src", &source.url());
+                }
+                set(element, "alt", label);
+                let (class, style) = match size {
+                    ImageSize::Small => ("er-image er-small", String::new()),
+                    ImageSize::Medium => ("er-image er-medium", String::new()),
+                    ImageSize::Wide { width, height } => {
+                        ("er-image", format!("aspect-ratio: {width} / {height}"))
+                    }
+                };
+                element.set_class_name(class);
+                set(element, "style", &style);
+            }
+            Widget::Toggle { label, on } => {
+                part(element, "er-toggle-label").set_text_content(Some(label));
+                let switch = part(element, "er-switch");
+                switch.unchecked_ref::<HtmlInputElement>().set_checked(*on);
+            }
+            Widget::Alert {
+                title,
+                message,
+                close,
+            } => {
+                set(element, "aria-label", title);
+                part(element, "er-alert-title").set_text_content(Some(title));
+                part(element, "er-alert-message").set_text_content(Some(message));
+                let actions = part(element, "er-actions");
+                part(&actions, "er-button er-close").set_text_content(Some(close));
+            }
+            // `show_tabs`, `show_navigations` and `show_dialogs` do the rest.
+            Widget::Tabs { .. }
+            | Widget::Tab { .. }
+            | Widget::Navigation
+            | Widget::Toolbar
+            | Widget::Sheet => {}
         }
     }
 
@@ -562,6 +654,27 @@ impl Dom {
                 set_hidden(&back, index == 0);
             }
         }
+    }
+
+    /// Dialogs are in front of everything, so only those of the visible screen are open.
+    fn show_dialogs(&self) {
+        for &id in &self.dialogs {
+            let element = &self.view(id).element;
+            let dialog: &HtmlDialogElement = element.unchecked_ref();
+            let is_visible = matches!(element.closest("[hidden]"), Ok(None));
+            if is_visible && !dialog.open() {
+                dialog.show_modal().expect("the dialog is in the page");
+            } else if !is_visible && dialog.open() {
+                dialog.close();
+            }
+        }
+    }
+
+    /// Whether we closed the dialog and not the browser.
+    pub fn was_closed(&self, dialog: &Element) -> bool {
+        id(dialog).is_none_or(|id| !self.dialogs.contains(&id))
+            || !matches!(dialog.closest("[hidden]"), Ok(None))
+            || dialog.has_attribute("open")
     }
 
     fn visible_navigation(&self) -> Option<(NodeId, &Element)> {
@@ -644,6 +757,7 @@ fn set_value(field: &Element, value: &str) {
 }
 
 const BACK: &str = "M15 5l-7 7 7 7";
+const CLOSE: &str = "M6 6l12 12M18 6L6 18";
 
 /// The lines of an icon, in a square of 24.
 const fn icon(name: IconName) -> &'static str {

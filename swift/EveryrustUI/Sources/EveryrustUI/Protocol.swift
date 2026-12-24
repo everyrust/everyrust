@@ -18,18 +18,23 @@ enum Widget: Equatable {
     case navigation
     case screen(title: String)
     case toolbar
+    case image(source: String, label: String, size: ImageSize)
+    case toggle(label: String, on: Bool)
+    case sheet
+    case alert(title: String, message: String, close: String)
 
     enum TextStyle: String, Decodable { case title, headline, body, caption }
     enum ButtonStyle: String, Decodable { case standard, primary, destructive }
     enum Gap: String, Decodable { case none, small, standard, large }
     enum Align: String, Decodable { case start, center, end }
+    enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
     enum IconName: String, Decodable { case add, delete, edit, list, note, search, settings }
 }
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, multiline, name, deletable, selected, title
-        case gap, align
+        case gap, align, source, size, on, message, close
     }
 
     init(from decoder: any Decoder) throws {
@@ -71,9 +76,44 @@ extension Widget: Decodable {
         case "navigation": self = .navigation
         case "screen": self = try .screen(title: c.decode(String.self, forKey: .title))
         case "toolbar": self = .toolbar
+        case "image":
+            self = try .image(
+                source: c.decode(String.self, forKey: .source),
+                label: c.decode(String.self, forKey: .label),
+                size: c.decode(ImageSize.self, forKey: .size))
+        case "toggle":
+            self = try .toggle(
+                label: c.decode(String.self, forKey: .label),
+                on: c.decode(Bool.self, forKey: .on))
+        case "sheet": self = .sheet
+        case "alert":
+            self = try .alert(
+                title: c.decode(String.self, forKey: .title),
+                message: c.decode(String.self, forKey: .message),
+                close: c.decode(String.self, forKey: .close))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type, in: c, debugDescription: "unknown widget \(type)")
+        }
+    }
+}
+
+extension Widget.ImageSize: Decodable {
+    private enum Keys: String, CodingKey { case type, width, height }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let type = try c.decode(String.self, forKey: .type)
+        switch type {
+        case "small": self = .small
+        case "medium": self = .medium
+        case "wide":
+            self = try .wide(
+                width: c.decode(Int.self, forKey: .width),
+                height: c.decode(Int.self, forKey: .height))
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type, in: c, debugDescription: "unknown image size \(type)")
         }
     }
 }
@@ -222,8 +262,10 @@ struct UIEvent: Encodable {
         case back(depth: Int)
         case delete(row: NodeID)
         case resize(width: Int)
+        case toggle(on: Bool)
+        case close
 
-        private enum Keys: String, CodingKey { case type, text, index, depth, row, width }
+        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
@@ -245,6 +287,11 @@ struct UIEvent: Encodable {
             case .resize(let width):
                 try c.encode("resize", forKey: .type)
                 try c.encode(width, forKey: .width)
+            case .toggle(let on):
+                try c.encode("toggle", forKey: .type)
+                try c.encode(on, forKey: .on)
+            case .close:
+                try c.encode("close", forKey: .type)
             }
         }
     }
