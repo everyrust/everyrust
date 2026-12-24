@@ -9,6 +9,7 @@ members = [
     "everyrust_kv",
     "everyrust_macros",
     "everyrust_share",
+    "everyrust_sync",
     "everyrust_time",
     "everyrust_ui",
     "everyrust_web",

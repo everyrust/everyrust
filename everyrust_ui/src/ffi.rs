@@ -47,6 +47,8 @@ pub struct Host<A: App> {
     width: Width,
     on_phase: Option<fn(Phase) -> A::Event>,
     phase: Phase,
+    on_online: Option<fn(bool) -> A::Event>,
+    online: bool,
     on_link: Option<fn(Link) -> A::Event>,
     theme: Option<Theme>,
     pub(crate) outstanding: Outstanding,
@@ -67,6 +69,8 @@ where
             width: Width::default(),
             on_phase: None,
             phase: Phase::default(),
+            on_online: None,
+            online: true,
             on_link: None,
             theme: None,
             outstanding: Outstanding::default(),
@@ -98,6 +102,14 @@ where
     #[must_use]
     pub fn on_phase(mut self, event: fn(Phase) -> A::Event) -> Self {
         self.on_phase = Some(event);
+        self
+    }
+
+    /// Send an event to the app when the device loses its network (`false`), and when it has one
+    /// again (`true`). Each app starts as if it has one.
+    #[must_use]
+    pub fn on_online(mut self, event: fn(bool) -> A::Event) -> Self {
+        self.on_online = Some(event);
         self
     }
 
@@ -167,6 +179,7 @@ where
             } else {
                 Phase::Background
             })),
+            Action::Online { online } => Ok(self.change_online(online)),
             Action::Link { url } => self.open(&url),
             _ => self.ui.dispatch(event),
         };
@@ -188,6 +201,13 @@ where
         let is_new = std::mem::replace(&mut self.phase, phase) != phase;
         let event = self.on_phase.filter(|_| is_new);
         self.tell(event.map(|event| event(phase)))
+    }
+
+    /// The platforms say it again for each new network.
+    fn change_online(&mut self, online: bool) -> Update<UiEffect> {
+        let is_new = std::mem::replace(&mut self.online, online) != online;
+        let event = self.on_online.filter(|_| is_new);
+        self.tell(event.map(|event| event(online)))
     }
 
     fn open(&mut self, url: &str) -> Result<Update<UiEffect>, UiError> {
@@ -280,6 +300,8 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 ///     width = Event::WidthChanged,
 ///     // Tells the app when the user leaves it, and when they come back.
 ///     phase = Event::PhaseChanged,
+///     // Tells the app when the device loses its network, and when it has one again.
+///     online = Event::OnlineChanged,
 ///     // The user opened a link to the app.
 ///     link = Event::LinkOpened,
 ///     // The look of the app.
@@ -296,6 +318,7 @@ macro_rules! export_app {
         $(, start = $on_start:expr)?
         $(, width = $on_width:expr)?
         $(, phase = $on_phase:expr)?
+        $(, online = $on_online:expr)?
         $(, link = $on_link:expr)?
         $(, theme = $theme:expr)?
         $(,)?
@@ -309,6 +332,7 @@ macro_rules! export_app {
                     $(.on_start($on_start))?
                     $(.on_width($on_width))?
                     $(.on_phase($on_phase))?
+                    $(.on_online($on_online))?
                     $(.on_link($on_link))?
                     $(.theme($theme))?
             }

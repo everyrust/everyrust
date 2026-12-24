@@ -1,0 +1,25 @@
+[package]
+name = "everyrust_sync"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+description = "Sends what an app did without a connection, for apps made with everyrust_core"
+readme = "README.md"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
+everyrust_db = { version = "0.1.0", path = "../everyrust_db" }
+everyrust_http = { path = "../everyrust_http" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+everyrust_db = { path = "../everyrust_db", features = ["testing"] }
+everyrust_ui = { path = "../everyrust_ui" }
+
+[lints]
+workspace = true

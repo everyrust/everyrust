@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +68,7 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
     val density = LocalDensity.current
     FastestScreen()
     PhaseEffect(engine)
+    OnlineEffect(engine)
     LinkEffect(engine)
     EveryrustTheme(engine.theme) {
         Surface(
@@ -138,6 +143,25 @@ private fun PhaseEffect(engine: Engine) {
             // Android only creates the activity again, for example on rotation.
             if (activity?.isChangingConfigurations != true) engine.changePhase(foreground = false)
         }
+    }
+}
+
+/** Tells the app when the device loses its network, and when it has one again. */
+@Composable
+private fun OnlineEffect(engine: Engine) {
+    val context = LocalContext.current.applicationContext
+    DisposableEffect(engine) {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        val callback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = engine.changeOnline(true)
+
+                override fun onLost(network: Network) = engine.changeOnline(false)
+            }
+        // Android calls it now if there is a network, but not if there is none.
+        if (manager.activeNetwork == null) engine.changeOnline(false)
+        manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
+        onDispose { manager.unregisterNetworkCallback(callback) }
     }
 }
 
