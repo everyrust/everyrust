@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use crate::diff::Tree;
 use crate::effects::{Answered, EffectRequest, EffectResponse, Outstanding};
 use crate::replay::{self, Recorder};
-use crate::{Action, Node, Patch, Theme, UiEffect, UiError, UiEvent, UiRuntime, Update, Width};
+use crate::{
+    Action, Link, Node, Patch, Phase, Theme, UiEffect, UiError, UiEvent, UiRuntime, Update, Width,
+};
 
 /// What the renderer receives after each call.
 #[derive(Serialize)]
@@ -43,6 +45,9 @@ pub struct Host<A: App> {
     on_start: Option<A::Event>,
     on_width: Option<fn(Width) -> A::Event>,
     width: Width,
+    on_phase: Option<fn(Phase) -> A::Event>,
+    phase: Phase,
+    on_link: Option<fn(Link) -> A::Event>,
     theme: Option<Theme>,
     pub(crate) outstanding: Outstanding,
     /// Only during development.
@@ -60,6 +65,9 @@ where
             on_start: None,
             on_width: None,
             width: Width::default(),
+            on_phase: None,
+            phase: Phase::default(),
+            on_link: None,
             theme: None,
             outstanding: Outstanding::default(),
             recorder: None,
@@ -83,6 +91,20 @@ where
     #[must_use]
     pub fn on_width(mut self, event: fn(Width) -> A::Event) -> Self {
         self.on_width = Some(event);
+        self
+    }
+
+    /// Send an event to the app when it goes to the [`Phase::Background`], and when it comes back.
+    #[must_use]
+    pub fn on_phase(mut self, event: fn(Phase) -> A::Event) -> Self {
+        self.on_phase = Some(event);
+        self
+    }
+
+    /// Send an event to the app when the user opens a [`Link`] to it.
+    #[must_use]
+    pub fn on_link(mut self, event: fn(Link) -> A::Event) -> Self {
+        self.on_link = Some(event);
         self
     }
 
@@ -138,10 +160,15 @@ where
     pub(crate) fn handle(&mut self, event: UiEvent) -> Reply {
         let entry = self.recorder.as_ref();
         let entry = entry.and_then(|_| replay::entry(self.tree(), &event));
-        let result = if let Action::Resize { width } = event.action {
-            Ok(self.resize(Width::of(width)))
-        } else {
-            self.ui.dispatch(event)
+        let result = match event.action {
+            Action::Resize { width } => Ok(self.resize(Width::of(width))),
+            Action::Phase { foreground } => Ok(self.change_phase(if foreground {
+                Phase::Foreground
+            } else {
+                Phase::Background
+            })),
+            Action::Link { url } => self.open(&url),
+            _ => self.ui.dispatch(event),
         };
         if let (Ok(_), Some(recorder), Some(entry)) = (&result, &mut self.recorder, entry) {
             recorder.push(entry);
@@ -152,13 +179,33 @@ where
     /// Most changes of the size are not another [`Width`], and then nothing happens.
     fn resize(&mut self, width: Width) -> Update<UiEffect> {
         let is_new = std::mem::replace(&mut self.width, width) != width;
-        match self.on_width {
-            Some(event) if is_new => self.ui.send(event(width)),
-            _ => Update {
+        let event = self.on_width.filter(|_| is_new);
+        self.tell(event.map(|event| event(width)))
+    }
+
+    /// Android says it again when it creates the activity again.
+    fn change_phase(&mut self, phase: Phase) -> Update<UiEffect> {
+        let is_new = std::mem::replace(&mut self.phase, phase) != phase;
+        let event = self.on_phase.filter(|_| is_new);
+        self.tell(event.map(|event| event(phase)))
+    }
+
+    fn open(&mut self, url: &str) -> Result<Update<UiEffect>, UiError> {
+        let link: Link = url
+            .parse()
+            .map_err(|error: crate::ParseLinkError| UiError::InvalidEvent(error.to_string()))?;
+        Ok(self.tell(self.on_link.map(|event| event(link))))
+    }
+
+    /// Send an event that doesn't come from the UI, if the app wants it.
+    fn tell(&mut self, event: Option<A::Event>) -> Update<UiEffect> {
+        event.map_or_else(
+            || Update {
                 patches: Vec::new(),
                 effects: Vec::new(),
             },
-        }
+            |event| self.ui.send(event),
+        )
     }
 
     pub(crate) fn respond(&mut self, response: EffectResponse) -> Reply {
@@ -230,6 +277,10 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 ///     start = Event::Started,
 ///     // Tells the app if there is room for two things next to each other.
 ///     width = Event::WidthChanged,
+///     // Tells the app when the user leaves it, and when they come back.
+///     phase = Event::PhaseChanged,
+///     // The user opened a link to the app.
+///     link = Event::LinkOpened,
 ///     // The look of the app.
 ///     theme = theme::theme(),
 /// );
@@ -243,6 +294,8 @@ macro_rules! export_app {
         $app:ty
         $(, start = $on_start:expr)?
         $(, width = $on_width:expr)?
+        $(, phase = $on_phase:expr)?
+        $(, link = $on_link:expr)?
         $(, theme = $theme:expr)?
         $(,)?
     ) => {
@@ -254,6 +307,8 @@ macro_rules! export_app {
                 $crate::Host::default()
                     $(.on_start($on_start))?
                     $(.on_width($on_width))?
+                    $(.on_phase($on_phase))?
+                    $(.on_link($on_link))?
                     $(.theme($theme))?
             }
 

@@ -35,6 +35,9 @@ connect a phone, and then:
 cd android && ./gradlew :app:installDebug
 ```
 
+Links such as `teashop://teas/mint`, `teashop://cart` and `teashop://orders` open a screen, and in
+a browser `http://localhost:8080/teas/mint`. [How this works](../../docs/links.md).
+
 ## Test
 
 ```sh

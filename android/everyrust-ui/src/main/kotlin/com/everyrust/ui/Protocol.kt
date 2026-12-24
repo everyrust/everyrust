@@ -482,5 +482,9 @@ internal sealed interface Action {
 
     @Serializable @SerialName("close") data object Close : Action
 
+    @Serializable @SerialName("phase") data class Phase(val foreground: Boolean) : Action
+
+    @Serializable @SerialName("link") data class Link(val url: String) : Action
+
     @Serializable @SerialName("plugin") data class Plugin(val output: String) : Action
 }

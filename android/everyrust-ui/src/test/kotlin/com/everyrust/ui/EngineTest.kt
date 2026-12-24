@@ -185,6 +185,8 @@ class EngineTest {
                 Action.PickTime(LocalTime.of(9, 5)),
                 Action.PickDates(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 26)),
                 Action.Close,
+                Action.Phase(false),
+                Action.Link("https://example.com/a?b=c"),
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })
         assertEquals(

@@ -351,7 +351,8 @@ has some in `ui`.
 
 - `export_app!` starts the app in the page's `<body>` when the module is loaded.
 - Each `Navigation` screen has an entry in the browser's history, so the back button
-  closes the screen. The address doesn't change, and there are no links to screens.
+  closes the screen. The address doesn't change then, but a
+  [link](../docs/links.md) can open a screen.
 - The page can change more than the theme: set the colours in [`style.css`](./src/web/style.css) from
   your own style sheet. They follow the light or dark mode.
 - A server that you call has to allow it with CORS headers.
@@ -420,6 +421,28 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
   secrets. It is the Keychain on iOS, and AES-GCM with a key in the Keystore on Android. The
   values stay on the device, are in no backup, and are gone after a new installation. A
   browser has no such place, so there every result is `SecureStorageError::Unavailable`.
+
+## The app in the background
+
+Ask for an event to know when the user leaves the app, and when they come back:
+
+```rust,ignore
+everyrust_ui::export_app!(Notes, start = Event::Started, phase = Event::PhaseChanged);
+
+// In `update`:
+Event::PhaseChanged(Phase::Background) => save(model),
+Event::PhaseChanged(Phase::Foreground) => load_again(),
+```
+
+- `Background` means that nothing of the app is on screen: another app is open, the screen is
+  locked, or in a browser another tab is in front. A system question above the app is not that.
+- The platform can end the app then, without another event. Small work such as `Storage::set` has
+  time. A request to a server can be cut off.
+- Turning an Android phone is not a change.
+
+## Links
+
+A link can open a screen of the app. [Links that open the app](../docs/links.md) says how.
 
 ## Plugins
 

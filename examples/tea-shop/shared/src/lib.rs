@@ -18,6 +18,8 @@ everyrust_ui::export_app!(
     TeaShop,
     start = Event::Started,
     width = Event::WidthChanged,
+    phase = Event::PhaseChanged,
+    link = Event::LinkOpened,
     theme = theme::theme()
 );
 
@@ -75,6 +77,7 @@ pub enum Question {
     EmptyCart,
 }
 
+pub const TEAS: usize = 0;
 pub const CART: usize = 1;
 pub const ORDERS: usize = 2;
 
@@ -83,6 +86,8 @@ pub const ORDERS: usize = 2;
 pub enum Event {
     Started,
     WidthChanged(Width),
+    PhaseChanged(Phase),
+    LinkOpened(Link),
     Loaded(DataResult),
     Saved(DataResult),
     TabSelected(usize),
@@ -143,6 +148,12 @@ impl App for TeaShop {
         match event {
             Event::Started => return Storage::get(STORAGE_KEY).then_send(Event::Loaded),
             Event::WidthChanged(width) => model.width = width,
+            Event::PhaseChanged(Phase::Background) => return Command::done(),
+            // It can be another day now.
+            Event::PhaseChanged(Phase::Foreground) => {
+                return Clock::now().then_send(Event::ClockRead);
+            }
+            Event::LinkOpened(link) => return open(model, &link),
             Event::Loaded(result) => match load(result) {
                 Ok(saved) => model.saved = Some(saved),
                 Err(error) => {
@@ -298,6 +309,25 @@ impl App for TeaShop {
     }
 }
 
+/// Goes to the screen of a link: `teas/<id>`, `cart` or `orders`.
+fn open(model: &mut Model, link: &Link) -> Command<UiEffect, Event> {
+    let (tab, tea) = match link.path()[..] {
+        ["teas", id] if shop::tea(id).is_some() => (TEAS, Some(id.to_owned())),
+        ["teas"] | [] => (TEAS, None),
+        ["cart"] => (CART, None),
+        ["orders"] => (ORDERS, None),
+        _ => return Message::new("We don't have what this link is for").show(),
+    };
+    // Nothing may be above the screen.
+    model.form = None;
+    model.question = None;
+    model.is_filtering = false;
+    model.tab = tab;
+    model.section = tea.as_ref().map(|_| 0);
+    model.open = tea;
+    render()
+}
+
 fn load(result: DataResult) -> Result<Saved, String> {
     match result {
         Ok(Some(json)) => serde_json::from_slice(&json).map_err(|e| e.to_string()),
@@ -391,6 +421,23 @@ mod tests {
         let mut command = TeaShop.update(failed, &mut model);
         let message = command.effects().find_map(UiEffect::into_message);
         assert_eq!(message.unwrap().operation.text, "This is not possible here");
+    }
+
+    #[test]
+    fn a_link_opens_its_screen() {
+        let link = |url: &str| Event::LinkOpened(url.parse().unwrap());
+        let mut model = shop([Event::TabSelected(CART), Event::OrderPressed]);
+
+        let _ = TeaShop.update(link("teashop://teas/mint"), &mut model);
+        assert_eq!((model.tab, model.open.as_deref()), (TEAS, Some("mint")));
+        assert!(model.form.is_none(), "the order form is above the tea");
+
+        let _ = TeaShop.update(link("https://tea.example.com/cart"), &mut model);
+        assert_eq!((model.tab, model.open.as_deref()), (CART, None));
+
+        let mut command = TeaShop.update(link("teashop://teas/coffee"), &mut model);
+        assert!(command.effects().any(|effect| effect.is_message()));
+        assert_eq!(model.tab, CART, "it stays where it was");
     }
 
     #[test]

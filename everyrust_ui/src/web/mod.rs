@@ -13,7 +13,7 @@ use everyrust_core::App;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{
     CustomEvent, Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement,
-    KeyboardEvent, PopStateEvent, Window,
+    KeyboardEvent, PopStateEvent, Url, Window,
 };
 
 use crate::effects::{Effect, EffectRequest, EffectResponse, EffectResult};
@@ -50,15 +50,24 @@ where
         history: PageHistory::new(),
     });
     runner.listen();
+    let mut is_again = false;
     let reply = if develop {
         runner.reload_when_asked();
-        runner.host.borrow_mut().replay(take_saved_history())
+        let history = take_saved_history();
+        is_again = !history.is_empty();
+        runner.host.borrow_mut().replay(history)
     } else {
         runner.host.borrow_mut().begin()
     };
     runner.receive(reply);
     // The browser draws nothing before this is done too.
     runner.resized();
+    // A page can load in a tab that the user has not opened yet.
+    runner.visibility_changed();
+    // The history has the link too.
+    if !is_again {
+        runner.open_address();
+    }
 }
 
 /// Where the history is while the page loads again. It is only for this tab.
@@ -154,6 +163,8 @@ where
         });
         let runner = Rc::clone(self);
         listen("resize", move |_| runner.resized());
+        let runner = Rc::clone(self);
+        listen("visibilitychange", move |_| runner.visibility_changed());
         let runner = Rc::clone(self);
         listen(PLUGIN_EVENT, move |event| {
             let output = event.dyn_ref::<CustomEvent>().map(CustomEvent::detail);
@@ -393,6 +404,7 @@ where
             }
         }
         self.update_history();
+        self.history.link.take();
     }
 
     fn resized(self: &Rc<Self>) {
@@ -402,6 +414,30 @@ where
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let width = width as u32;
             self.send(root, Action::Resize { width });
+        }
+    }
+
+    fn visibility_changed(self: &Rc<Self>) {
+        let is_hidden = window().document().is_some_and(|page| page.hidden());
+        let root = self.dom.borrow().root();
+        if let Some(root) = root {
+            let foreground = !is_hidden;
+            self.send(root, Action::Phase { foreground });
+        }
+    }
+
+    /// Tell the app the address of the page, if it is more than the start of the app.
+    fn open_address(self: &Rc<Self>) {
+        let root = self.dom.borrow().root();
+        let (Some(root), Ok(Some(address))) = (root, Address::of_page()) else {
+            return;
+        };
+        let Address { page, start, link } = address;
+        self.history.link.replace(Some((start, page)));
+        self.send(root, Action::Link { url: link });
+        // After a reload, the browser is still on its way to the start of the app.
+        if !self.history.travelling.get() {
+            self.history.link.take();
         }
     }
 
@@ -508,6 +544,36 @@ fn listen(name: &str, handler: impl FnMut(Event) + 'static) {
     closure.forget();
 }
 
+/// The address of a page that was opened with a link.
+struct Address {
+    page: String,
+    /// Where the app starts. It is not `/` if the app is in a folder of a website, which the
+    /// page says with `<base href="/folder/">`.
+    start: String,
+    /// The address without that folder.
+    link: String,
+}
+
+impl Address {
+    fn of_page() -> Result<Option<Self>, JsValue> {
+        let page = window().location().href()?;
+        let url = Url::new(&page)?;
+        let base = window().document().and_then(|page| page.base_uri().ok()?);
+        let base = Url::new(&base.unwrap_or_default())?.pathname();
+        let folder = &base[..=base.rfind('/').unwrap_or_default()];
+        let path = url.pathname();
+        let Some(path) = path.strip_prefix(folder) else {
+            return Ok(None);
+        };
+        if matches!(path, "" | "index.html") && url.search().is_empty() {
+            return Ok(None);
+        }
+        let link = format!("{}/{path}{}{}", url.origin(), url.search(), url.hash());
+        let start = folder.to_owned();
+        Ok(Some(Self { page, start, link }))
+    }
+}
+
 /// Gives each screen above the root an entry in the browser's history, so that the
 /// back button closes the screen and does not leave the app.
 struct PageHistory {
@@ -515,6 +581,8 @@ struct PageHistory {
     depth: Cell<usize>,
     /// We asked the browser to go back, and it has not done it yet.
     travelling: Cell<bool>,
+    /// While the app opens a link: the address where the app starts, and that of the link.
+    link: RefCell<Option<(String, String)>>,
 }
 
 impl PageHistory {
@@ -524,6 +592,7 @@ impl PageHistory {
             // Not 0 if the page was reloaded on such a screen.
             depth: Cell::new(depth(&state)),
             travelling: Cell::new(false),
+            link: RefCell::default(),
         }
     }
 
@@ -542,11 +611,22 @@ impl PageHistory {
             self.travelling
                 .set(Self::browser().go_with_delta(-delta).is_ok());
         }
+        // The screen gets the address of the link, and what is below it the address of the app.
+        let mut address = String::new();
+        if wanted > current {
+            if let Some((start, link)) = self.link.take() {
+                let state = Self::browser().state().unwrap_or_default();
+                let _ = Self::browser().replace_state_with_url(&state, "", Some(&start));
+                address = link;
+            }
+        }
         for depth in current + 1..=wanted {
             #[allow(clippy::cast_precision_loss)]
             let state = JsValue::from_f64(depth as f64);
             // The browser refuses this if it happens too often. The app still works.
-            if Self::browser().push_state(&state, "").is_ok() {
+            let address = Some(address.as_str()).filter(|address| !address.is_empty());
+            let browser = Self::browser();
+            if browser.push_state_with_url(&state, "", address).is_ok() {
                 self.depth.set(depth);
             }
         }

@@ -240,6 +240,7 @@ struct EngineTests {
             .pickDates(
                 first: .init(year: 2026, month: 12, day: 24),
                 last: .init(year: 2026, month: 12, day: 26)), .close,
+            .phase(foreground: false), .link(url: "https://example.com/a?b=c"),
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray
