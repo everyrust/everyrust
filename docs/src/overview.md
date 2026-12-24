@@ -1,5 +1,7 @@
 # Overview
 
+![Everyrust: Rust for every screen](./everyrust-banner.svg)
+
 Everyrust is a framework for building cross-platform applications
 with better testability, higher code and behavior reuse, better safety,
 security, and more joy from better tools.

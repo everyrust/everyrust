@@ -1,5 +1,10 @@
 # Everyrust
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/everyrust-logo-dark.svg">
+  <img src="./docs/images/everyrust-logo.svg" height="96" alt="Everyrust">
+</picture>
+
 **Rust for every screen.**
 
 Everyrust is an early-stage framework for building cross-platform apps in Rust.
