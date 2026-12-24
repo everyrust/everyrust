@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,10 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -89,6 +92,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
@@ -99,7 +103,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -238,7 +241,8 @@ private fun TextView(widget: Widget.Text, modifier: Modifier) {
                 textAlign = align,
                 style = type.headlineMedium,
             )
-        TextStyle.Headline -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
+        TextStyle.Headline ->
+            Text(widget.value, modifier, textAlign = align, style = type.titleMedium)
         TextStyle.Body -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
         TextStyle.Caption ->
             Text(
@@ -750,13 +754,13 @@ private fun AlignText(align: Align, content: @Composable () -> Unit) {
 private fun ListView(node: UiNode, widget: Widget.List, modifier: Modifier) {
     val state = rememberLazyListState()
     // Compose keeps the first visible row in place when rows are added above it. At
-    // the top that would hide the new rows, so stay at the top instead.
-    remember(node.children) {
-        Snapshot.withoutReadObservation {
-            if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
-                state.requestScrollToItem(0)
-            }
+    // the top that would hide the new rows, so stay at the top instead. This runs after the
+    // new rows are known, and before they are laid out.
+    DisposableEffect(node.children) {
+        if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
+            state.requestScrollToItem(0)
         }
+        onDispose {}
     }
     AlignText(Align.Start) {
         LazyColumn(modifier.fillMaxSize(), state) {
@@ -1081,7 +1085,14 @@ private fun TopBar(search: UiNode?, title: @Composable () -> Unit) {
     } else {
         Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
             title()
-            SearchView(search, Modifier.padding(horizontal = Margin).padding(bottom = 8.dp))
+            // As far from the sides as the title, such as next to a camera.
+            val sides = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
+            SearchView(
+                search,
+                Modifier.windowInsetsPadding(sides)
+                    .padding(horizontal = Margin)
+                    .padding(bottom = 8.dp),
+            )
         }
     }
 }

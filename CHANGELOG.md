@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- On Android, `headline` text no longer looks like `body` text, and the search bar of a phone
+  that is held sideways is below the title.
 - On Android, the actions of a list row are in Material's menu at the end of the row, tabs are
   at the side of a wide window, and every button of an alert is a text button.
 - On iOS, a column with fields, menus, switches or pickers is now a `Form`, so that they line
