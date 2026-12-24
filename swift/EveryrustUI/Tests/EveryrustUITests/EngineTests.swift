@@ -60,7 +60,7 @@ struct EngineTests {
                 == .textField(
                     .init(
                         label: "Name", value: "Ünï \"quoted\"\n", multiline: true, kind: .text,
-                        error: nil)))
+                        error: nil, suggestions: nil)))
     }
 
     @Test func appliesEveryKindOfPatchAndKeepsNodes() throws {
@@ -110,11 +110,58 @@ struct EngineTests {
                     size: .wide(width: 16, height: 9))))
         #expect(has(.image(source: "data:image/gif;base64,R0lG", label: "", size: .small)))
         #expect(has(.toggle(label: "Gift", on: false)))
+        #expect(has(.checkbox(label: "Agree", on: false)))
+        #expect(
+            has(.stepper(.init(label: "Guests", value: 2, min: 1, max: 8, compact: false))))
+        #expect(has(.stepper(.init(label: "Packs", value: 1, min: 1, max: 9, compact: true))))
+        #expect(
+            has(
+                .select(
+                    .init(
+                        label: "Size", options: ["S", "L"], selected: nil, error: "Choose a size")))
+        )
+        #expect(has(.list(deletable: true, actions: [.init(label: "Star", icon: .star)])))
+        #expect(
+            has(
+                .multiSelect(
+                    .init(
+                        label: "Extras", options: ["Milk", "Sugar"], selected: [],
+                        error: "Choose an extra"))))
+        func town(_ suggestions: [String]) -> Widget {
+            .textField(
+                .init(
+                    label: "Town", value: "P", multiline: false, kind: .text, error: nil,
+                    suggestions: suggestions))
+        }
+        #expect(has(town([])))
+        #expect(has(.grid(columns: 2, gap: .small)))
+        #expect(has(.card(press: nil)))
+        #expect(has(.card(press: "Open tea")))
+        #expect(has(.cell(columns: 2)))
+        #expect(has(.tab(title: "Icons", icon: .settings, badge: 0)))
+        #expect(has(.icon(name: .cart, label: "Cart")))
+        #expect(has(.icon(name: .filter, label: "Filter")))
+        #expect(has(.section(title: "Delivery", open: true)))
+        #expect(has(.section(title: "Returns", open: false)))
+        #expect(has(.search(label: "Find", value: "")))
         #expect(!has(.sheet))
 
         engine.send(engine.root!, .press)
 
+        #expect(has(.search(label: "Find", value: "b")))
+        #expect(has(.tab(title: "Icons", icon: .settings, badge: 3)))
         #expect(has(.toggle(label: "Gift", on: true)))
+        #expect(has(.checkbox(label: "Agree", on: true)))
+        #expect(
+            has(.select(.init(label: "Size", options: ["S", "L"], selected: 1, error: nil))))
+        #expect(
+            has(
+                .multiSelect(
+                    .init(
+                        label: "Extras", options: ["Milk", "Sugar"], selected: [0, 1], error: nil)))
+        )
+        #expect(has(town(["Paro", "Punakha"])))
+        #expect(has(.grid(columns: 3, gap: .small)))
         #expect(has(.sheet))
         #expect(has(.alert(title: "Delete it?", message: "For ever.", close: "Keep")))
     }
@@ -144,7 +191,8 @@ struct EngineTests {
     @Test func eventsMatchTheFixtureThatRustReads() throws {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
-            .resize(width: 834), .toggle(on: true), .close,
+            .rowAction(row: 9, index: 1),
+            .resize(width: 834), .toggle(on: true), .step(value: 3), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray
@@ -182,7 +230,7 @@ struct LongListTests {
             return #"{"op":"insert","parent":1,"before":\#(before),"node":\#(row(id))}"#
         }
         let rows = ids.map(row).joined(separator: ",")
-        let root = #"{"id":1,"widget":{"type":"list","deletable":false},"fill":false,"children":[\#(rows)]}"#
+        let root = #"{"id":1,"widget":{"type":"list","deletable":false,"actions":[]},"fill":false,"children":[\#(rows)]}"#
         let engine = Engine(
             transport: ListTransport([
                 reply([#"{"op":"root","node":\#(root)}"#]), reply(removes), reply(inserts),

@@ -45,7 +45,7 @@ class EngineTest {
         assertEquals(Widget.Tabs(0), engine.root!!.widget)
         assertEquals(listOf("a", "b", "c", "old"), engine.list.texts)
         assertEquals(
-            Widget.TextField("Name", "Ünï \"quoted\"\n", multiline = true, FieldKind.Text, null),
+            Widget.TextField("Name", "Ünï \"quoted\"\n", multiline = true, FieldKind.Text, null, null),
             engine.root!!.first { it is Widget.TextField }!!.widget,
         )
     }
@@ -97,11 +97,38 @@ class EngineTest {
         )
         assertTrue(has(Widget.Image("data:image/gif;base64,R0lG", "", ImageSize.Small)))
         assertTrue(has(Widget.Toggle("Gift", false)))
+        assertTrue(has(Widget.Checkbox("Agree", false)))
+        assertTrue(has(Widget.Select("Size", listOf("S", "L"), null, "Choose a size")))
+        assertTrue(has(Widget.List(true, listOf(RowAction("Star", IconName.Star)))))
+        val extras = listOf("Milk", "Sugar")
+        assertTrue(has(Widget.MultiSelect("Extras", extras, listOf(), "Choose an extra")))
+        fun town(suggestions: List<String>) =
+            Widget.TextField("Town", "P", false, FieldKind.Text, null, suggestions)
+        assertTrue(has(town(listOf())))
+        assertTrue(has(Widget.Grid(2, Gap.Small)))
+        assertTrue(has(Widget.Card(null)))
+        assertTrue(has(Widget.Card("Open tea")))
+        assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Tab("Icons", IconName.Settings, 0)))
+        assertTrue(has(Widget.Icon(IconName.Cart, "Cart")))
+        assertTrue(has(Widget.Icon(IconName.Filter, "Filter")))
+        assertTrue(has(Widget.Stepper("Guests", 2, 1, 8, false)))
+        assertTrue(has(Widget.Stepper("Packs", 1, 1, 9, true)))
+        assertTrue(has(Widget.Section("Delivery", true)))
+        assertTrue(has(Widget.Section("Returns", false)))
+        assertTrue(has(Widget.Search("Find", "")))
         assertFalse(has(Widget.Sheet))
 
         engine.send(engine.root!!, Action.Press)
 
+        assertTrue(has(Widget.Tab("Icons", IconName.Settings, 3)))
+        assertTrue(has(Widget.Search("Find", "b")))
         assertTrue(has(Widget.Toggle("Gift", true)))
+        assertTrue(has(Widget.Checkbox("Agree", true)))
+        assertTrue(has(Widget.Select("Size", listOf("S", "L"), 1, null)))
+        assertTrue(has(Widget.MultiSelect("Extras", extras, listOf(0, 1), null)))
+        assertTrue(has(town(listOf("Paro", "Punakha"))))
+        assertTrue(has(Widget.Grid(3, Gap.Small)))
         assertTrue(has(Widget.Sheet))
         assertTrue(has(Widget.Alert("Delete it?", "For ever.", "Keep")))
     }
@@ -131,8 +158,10 @@ class EngineTest {
                 Action.Select(2),
                 Action.Back(1),
                 Action.Delete(9),
+                Action.RowAction(9, 1),
                 Action.Resize(834),
                 Action.Toggle(true),
+                Action.Step(3),
                 Action.Close,
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })
@@ -151,7 +180,7 @@ class EngineTest {
         val ids = (2L..10_001L).toList()
         val hidden = ids.filter { '1' !in it.toString() }
         val rows = ids.joinToString(",") { row(it) }
-        val root = """{"id":1,"widget":{"type":"list","deletable":false},"fill":false,"children":[$rows]}"""
+        val root = """{"id":1,"widget":{"type":"list","deletable":false,"actions":[]},"fill":false,"children":[$rows]}"""
         val engine =
             Engine(
                 Replies(

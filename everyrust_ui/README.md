@@ -10,7 +10,10 @@ update() → effects → HTTP and storage of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Alert`.
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
+  `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+- **Always native:** a widget is the platform's own control, or is made of its own parts
+  if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
@@ -106,6 +109,39 @@ if model.is_asking {
 - Put an alert on the screen that is in front: on the sheet's screen while a sheet is
   open.
 
+## Cards and grids
+
+```rust
+let cards = teas.iter().map(|tea| {
+    let content = Column::new()
+        .child(Image::new(&tea.photo_url, "").ratio(3, 2))
+        .child(Text::new(&tea.name).headline());
+    Card::new(content).on_press(&tea.name, Event::TeaOpened(tea.id))
+});
+Grid::new(if model.width.is_wide() { 4 } else { 2 }).children(cards)
+```
+
+- **A card** is a surface around one thing. With `on_press`, all of it is a button, so put
+  no other buttons or fields in it. Assistive technology reads the label.
+- **A grid** has columns of the same width. Cards in a row are equally high. It draws all
+  its children at once, so use a `List` for hundreds of things.
+- **A wide cell** takes several columns: `.wide(2, card)`. If it does not fit in the row, it
+  starts the next one.
+
+## Accordions
+
+```rust
+Accordion::new(model.section, Event::SectionChanged)
+    .section("Delivery", Text::new("It takes two days."))
+    .section("Returns", Text::new("Send it back in 30 days."))
+```
+
+- One section is open at a time, or none. The app gives and gets its index as an
+  `Option<usize>`.
+- It is a `DisclosureGroup` on iOS, `<details>` in a browser, and a list item that shows more
+  below it on Android, because Material has no accordion.
+- The content of closed sections is sent to the platform too, so keep it small.
+
 ## Forms
 
 ```rust
@@ -128,6 +164,84 @@ Column::new()
 - **`disabled`** makes a button gray. Pressing it sends no event. For a form that isn't
   complete, errors are better, because a gray button doesn't say what is missing.
 - The label is always visible, also when the field has text.
+
+```rust
+Column::new()
+    .child(Select::new("Size", ["Small", "Large"], model.size, Event::SizeChosen).error(problem))
+    .child(Checkbox::new("I agree", model.agrees, Event::AgreeChanged))
+```
+
+- **`Select`** is a menu with one choice. The app gives and gets the index of the option,
+  and `None` means that nothing is chosen yet.
+- **`MultiSelect`** is a menu with any number of choices, and stays open while the user
+  chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
+- **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
+  something at once, use `Toggle`.
+
+```rust
+Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
+```
+
+- **`Stepper`** is a small number with buttons for one less and one more. It never sends a
+  number outside of its range, and the button at the limit is off. In a browser, the user
+  can also write the number.
+- With **`compact()`** it has no visible label, for a row that already says what it is
+  about. A screen reader still says the label.
+- It is a `Stepper` on iOS and an `<input type="number">` in a browser. Material has none, so
+  it is made of Material's icon buttons on Android.
+
+A field can suggest what to write, in a list that floats below it:
+
+```rust
+TextField::new("Town", &model.town, Event::TownChanged)
+    .suggestions(towns(&model.town), Event::TownChosen)
+
+// In `update`, with the same function:
+Event::TownChosen(index) => model.town = towns(&model.town)[index].clone(),
+```
+
+- The app decides what fits the text, and an empty list is not shown. The user can always
+  write something else.
+- Give a short list. All of it is sent after each letter.
+- On iOS, the field has to be in a `Screen`, and not in a row of a `List`.
+
+## Tabs
+
+```rust
+Tabs::new(model.tab, Event::TabSelected)
+    .tab("Teas", IconName::List, teas(model))
+    .tab("Cart", IconName::Cart, cart(model))
+    .badge(model.cart.count())
+```
+
+- **`badge`** is a number on the tab before it, for things that wait there. Nothing is shown
+  for 0. It is the badge of the platform, and a screen reader says it with the title.
+
+## Search
+
+```rust
+Screen::new("Teas", results).search("Name or country", &model.text, Event::Searched)
+```
+
+- It is the search bar of the platform, with an icon and a button to clear it. It is below
+  the title, or next to it in a wide browser window.
+- The event has the whole text after each letter. The app decides what to show for it, and
+  what to say if there is nothing.
+- On an iPhone, the title of such a screen is small until the user pulls the screen down.
+  This is how iOS does it.
+
+## Buttons for a row
+
+```rust
+List::new(&model.notes, |note| note.id.to_string(), row)
+    .on_delete(Event::NoteDeleted)
+    .action("Star", IconName::Star, Event::NoteStarred)
+```
+
+- On iOS and Android, the user swipes the row to the side to see them. In a browser they
+  are always visible. The event gets the key of the row.
+- All rows have the same buttons. There is room for two or three.
+- Many people never find them, so put the action in another place too.
 
 ## Theme
 

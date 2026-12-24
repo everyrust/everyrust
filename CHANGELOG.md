@@ -12,6 +12,22 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `Tabs::badge` for a number on a tab, and the icons `Cart` and `Filter`, to
+  `everyrust_ui`. In JSON, a tab now has `badge`.
+- Added `Stepper` to `everyrust_ui`, for a small number with buttons: `Stepper` on iOS, icon
+  buttons on Android and a number field in a browser.
+- Added `Accordion` to `everyrust_ui`: `DisclosureGroup` on iOS, list items on Android and
+  `<details>` in a browser. It replaces the one from `everyrust add`.
+- Added `Screen::search` to `everyrust_ui`, for the search bar of the platform.
+- Added `MultiSelect`, `List::action` for buttons behind a row, `TextField::suggestions` for
+  a list that floats below a field, and the icon `Star` to `everyrust_ui`. In JSON, a list
+  now has `actions` and a text field has `suggestions`.
+- The example `tea-shop` uses the new widgets, and can filter teas and repeat an order.
+- Added the command `everyrust add`, which copies a widget into the `ui` folder of an app:
+  `autocomplete` or `bento`.
+- Added `Grid::wide`, for a child that takes several columns, and the icons `Expand` and
+  `Collapse`.
+- Added `Select`, `Checkbox`, `Card` and `Grid` to `everyrust_ui`.
 - Added `TextField::kind`, `TextField::error` and `Button::disabled` to `everyrust_ui`. On
   iOS, the label of a field stays when it has text.
 - Added the example `tea-shop`. On iOS, text buttons are now large enough for a finger,

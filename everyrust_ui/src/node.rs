@@ -1,5 +1,7 @@
 use std::borrow::Cow;
 use std::fmt;
+use std::ops::RangeInclusive;
+use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::{Serialize, Serializer};
@@ -35,6 +37,9 @@ pub enum Widget {
         kind: FieldKind,
         /// What is wrong with the text, for the user.
         error: Option<String>,
+        /// What the user can choose instead of typing. `None` if the field never
+        /// suggests anything.
+        suggestions: Option<Vec<String>>,
     },
     Icon {
         name: IconName,
@@ -50,6 +55,8 @@ pub enum Widget {
     },
     List {
         deletable: bool,
+        /// What else the user can do with a row.
+        actions: Vec<RowAction>,
     },
     /// Children are [`Widget::Tab`]s.
     Tabs {
@@ -58,6 +65,8 @@ pub enum Widget {
     Tab {
         title: String,
         icon: IconName,
+        /// How many things wait there. Not shown if it is 0.
+        badge: u32,
     },
     /// Children are [`Widget::Screen`]s, from the root to the visible one.
     Navigation,
@@ -66,6 +75,11 @@ pub enum Widget {
     },
     /// The actions of the [`Widget::Screen`] that contains it.
     Toolbar,
+    /// The search bar of the [`Widget::Screen`] that contains it.
+    Search {
+        label: String,
+        value: String,
+    },
     Image {
         source: ImageSource,
         label: String,
@@ -74,6 +88,55 @@ pub enum Widget {
     Toggle {
         label: String,
         on: bool,
+    },
+    Checkbox {
+        label: String,
+        on: bool,
+    },
+    Stepper {
+        label: String,
+        value: i32,
+        min: i32,
+        /// Never less than `min`.
+        max: i32,
+        /// The label is only for assistive technology.
+        compact: bool,
+    },
+    Select {
+        label: String,
+        options: Vec<String>,
+        selected: Option<usize>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    MultiSelect {
+        label: String,
+        options: Vec<String>,
+        /// In the order of the options.
+        selected: Vec<usize>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    /// Its child is the content.
+    Card {
+        /// What a press does, if the user can press the card.
+        press: Option<String>,
+    },
+    /// Children are [`Widget::Section`]s.
+    Accordion,
+    /// Its child is the content, also while the section is closed.
+    Section {
+        title: String,
+        open: bool,
+    },
+    Grid {
+        columns: u8,
+        gap: Gap,
+    },
+    /// Only in a [`Widget::Grid`]. Its child takes this many columns, or all of them if
+    /// the grid has fewer.
+    Cell {
+        columns: u8,
     },
     /// In front of the [`Widget::Screen`] that contains it. Its child is a screen.
     Sheet,
@@ -84,6 +147,13 @@ pub enum Widget {
         /// The label of the button that only closes the alert.
         close: String,
     },
+}
+
+/// A button for each row of a [`List`]. See [`List::action`].
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct RowAction {
+    pub label: String,
+    pub icon: IconName,
 }
 
 /// Where an [`Image`] comes from. In JSON it is a URL in both cases.
@@ -235,12 +305,19 @@ pub enum Align {
 #[non_exhaustive]
 pub enum IconName {
     Add,
+    Cart,
+    /// Hides what [`IconName::Expand`] shows.
+    Collapse,
     Delete,
     Edit,
+    /// Shows more below it.
+    Expand,
+    Filter,
     List,
     Note,
     Search,
     Settings,
+    Star,
 }
 
 type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
@@ -248,11 +325,21 @@ type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
 /// Turns what the user did into one of the app's events.
 pub enum Handler<Event> {
     Press(Box<dyn Fn() -> Event + Send + Sync>),
-    Change(With<String, Event>),
+    Field {
+        change: With<String, Event>,
+        /// Receives the index of a suggestion.
+        choose: Option<With<usize, Event>>,
+    },
     Select(With<usize, Event>),
+    MultiSelect(With<Vec<usize>, Event>),
     Back(With<usize, Event>),
-    Delete(With<String, Event>),
+    /// Both receive the key of the row.
+    Rows {
+        delete: Option<With<String, Event>>,
+        actions: Vec<With<String, Event>>,
+    },
     Toggle(With<bool, Event>),
+    Step(With<i32, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
 
@@ -322,7 +409,9 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`Toggle`], a wide [`Image`], a [`List`] and a button with content always do.
+    /// fills. A [`TextField`], a [`Select`], a [`MultiSelect`], a [`Toggle`], a
+    /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with
+    /// content always do.
     fn fill(self) -> Node<Event> {
         let mut node = self.into();
         node.fill = true;
@@ -499,6 +588,335 @@ impl<Event> From<Toggle<Event>> for Node<Event> {
     }
 }
 
+/// A box that the user can check, such as to agree, or to choose several things.
+///
+/// Use a [`Toggle`] for a setting that changes something at once.
+pub struct Checkbox<Event> {
+    label: String,
+    on: bool,
+    on_change: With<bool, Event>,
+}
+
+impl<Event> Checkbox<Event> {
+    /// A box that always shows `on`. `on_change` receives what the user wants.
+    pub fn new(
+        label: impl Into<String>,
+        on: bool,
+        on_change: impl Fn(bool) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            on,
+            on_change: Box::new(on_change),
+        }
+    }
+}
+
+impl<Event> From<Checkbox<Event>> for Node<Event> {
+    fn from(checkbox: Checkbox<Event>) -> Self {
+        let mut node = Self::new(Widget::Checkbox {
+            label: checkbox.label,
+            on: checkbox.on,
+        });
+        node.handler = Some(Handler::Toggle(checkbox.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// A small number, with buttons for one less and one more.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { GuestsChanged(i32) }
+/// # let stepper: Node<Event> =
+/// Stepper::new("Guests", 2, 1..=8, Event::GuestsChanged)
+/// # .into();
+/// ```
+pub struct Stepper<Event> {
+    label: String,
+    value: i32,
+    range: RangeInclusive<i32>,
+    is_compact: bool,
+    on_change: With<i32, Event>,
+}
+
+impl<Event> Stepper<Event> {
+    /// Always shows `value`. `on_change` receives a number in `range`, also if `value`
+    /// is not in it.
+    pub fn new(
+        label: impl Into<String>,
+        value: i32,
+        range: RangeInclusive<i32>,
+        on_change: impl Fn(i32) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value,
+            range,
+            is_compact: false,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// Without the label, for a place where it is clear what the number is, such as next
+    /// to the name in a row. A screen reader still says the label.
+    #[must_use]
+    pub const fn compact(mut self) -> Self {
+        self.is_compact = true;
+        self
+    }
+}
+
+impl<Event> From<Stepper<Event>> for Node<Event> {
+    fn from(stepper: Stepper<Event>) -> Self {
+        let (min, max) = stepper.range.into_inner();
+        let mut node = Self::new(Widget::Stepper {
+            label: stepper.label,
+            value: stepper.value,
+            min,
+            max: max.max(min),
+            compact: stepper.is_compact,
+        });
+        node.handler = Some(Handler::Step(stepper.on_change));
+        node.fill = !stepper.is_compact;
+        node
+    }
+}
+
+/// A menu to choose one of a few options.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { SizeChosen(usize) }
+/// # let size = None;
+/// # let select: Node<Event> =
+/// Select::new("Size", ["Small", "Large"], size, Event::SizeChosen)
+/// # .into();
+/// ```
+pub struct Select<Event> {
+    label: String,
+    options: Vec<String>,
+    selected: Option<usize>,
+    error: Option<String>,
+    on_change: With<usize, Event>,
+}
+
+impl<Event> Select<Event> {
+    /// A menu that always shows the option with the index `selected`, or nothing.
+    /// `on_select` receives the index of what the user wants.
+    pub fn new(
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        selected: Option<usize>,
+        on_select: impl Fn(usize) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options: Vec<_> = options.into_iter().map(Into::into).collect();
+        Self {
+            label: label.into(),
+            selected: selected.filter(|index| *index < options.len()),
+            options,
+            error: None,
+            on_change: Box::new(on_select),
+        }
+    }
+
+    /// Says below the menu what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<Select<Event>> for Node<Event> {
+    fn from(select: Select<Event>) -> Self {
+        let mut node = Self::new(Widget::Select {
+            label: select.label,
+            options: select.options,
+            selected: select.selected,
+            error: select.error,
+        });
+        node.handler = Some(Handler::Select(select.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// A menu to choose any number of options. It stays open until the user closes it.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { ExtrasChosen(Vec<usize>) }
+/// # let extras = vec![];
+/// # let select: Node<Event> =
+/// MultiSelect::new("Extras", ["Milk", "Sugar", "Ginger"], extras, Event::ExtrasChosen)
+/// # .into();
+/// ```
+pub struct MultiSelect<Event> {
+    label: String,
+    options: Vec<String>,
+    selected: Vec<usize>,
+    error: Option<String>,
+    on_change: With<Vec<usize>, Event>,
+}
+
+impl<Event> MultiSelect<Event> {
+    /// A menu that always shows the options with the indexes `selected`. `on_change`
+    /// receives all indexes that the user wants, from low to high.
+    pub fn new(
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        selected: impl IntoIterator<Item = usize>,
+        on_change: impl Fn(Vec<usize>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options: Vec<_> = options.into_iter().map(Into::into).collect();
+        let mut selected: Vec<_> = selected
+            .into_iter()
+            .filter(|index| *index < options.len())
+            .collect();
+        selected.sort_unstable();
+        selected.dedup();
+        Self {
+            label: label.into(),
+            options,
+            selected,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// Says below the menu what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<MultiSelect<Event>> for Node<Event> {
+    fn from(select: MultiSelect<Event>) -> Self {
+        let mut node = Self::new(Widget::MultiSelect {
+            label: select.label,
+            options: select.options,
+            selected: select.selected,
+            error: select.error,
+        });
+        node.handler = Some(Handler::MultiSelect(select.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// A surface around things that belong together.
+pub struct Card<Event> {
+    content: Node<Event>,
+    press: Option<(String, Event)>,
+}
+
+impl<Event> Card<Event> {
+    pub fn new(content: impl View<Event>) -> Self {
+        Self {
+            content: content.into(),
+            press: None,
+        }
+    }
+
+    /// Sends `event` when the user presses the card. Assistive technology reads `label`.
+    /// Put no buttons or fields in such a card.
+    #[must_use]
+    pub fn on_press(mut self, label: impl Into<String>, event: Event) -> Self {
+        self.press = Some((label.into(), event));
+        self
+    }
+}
+
+impl<Event: Clone + Send + Sync + 'static> From<Card<Event>> for Node<Event> {
+    fn from(card: Card<Event>) -> Self {
+        let (label, event) = card.press.unzip();
+        let mut node = Self::new(Widget::Card { press: label });
+        node.handler = event.map(|event| Handler::Press(Box::new(move || event.clone()) as Box<_>));
+        node.fill = true;
+        node.children.push(card.content);
+        node
+    }
+}
+
+/// Children in columns of the same width, row by row. [`Card`]s in a row have the same
+/// height.
+///
+/// All of it is drawn at once, so use a [`List`] for hundreds of things.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # let (width, teas) = (Width::Narrow, ["Green", "Black"]);
+/// # let grid: Node<()> =
+/// Grid::new(if width.is_wide() { 4 } else { 2 })
+///     .children(teas.map(|tea| Card::new(Text::new(tea))))
+/// # .into();
+/// ```
+pub struct Grid<Event> {
+    columns: u8,
+    gap: Gap,
+    children: Vec<Node<Event>>,
+}
+
+impl<Event> Grid<Event> {
+    /// A grid with this many columns, and at least one.
+    #[must_use]
+    pub const fn new(columns: u8) -> Self {
+        Self {
+            columns: if columns == 0 { 1 } else { columns },
+            gap: Gap::Standard,
+            children: Vec::new(),
+        }
+    }
+
+    /// The space between the children, in both directions.
+    #[must_use]
+    pub const fn gap(mut self, gap: Gap) -> Self {
+        self.gap = gap;
+        self
+    }
+
+    #[must_use]
+    pub fn child(mut self, child: impl View<Event>) -> Self {
+        self.children.push(child.into());
+        self
+    }
+
+    /// A child that takes several columns, or all of them if the grid has fewer. If there
+    /// is no room for it in a row, it starts the next one.
+    #[must_use]
+    pub fn wide(mut self, columns: u8, child: impl View<Event>) -> Self {
+        let mut cell = Node::new(Widget::Cell {
+            columns: columns.max(1),
+        });
+        cell.fill = true;
+        cell.children.push(child.into());
+        self.children.push(cell);
+        self
+    }
+
+    #[must_use]
+    pub fn children<V: View<Event>>(mut self, children: impl IntoIterator<Item = V>) -> Self {
+        self.children.extend(children.into_iter().map(Into::into));
+        self
+    }
+}
+
+impl<Event> From<Grid<Event>> for Node<Event> {
+    fn from(grid: Grid<Event>) -> Self {
+        let mut node = Self::new(Widget::Grid {
+            columns: grid.columns,
+            gap: grid.gap,
+        });
+        node.fill = true;
+        node.children = grid.children;
+        node
+    }
+}
+
 /// A question or a message in front of a [`Screen`]. See [`Screen::alert`].
 ///
 /// It is open as long as the app's view has it, so the app has to stop showing it after
@@ -644,6 +1062,7 @@ pub struct TextField<Event> {
     kind: FieldKind,
     error: Option<String>,
     on_change: With<String, Event>,
+    suggestions: Option<(Vec<String>, With<usize, Event>)>,
 }
 
 impl<Event> TextField<Event> {
@@ -661,9 +1080,11 @@ impl<Event> TextField<Event> {
             kind: FieldKind::Text,
             error: None,
             on_change: Box::new(on_change),
+            suggestions: None,
         }
     }
 
+    /// Several lines. Such a field has no [suggestions](Self::suggestions).
     #[must_use]
     pub const fn multiline(mut self) -> Self {
         self.multiline = true;
@@ -686,16 +1107,49 @@ impl<Event> TextField<Event> {
     }
 }
 
+impl<Event> TextField<Event> {
+    /// A list that floats below the field while the user types. The user can choose one
+    /// of `options`, or ignore them.
+    ///
+    /// The app decides what fits the text, and gives a new list after each edit. An empty
+    /// one is not shown. `on_choose` receives the index of an option. The text changes only
+    /// if the app then changes it.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { TownChanged(String), TownChosen(usize) }
+    /// # let (town, towns) = ("P", ["Paro", "Punakha"]);
+    /// # let field: Node<Event> =
+    /// TextField::new("Town", town, Event::TownChanged).suggestions(towns, Event::TownChosen)
+    /// # .into();
+    /// ```
+    #[must_use]
+    pub fn suggestions(
+        mut self,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        on_choose: impl Fn(usize) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options = options.into_iter().map(Into::into).collect();
+        self.suggestions = Some((options, Box::new(on_choose)));
+        self
+    }
+}
+
 impl<Event> From<TextField<Event>> for Node<Event> {
     fn from(field: TextField<Event>) -> Self {
+        let (suggestions, choose) = field.suggestions.filter(|_| !field.multiline).unzip();
         let mut node = Self::new(Widget::TextField {
             label: field.label,
             value: field.value,
             multiline: field.multiline,
             kind: field.kind,
             error: field.error,
+            suggestions,
         });
-        node.handler = Some(Handler::Change(field.on_change));
+        node.handler = Some(Handler::Field {
+            change: field.on_change,
+            choose,
+        });
         node.fill = true;
         node
     }
@@ -803,6 +1257,7 @@ container!(
 pub struct List<Event> {
     rows: Vec<Node<Event>>,
     on_delete: Option<With<String, Event>>,
+    actions: Vec<(RowAction, With<String, Event>)>,
 }
 
 impl<Event> List<Event> {
@@ -822,6 +1277,7 @@ impl<Event> List<Event> {
                 })
                 .collect(),
             on_delete: None,
+            actions: Vec::new(),
         }
     }
 
@@ -832,16 +1288,102 @@ impl<Event> List<Event> {
         self.on_delete = Some(Box::new(event));
         self
     }
+
+    /// Add a button to each row. On a phone, it is behind the row until the user swipes
+    /// the row to the side. In a browser, it is always visible. The handler receives the
+    /// key of the row.
+    ///
+    /// There is room for two or three, with the one from [`on_delete`](Self::on_delete).
+    /// Many people never find them, so put the action in another place too.
+    #[must_use]
+    pub fn action(
+        mut self,
+        label: impl Into<String>,
+        icon: IconName,
+        event: impl Fn(String) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let label = label.into();
+        self.actions
+            .push((RowAction { label, icon }, Box::new(event)));
+        self
+    }
 }
 
 impl<Event> From<List<Event>> for Node<Event> {
     fn from(list: List<Event>) -> Self {
+        let (actions, events) = list.actions.into_iter().unzip();
         let mut node = Self::new(Widget::List {
             deletable: list.on_delete.is_some(),
+            actions,
         });
-        node.handler = list.on_delete.map(Handler::Delete);
+        node.handler = Some(Handler::Rows {
+            delete: list.on_delete,
+            actions: events,
+        });
         node.fill = true;
         node.children = list.rows;
+        node
+    }
+}
+
+/// Sections with a title that open and close, such as questions and answers.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { SectionChanged(Option<usize>) }
+/// # let open = None;
+/// # let accordion: Node<Event> =
+/// Accordion::new(open, Event::SectionChanged)
+///     .section("Delivery", Text::new("It takes two days."))
+///     .section("Returns", Text::new("Send it back in 30 days."))
+/// # .into();
+/// ```
+pub struct Accordion<Event> {
+    open: Option<usize>,
+    sections: Vec<(String, Node<Event>)>,
+    on_change: Arc<dyn Fn(Option<usize>) -> Event + Send + Sync>,
+}
+
+impl<Event> Accordion<Event> {
+    /// The section at the index `open` is open, or none. `on_change` receives what the
+    /// user wants to be open.
+    pub fn new(
+        open: Option<usize>,
+        on_change: impl Fn(Option<usize>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            open,
+            sections: Vec::new(),
+            on_change: Arc::new(on_change),
+        }
+    }
+
+    #[must_use]
+    pub fn section(mut self, title: impl Into<String>, content: impl View<Event>) -> Self {
+        self.sections.push((title.into(), content.into()));
+        self
+    }
+}
+
+impl<Event: 'static> From<Accordion<Event>> for Node<Event> {
+    fn from(accordion: Accordion<Event>) -> Self {
+        let mut node = Self::new(Widget::Accordion);
+        node.fill = true;
+        let sections = accordion.sections.into_iter().enumerate();
+        node.children = sections
+            .map(|(index, (title, content))| {
+                let mut section = Self::new(Widget::Section {
+                    title,
+                    open: accordion.open == Some(index),
+                });
+                let on_change = Arc::clone(&accordion.on_change);
+                section.handler = Some(Handler::Toggle(Box::new(move |open| {
+                    on_change(open.then_some(index))
+                })));
+                section.children.push(content);
+                section
+            })
+            .collect();
         node
     }
 }
@@ -875,9 +1417,32 @@ impl<Event> Tabs<Event> {
         let mut tab = Node::new(Widget::Tab {
             title: title.into(),
             icon,
+            badge: 0,
         });
         tab.children.push(content.into());
         self.children.push(tab);
+        self
+    }
+
+    /// Shows a number on the tab that was added last, such as how many things are in a
+    /// cart. Nothing is shown for 0.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { TabSelected(usize) }
+    /// # let tabs: Node<Event> =
+    /// Tabs::new(0, Event::TabSelected)
+    ///     .tab("Shop", IconName::List, Text::new("Teas"))
+    ///     .tab("Cart", IconName::Cart, Text::new("3 packs"))
+    ///     .badge(3)
+    /// # .into();
+    /// ```
+    #[must_use]
+    pub fn badge(mut self, count: u32) -> Self {
+        if let Some(Widget::Tab { badge, .. }) = self.children.last_mut().map(|tab| &mut tab.widget)
+        {
+            *badge = count;
+        }
         self
     }
 }
@@ -897,6 +1462,7 @@ impl<Event> From<Tabs<Event>> for Node<Event> {
 pub struct Screen<Event> {
     title: String,
     toolbar: Vec<Node<Event>>,
+    search: Option<Node<Event>>,
     content: Node<Event>,
     sheet: Option<Node<Event>>,
     alert: Option<Node<Event>>,
@@ -907,6 +1473,7 @@ impl<Event> Screen<Event> {
         Self {
             title: title.into(),
             toolbar: Vec::new(),
+            search: None,
             content: content.into(),
             sheet: None,
             alert: None,
@@ -919,6 +1486,40 @@ impl<Event> Screen<Event> {
         Event: Clone + Send + Sync + 'static,
     {
         self.toolbar.push(button.into());
+        self
+    }
+
+    /// Add a search bar that always shows `text`. `on_change` receives the whole new text
+    /// on every edit, and an empty one when the user clears it. The app decides what to
+    /// show for it.
+    ///
+    /// `label` says what the user can search for, until there is a text. The platform
+    /// decides where the bar is.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { Searched(String) }
+    /// # let (text, results) = ("mint", Text::new("Garden mint"));
+    /// # let screen =
+    /// Screen::new("Teas", results).search("Name or country", text, Event::Searched)
+    /// # ;
+    /// ```
+    #[must_use]
+    pub fn search(
+        mut self,
+        label: impl Into<String>,
+        text: impl Into<String>,
+        on_change: impl Fn(String) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let mut search = Node::new(Widget::Search {
+            label: label.into(),
+            value: text.into(),
+        });
+        search.handler = Some(Handler::Field {
+            change: Box::new(on_change),
+            choose: None,
+        });
+        self.search = Some(search);
         self
     }
 
@@ -955,6 +1556,7 @@ impl<Event> From<Screen<Event>> for Node<Event> {
             title: screen.title,
         });
         node.children.push(screen.content);
+        node.children.extend(screen.search);
         if !screen.toolbar.is_empty() {
             let mut toolbar = Self::new(Widget::Toolbar);
             toolbar.children = screen.toolbar;

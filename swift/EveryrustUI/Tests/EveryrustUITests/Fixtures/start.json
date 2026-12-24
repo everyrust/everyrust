@@ -141,8 +141,24 @@
                         "fill": true,
                         "id": 5,
                         "widget": {
+                          "actions": [
+                            {
+                              "icon": "star",
+                              "label": "Star"
+                            }
+                          ],
                           "deletable": true,
                           "type": "list"
+                        }
+                      },
+                      {
+                        "children": [],
+                        "fill": false,
+                        "id": 18,
+                        "widget": {
+                          "label": "Find",
+                          "type": "search",
+                          "value": ""
                         }
                       },
                       {
@@ -150,7 +166,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 19,
+                            "id": 20,
                             "widget": {
                               "disabled": false,
                               "icon": "add",
@@ -161,7 +177,7 @@
                           }
                         ],
                         "fill": false,
-                        "id": 18,
+                        "id": 19,
                         "widget": {
                           "type": "toolbar"
                         }
@@ -181,7 +197,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 22,
+                            "id": 23,
                             "widget": {
                               "style": "title",
                               "type": "text",
@@ -191,7 +207,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 23,
+                            "id": 24,
                             "widget": {
                               "style": "body",
                               "type": "text",
@@ -201,7 +217,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 24,
+                            "id": 25,
                             "widget": {
                               "style": "caption",
                               "type": "text",
@@ -211,12 +227,13 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 25,
+                            "id": 26,
                             "widget": {
                               "error": null,
                               "kind": "text",
                               "label": "Name",
                               "multiline": true,
+                              "suggestions": null,
                               "type": "textField",
                               "value": "Ünï \"quoted\"\n"
                             }
@@ -224,20 +241,35 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 26,
+                            "id": 27,
                             "widget": {
                               "error": null,
                               "kind": "email",
                               "label": "Email",
                               "multiline": false,
+                              "suggestions": null,
                               "type": "textField",
                               "value": ""
                             }
                           },
                           {
                             "children": [],
+                            "fill": true,
+                            "id": 28,
+                            "widget": {
+                              "error": null,
+                              "kind": "text",
+                              "label": "Town",
+                              "multiline": false,
+                              "suggestions": [],
+                              "type": "textField",
+                              "value": "P"
+                            }
+                          },
+                          {
+                            "children": [],
                             "fill": false,
-                            "id": 27,
+                            "id": 29,
                             "widget": {
                               "disabled": false,
                               "icon": "edit",
@@ -249,7 +281,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 28,
+                            "id": 30,
                             "widget": {
                               "disabled": false,
                               "icon": null,
@@ -263,7 +295,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 30,
+                                "id": 32,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -272,7 +304,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 29,
+                            "id": 31,
                             "widget": {
                               "disabled": false,
                               "icon": null,
@@ -286,7 +318,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 32,
+                                "id": 34,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -296,7 +328,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 33,
+                                "id": 35,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -305,7 +337,7 @@
                               }
                             ],
                             "fill": false,
-                            "id": 31,
+                            "id": 33,
                             "widget": {
                               "align": "end",
                               "gap": "small",
@@ -315,7 +347,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 34,
+                            "id": 36,
                             "widget": {
                               "label": "Apples",
                               "size": {
@@ -330,7 +362,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 35,
+                            "id": 37,
                             "widget": {
                               "label": "",
                               "size": {
@@ -343,16 +375,214 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 36,
+                            "id": 38,
                             "widget": {
                               "label": "Gift",
                               "on": false,
                               "type": "toggle"
                             }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 39,
+                            "widget": {
+                              "label": "Agree",
+                              "on": false,
+                              "type": "checkbox"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 40,
+                            "widget": {
+                              "compact": false,
+                              "label": "Guests",
+                              "max": 8,
+                              "min": 1,
+                              "type": "stepper",
+                              "value": 2
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": false,
+                            "id": 41,
+                            "widget": {
+                              "compact": true,
+                              "label": "Packs",
+                              "max": 9,
+                              "min": 1,
+                              "type": "stepper",
+                              "value": 1
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 42,
+                            "widget": {
+                              "error": "Choose a size",
+                              "label": "Size",
+                              "options": [
+                                "S",
+                                "L"
+                              ],
+                              "selected": null,
+                              "type": "select"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 43,
+                            "widget": {
+                              "error": "Choose an extra",
+                              "label": "Extras",
+                              "options": [
+                                "Milk",
+                                "Sugar"
+                              ],
+                              "selected": [],
+                              "type": "multiSelect"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 46,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
+                                      "value": "Two days"
+                                    }
+                                  }
+                                ],
+                                "fill": false,
+                                "id": 45,
+                                "widget": {
+                                  "open": true,
+                                  "title": "Delivery",
+                                  "type": "section"
+                                }
+                              },
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 48,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
+                                      "value": "30 days"
+                                    }
+                                  }
+                                ],
+                                "fill": false,
+                                "id": 47,
+                                "widget": {
+                                  "open": false,
+                                  "title": "Returns",
+                                  "type": "section"
+                                }
+                              }
+                            ],
+                            "fill": true,
+                            "id": 44,
+                            "widget": {
+                              "type": "accordion"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 51,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
+                                      "value": "Plain"
+                                    }
+                                  }
+                                ],
+                                "fill": true,
+                                "id": 50,
+                                "widget": {
+                                  "press": null,
+                                  "type": "card"
+                                }
+                              },
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 53,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
+                                      "value": "Tea"
+                                    }
+                                  }
+                                ],
+                                "fill": true,
+                                "id": 52,
+                                "widget": {
+                                  "press": "Open tea",
+                                  "type": "card"
+                                }
+                              },
+                              {
+                                "children": [
+                                  {
+                                    "children": [
+                                      {
+                                        "children": [],
+                                        "fill": false,
+                                        "id": 56,
+                                        "widget": {
+                                          "label": "More",
+                                          "name": "expand",
+                                          "type": "icon"
+                                        }
+                                      }
+                                    ],
+                                    "fill": true,
+                                    "id": 55,
+                                    "widget": {
+                                      "press": null,
+                                      "type": "card"
+                                    }
+                                  }
+                                ],
+                                "fill": true,
+                                "id": 54,
+                                "widget": {
+                                  "columns": 2,
+                                  "type": "cell"
+                                }
+                              }
+                            ],
+                            "fill": true,
+                            "id": 49,
+                            "widget": {
+                              "columns": 2,
+                              "gap": "small",
+                              "type": "grid"
+                            }
                           }
                         ],
                         "fill": true,
-                        "id": 21,
+                        "id": 22,
                         "widget": {
                           "align": "center",
                           "gap": "none",
@@ -361,7 +591,7 @@
                       }
                     ],
                     "fill": false,
-                    "id": 20,
+                    "id": 21,
                     "widget": {
                       "title": "Form",
                       "type": "screen"
@@ -378,6 +608,7 @@
             "fill": false,
             "id": 2,
             "widget": {
+              "badge": 0,
               "icon": "list",
               "title": "List",
               "type": "tab"
@@ -390,7 +621,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 39,
+                    "id": 59,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -400,16 +631,36 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 40,
+                    "id": 60,
                     "widget": {
                       "label": "Find",
                       "name": "search",
                       "type": "icon"
                     }
+                  },
+                  {
+                    "children": [],
+                    "fill": false,
+                    "id": 61,
+                    "widget": {
+                      "label": "Cart",
+                      "name": "cart",
+                      "type": "icon"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "fill": false,
+                    "id": 62,
+                    "widget": {
+                      "label": "Filter",
+                      "name": "filter",
+                      "type": "icon"
+                    }
                   }
                 ],
                 "fill": false,
-                "id": 38,
+                "id": 58,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -418,8 +669,9 @@
               }
             ],
             "fill": false,
-            "id": 37,
+            "id": 57,
             "widget": {
+              "badge": 0,
               "icon": "settings",
               "title": "Icons",
               "type": "tab"

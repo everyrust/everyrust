@@ -2,13 +2,17 @@
 
 mod dom;
 mod effects;
+mod popup;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use everyrust_core::App;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-use web_sys::{Element, Event, HtmlInputElement, HtmlTextAreaElement, PopStateEvent, Window};
+use web_sys::{
+    Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement, KeyboardEvent,
+    PopStateEvent, Window,
+};
 
 use crate::effects::{EffectRequest, EffectResponse};
 use crate::ffi::Reply;
@@ -61,6 +65,38 @@ where
         let runner = Rc::clone(self);
         listen("input", move |event| runner.typed(&event));
         let runner = Rc::clone(self);
+        listen("change", move |event| {
+            // The user leaves the field, so what is in it has to be a number.
+            if let Some(field) = target(&event).filter(is_number) {
+                runner.step_to(&field, number_in(&field));
+            }
+        });
+        let runner = Rc::clone(self);
+        listen("keydown", move |event| {
+            // Filling in a form sends events with this name that have no key.
+            if let (Some(event), Some(target)) = (event.dyn_ref::<KeyboardEvent>(), target(&event))
+            {
+                if let Some(option) = popup::key(event, &target) {
+                    runner.choose(&option);
+                }
+            }
+        });
+        listen("mousedown", |event| {
+            if target(&event).is_some_and(|target| popup::keeps_focus(&target)) {
+                event.prevent_default();
+            }
+        });
+        let runner = Rc::clone(self);
+        listen("toggle", move |event| {
+            if let Some(details) = target(&event) {
+                popup::toggled(&details);
+                runner.section_toggled(&details);
+            }
+        });
+        for name in ["pointerdown", "focusin"] {
+            listen(name, |event| popup::close_others(target(&event).as_ref()));
+        }
+        let runner = Rc::clone(self);
         listen("popstate", move |event| {
             runner.travelled(event.unchecked_ref());
         });
@@ -91,7 +127,38 @@ where
         }
     }
 
+    /// The user pressed the title of a section, or searched in the page for its text.
+    fn section_toggled(self: &Rc<Self>, details: &Element) {
+        let Some(id) = dom::id(details) else { return };
+        let on = details.has_attribute("open");
+        if self.dom.borrow_mut().toggle_section(id, on) {
+            self.send(id, Action::Toggle { on });
+        }
+    }
+
+    /// The user chose a suggestion.
+    fn choose(self: &Rc<Self>, option: &Element) {
+        let index = option.get_attribute("data-index");
+        let (Some(id), Some(index)) = (
+            dom::owner(option),
+            index.and_then(|index| index.parse().ok()),
+        ) else {
+            return;
+        };
+        let input = option.closest(".er-field").ok().flatten();
+        let input = input.and_then(|field| field.query_selector(".er-input").ok().flatten());
+        popup::open(option, false);
+        self.send(id, Action::Select { index });
+        if let Some(input) = input {
+            dom::go_to_end(&input);
+        }
+    }
+
     fn clicked(self: &Rc<Self>, event: &Event) {
+        if let Some(option) = target(event).as_ref().and_then(popup::clicked) {
+            self.choose(&option);
+            return;
+        }
         let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
             return;
         };
@@ -104,8 +171,16 @@ where
             if let Ok(Some(dialog)) = button.closest("dialog") {
                 self.close(&dialog);
             }
-        } else if button.matches(".er-delete").is_ok_and(|yes| yes) {
-            self.delete(&button);
+        } else if button.matches(".er-clear").is_ok_and(|yes| yes) {
+            self.clear(&button);
+        } else if button.matches(".er-step").is_ok_and(|yes| yes) {
+            let is_more = button.matches(".er-more").is_ok_and(|yes| yes);
+            if let Some(id) = dom::owner(&button) {
+                let value = self.dom.borrow().step(id, if is_more { 1 } else { -1 });
+                self.step_to(&button, value);
+            }
+        } else if button.matches(".er-row-button").is_ok_and(|yes| yes) {
+            self.row_button(&button);
         } else if let Some(index) = button
             .get_attribute("data-tab")
             .and_then(|i| i.parse().ok())
@@ -115,12 +190,39 @@ where
                     self.send(tabs, Action::Select { index });
                 }
             }
+        } else if button.matches(".er-card-press").is_ok_and(|yes| yes) {
+            if let Some(id) = dom::owner(&button) {
+                self.send(id, Action::Press);
+            }
         } else if let Some(id) = dom::id(&button) {
             self.send(id, Action::Press);
         }
     }
 
-    fn delete(self: &Rc<Self>, button: &Element) {
+    /// Change the number that `part` belongs to, if the new one is possible.
+    fn step_to(self: &Rc<Self>, part: &Element, value: Option<i32>) {
+        let Some(id) = dom::owner(part) else { return };
+        let is_new = self.dom.borrow_mut().set_number(id, value);
+        if let (true, Some(value)) = (is_new, value) {
+            self.send(id, Action::Step { value });
+        }
+    }
+
+    /// Empty the search bar that the button is in.
+    fn clear(self: &Rc<Self>, button: &Element) {
+        let input = button.previous_element_sibling();
+        if let Some(input) = input.and_then(|e| e.dyn_into::<HtmlInputElement>().ok()) {
+            // Rust assumes that the bar shows this until it says otherwise.
+            input.set_value("");
+            dom::focus(Some(&input));
+            if let Some(id) = dom::owner(&input) {
+                let text = String::new();
+                self.send(id, Action::Change { text });
+            }
+        }
+    }
+
+    fn row_button(self: &Rc<Self>, button: &Element) {
         let row = button.parent_element().expect("the button is in a row");
         let (Some(list), Some(id)) = (
             dom::owner(&row),
@@ -131,10 +233,19 @@ where
         let neighbour = row
             .next_element_sibling()
             .or_else(|| row.previous_element_sibling());
-        self.send(list, Action::Delete { row: id });
+        let action = button.get_attribute("data-action");
+        let action = match action.and_then(|index| index.parse().ok()) {
+            Some(index) => Action::RowAction { row: id, index },
+            None => Action::Delete { row: id },
+        };
+        self.send(list, action);
         // Keep the place of someone who uses the keyboard.
         if !row.is_connected() {
-            let next = neighbour.and_then(|row| row.query_selector(".er-delete").ok().flatten());
+            let same = match button.get_attribute("data-action") {
+                Some(index) => format!("[data-action=\"{index}\"]"),
+                None => ".er-delete".into(),
+            };
+            let next = neighbour.and_then(|row| row.query_selector(&same).ok().flatten());
             dom::focus(next.as_ref());
         }
     }
@@ -146,8 +257,29 @@ where
             .filter(|input| input.type_() == "checkbox")
         {
             if let Some(id) = dom::owner(&field) {
-                let on = switch.checked();
-                self.send(id, Action::Toggle { on });
+                let index = field.get_attribute("data-index");
+                if let Some(index) = index.and_then(|index| index.parse().ok()) {
+                    self.dom.borrow_mut().toggle_option(id, index);
+                    self.send(id, Action::Select { index });
+                } else {
+                    let on = switch.checked();
+                    self.send(id, Action::Toggle { on });
+                }
+            }
+            return;
+        }
+        if is_number(&field) {
+            // While the user writes, the field can be empty or have half of a number.
+            let value = number_in(&field);
+            if dom::owner(&field).is_some_and(|id| self.dom.borrow().allows(id, value)) {
+                self.step_to(&field, value);
+            }
+            return;
+        }
+        if let Some(select) = field.dyn_ref::<HtmlSelectElement>() {
+            let index = usize::try_from(select.selected_index());
+            if let (Some(id), Ok(index)) = (dom::owner(&field), index) {
+                self.send(id, Action::Select { index });
             }
             return;
         }
@@ -160,6 +292,7 @@ where
         };
         if let Some(id) = dom::owner(&field) {
             self.send(id, Action::Change { text });
+            popup::open(&field, true);
         }
     }
 
@@ -221,6 +354,15 @@ where
         let depth = self.dom.borrow().screens_above_root();
         self.history.go_to(depth.map_or(0, |(_, depth)| depth));
     }
+}
+
+fn is_number(field: &Element) -> bool {
+    field.matches(".er-number").is_ok_and(|yes| yes)
+}
+
+fn number_in(field: &Element) -> Option<i32> {
+    let input = field.dyn_ref::<HtmlInputElement>()?;
+    input.value().parse().ok()
 }
 
 fn target(event: &Event) -> Option<Element> {

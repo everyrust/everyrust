@@ -42,6 +42,8 @@ internal sealed interface Widget {
         val multiline: Boolean,
         val kind: FieldKind,
         val error: String?,
+        /** Null if the field never suggests anything. */
+        val suggestions: kotlin.collections.List<String>?,
     ) : Widget
 
     @Serializable
@@ -54,19 +56,28 @@ internal sealed interface Widget {
     @SerialName("column")
     data class Column(val gap: Gap, val align: Align) : Widget
 
-    @Serializable @SerialName("list") data class List(val deletable: Boolean) : Widget
+    @Serializable
+    @SerialName("list")
+    data class List(
+        val deletable: Boolean,
+        val actions: kotlin.collections.List<RowAction>,
+    ) : Widget
 
     @Serializable @SerialName("tabs") data class Tabs(val selected: Int) : Widget
 
     @Serializable
     @SerialName("tab")
-    data class Tab(val title: String, val icon: IconName) : Widget
+    data class Tab(val title: String, val icon: IconName, val badge: Int) : Widget
 
     @Serializable @SerialName("navigation") data object Navigation : Widget
 
     @Serializable @SerialName("screen") data class Screen(val title: String) : Widget
 
     @Serializable @SerialName("toolbar") data object Toolbar : Widget
+
+    @Serializable
+    @SerialName("search")
+    data class Search(val label: String, val value: String) : Widget
 
     @Serializable
     @SerialName("image")
@@ -76,12 +87,61 @@ internal sealed interface Widget {
     @SerialName("toggle")
     data class Toggle(val label: String, val on: Boolean) : Widget
 
+    @Serializable
+    @SerialName("checkbox")
+    data class Checkbox(val label: String, val on: Boolean) : Widget
+
+    @Serializable
+    @SerialName("stepper")
+    data class Stepper(
+        val label: String,
+        val value: Int,
+        val min: Int,
+        val max: Int,
+        /** The label is only for assistive technology. */
+        val compact: Boolean,
+    ) : Widget
+
+    @Serializable
+    @SerialName("select")
+    data class Select(
+        val label: String,
+        val options: kotlin.collections.List<String>,
+        val selected: Int?,
+        val error: String?,
+    ) : Widget
+
+    @Serializable
+    @SerialName("multiSelect")
+    data class MultiSelect(
+        val label: String,
+        val options: kotlin.collections.List<String>,
+        /** In the order of the options. */
+        val selected: kotlin.collections.List<Int>,
+        val error: String?,
+    ) : Widget
+
+    @Serializable @SerialName("card") data class Card(val press: String?) : Widget
+
+    @Serializable @SerialName("accordion") data object Accordion : Widget
+
+    @Serializable
+    @SerialName("section")
+    data class Section(val title: String, val open: Boolean) : Widget
+
+    @Serializable @SerialName("grid") data class Grid(val columns: Int, val gap: Gap) : Widget
+
+    @Serializable @SerialName("cell") data class Cell(val columns: Int) : Widget
+
     @Serializable @SerialName("sheet") data object Sheet : Widget
 
     @Serializable
     @SerialName("alert")
     data class Alert(val title: String, val message: String, val close: String) : Widget
 }
+
+/** A button for each row of a list. */
+@Serializable internal data class RowAction(val label: String, val icon: IconName)
 
 @Serializable
 internal sealed interface ImageSize {
@@ -137,12 +197,17 @@ internal enum class Align {
 @Serializable
 internal enum class IconName {
     @SerialName("add") Add,
+    @SerialName("cart") Cart,
+    @SerialName("collapse") Collapse,
     @SerialName("delete") Delete,
     @SerialName("edit") Edit,
+    @SerialName("expand") Expand,
+    @SerialName("filter") Filter,
     @SerialName("list") List,
     @SerialName("note") Note,
     @SerialName("search") Search,
     @SerialName("settings") Settings,
+    @SerialName("star") Star,
 }
 
 @Serializable
@@ -287,9 +352,15 @@ internal sealed interface Action {
 
     @Serializable @SerialName("delete") data class Delete(val row: Long) : Action
 
+    @Serializable
+    @SerialName("rowAction")
+    data class RowAction(val row: Long, val index: Int) : Action
+
     @Serializable @SerialName("resize") data class Resize(val width: Int) : Action
 
     @Serializable @SerialName("toggle") data class Toggle(val on: Boolean) : Action
+
+    @Serializable @SerialName("step") data class Step(val value: Int) : Action
 
     @Serializable @SerialName("close") data object Close : Action
 }

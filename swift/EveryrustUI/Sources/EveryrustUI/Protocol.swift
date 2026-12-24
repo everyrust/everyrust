@@ -12,14 +12,24 @@ enum Widget: Equatable {
     case icon(name: IconName, label: String)
     case row(gap: Gap, align: Align)
     case column(gap: Gap, align: Align)
-    case list(deletable: Bool)
+    case list(deletable: Bool, actions: [RowAction])
     case tabs(selected: Int)
-    case tab(title: String, icon: IconName)
+    case tab(title: String, icon: IconName, badge: Int)
     case navigation
     case screen(title: String)
     case toolbar
+    case search(label: String, value: String)
     case image(source: String, label: String, size: ImageSize)
     case toggle(label: String, on: Bool)
+    case checkbox(label: String, on: Bool)
+    case stepper(Stepper)
+    case select(Select)
+    case multiSelect(MultiSelect)
+    case card(press: String?)
+    case accordion
+    case section(title: String, open: Bool)
+    case grid(columns: Int, gap: Gap)
+    case cell(columns: Int)
     case sheet
     case alert(title: String, message: String, close: String)
 
@@ -29,6 +39,38 @@ enum Widget: Equatable {
         let multiline: Bool
         let kind: FieldKind
         let error: String?
+        /// Nil if the field never suggests anything.
+        let suggestions: [String]?
+    }
+
+    /// A button for each row of a list.
+    struct RowAction: Decodable, Equatable {
+        let label: String
+        let icon: IconName
+    }
+
+    struct Stepper: Decodable, Equatable {
+        let label: String
+        var value: Int
+        let min: Int
+        let max: Int
+        /// The label is only for assistive technology.
+        let compact: Bool
+    }
+
+    struct Select: Decodable, Equatable {
+        let label: String
+        let options: [String]
+        var selected: Int?
+        let error: String?
+    }
+
+    struct MultiSelect: Decodable, Equatable {
+        let label: String
+        let options: [String]
+        /// In the order of the options.
+        var selected: [Int]
+        let error: String?
     }
 
     enum FieldKind: String, Decodable { case text, name, email, phone, address, number }
@@ -37,13 +79,15 @@ enum Widget: Equatable {
     enum Gap: String, Decodable { case none, small, standard, large }
     enum Align: String, Decodable { case start, center, end }
     enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
-    enum IconName: String, Decodable { case add, delete, edit, list, note, search, settings }
+    enum IconName: String, Decodable { 
+        case add, cart, collapse, delete, edit, expand, filter, list, note, search, settings, star
+    }
 }
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
-        case gap, align, source, size, on, message, close
+        case gap, align, source, size, on, message, close, press, columns, actions, open, badge
     }
 
     init(from decoder: any Decoder) throws {
@@ -73,15 +117,23 @@ extension Widget: Decodable {
             self = try .column(
                 gap: c.decode(Gap.self, forKey: .gap),
                 align: c.decode(Align.self, forKey: .align))
-        case "list": self = try .list(deletable: c.decode(Bool.self, forKey: .deletable))
+        case "list":
+            self = try .list(
+                deletable: c.decode(Bool.self, forKey: .deletable),
+                actions: c.decode([RowAction].self, forKey: .actions))
         case "tabs": self = try .tabs(selected: c.decode(Int.self, forKey: .selected))
         case "tab":
             self = try .tab(
                 title: c.decode(String.self, forKey: .title),
-                icon: c.decode(IconName.self, forKey: .icon))
+                icon: c.decode(IconName.self, forKey: .icon),
+                badge: c.decode(Int.self, forKey: .badge))
         case "navigation": self = .navigation
         case "screen": self = try .screen(title: c.decode(String.self, forKey: .title))
         case "toolbar": self = .toolbar
+        case "search":
+            self = try .search(
+                label: c.decode(String.self, forKey: .label),
+                value: c.decode(String.self, forKey: .value))
         case "image":
             self = try .image(
                 source: c.decode(String.self, forKey: .source),
@@ -91,6 +143,24 @@ extension Widget: Decodable {
             self = try .toggle(
                 label: c.decode(String.self, forKey: .label),
                 on: c.decode(Bool.self, forKey: .on))
+        case "checkbox":
+            self = try .checkbox(
+                label: c.decode(String.self, forKey: .label),
+                on: c.decode(Bool.self, forKey: .on))
+        case "stepper": self = try .stepper(Stepper(from: decoder))
+        case "select": self = try .select(Select(from: decoder))
+        case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
+        case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
+        case "accordion": self = .accordion
+        case "section":
+            self = try .section(
+                title: c.decode(String.self, forKey: .title),
+                open: c.decode(Bool.self, forKey: .open))
+        case "grid":
+            self = try .grid(
+                columns: c.decode(Int.self, forKey: .columns),
+                gap: c.decode(Gap.self, forKey: .gap))
+        case "cell": self = try .cell(columns: c.decode(Int.self, forKey: .columns))
         case "sheet": self = .sheet
         case "alert":
             self = try .alert(
@@ -267,11 +337,13 @@ struct UIEvent: Encodable {
         case select(index: Int)
         case back(depth: Int)
         case delete(row: NodeID)
+        case rowAction(row: NodeID, index: Int)
         case resize(width: Int)
         case toggle(on: Bool)
+        case step(value: Int)
         case close
 
-        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on }
+        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on, value }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
@@ -290,12 +362,19 @@ struct UIEvent: Encodable {
             case .delete(let row):
                 try c.encode("delete", forKey: .type)
                 try c.encode(row, forKey: .row)
+            case .rowAction(let row, let index):
+                try c.encode("rowAction", forKey: .type)
+                try c.encode(row, forKey: .row)
+                try c.encode(index, forKey: .index)
             case .resize(let width):
                 try c.encode("resize", forKey: .type)
                 try c.encode(width, forKey: .width)
             case .toggle(let on):
                 try c.encode("toggle", forKey: .type)
                 try c.encode(on, forKey: .on)
+            case .step(let value):
+                try c.encode("step", forKey: .type)
+                try c.encode(value, forKey: .value)
             case .close:
                 try c.encode("close", forKey: .type)
             }

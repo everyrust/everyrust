@@ -20,7 +20,7 @@ pub fn cart(model: &Model) -> Screen<Event> {
             |(tea, count)| {
                 Row::new()
                     .child(tea_summary(tea, price(tea.cents * count)).fill())
-                    .child(tea_count(tea, count))
+                    .child(tea_count(tea.name, tea, count).compact())
             },
         )
         .on_delete(Event::TeaRemoved);
@@ -49,6 +49,7 @@ pub fn cart(model: &Model) -> Screen<Event> {
             Alert::new("Empty your cart?", "Keep", Event::QuestionClosed)
                 .action(app_delete_button("Empty", Event::CartEmptied)),
         ),
-        None => screen,
+        // The screen with the orders shows it.
+        Some(Question::NotSold) | None => screen,
     }
 }

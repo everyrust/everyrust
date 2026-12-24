@@ -11,7 +11,7 @@ mod ui;
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{prelude::*, storage::DataResult};
 
-use shop::{Problems, Saved};
+use shop::{Filter, Kind, Problems, Saved, Sort};
 
 everyrust_ui::export_app!(
     TeaShop,
@@ -32,24 +32,41 @@ pub struct Model {
     /// replaces something that was not read.
     saved: Option<Saved>,
     problem: Option<String>,
-    search: String,
+    filter: Filter,
+    /// Whether the sheet with the filter is open.
+    is_filtering: bool,
     /// The id of the tea that is open.
     open: Option<String>,
+    /// Which text about it is open.
+    section: Option<usize>,
     /// The order form, if it is open.
     form: Option<Form>,
     question: Option<Question>,
 }
 
-#[derive(Default)]
 pub struct Form {
     is_gift: bool,
     message: String,
+    /// Remember the name and address for the next order.
+    is_kept: bool,
     /// Show what is missing, after the first try.
     is_checked: bool,
 }
 
+impl Default for Form {
+    fn default() -> Self {
+        Self {
+            is_gift: false,
+            message: String::new(),
+            is_kept: true,
+            is_checked: false,
+        }
+    }
+}
+
 pub enum Question {
     Ordered(u32),
+    NotSold,
     EmptyCart,
 }
 
@@ -65,10 +82,18 @@ pub enum Event {
     Saved(DataResult),
     TabSelected(usize),
     Searched(String),
+    /// Indexes in [`Kind::ALL`].
+    KindsChosen(Vec<usize>),
+    /// An index in [`Sort::ALL`].
+    SortChosen(usize),
+    FilterPressed,
+    FilterClosed,
+    FilterCleared,
     TeaOpened(String),
     TeaClosed,
+    SectionChanged(Option<usize>),
     TeaAdded(String),
-    TeaTaken(String),
+    TeaCounted(String, u32),
     TeaRemoved(String),
     EmptyPressed,
     CartEmptied,
@@ -77,9 +102,13 @@ pub enum Event {
     NameChanged(String),
     EmailChanged(String),
     AddressChanged(String),
+    TownChanged(String),
     GiftChanged(bool),
     MessageChanged(String),
+    KeepChanged(bool),
     OrderSent,
+    /// Has the number of the order.
+    OrderRepeated(String),
     OrdersPressed,
     QuestionClosed,
 }
@@ -108,11 +137,31 @@ impl App for TeaShop {
                     .map(|error| format!("Could not save your cart: {error}"));
             }
             Event::TabSelected(tab) => model.tab = tab,
-            Event::Searched(text) => model.search = text,
-            Event::TeaOpened(id) => model.open = Some(id),
+            Event::Searched(text) => model.filter.text = text,
+            Event::KindsChosen(kinds) => {
+                let kinds = kinds.iter().filter_map(|index| Kind::ALL.get(*index));
+                model.filter.kinds = kinds.copied().collect();
+            }
+            Event::SortChosen(index) => {
+                model.filter.sort = Sort::ALL.get(index).copied().unwrap_or_default();
+            }
+            Event::FilterPressed => model.is_filtering = true,
+            Event::FilterClosed => model.is_filtering = false,
+            Event::FilterCleared => {
+                // Keeps the text, which has its own field.
+                model.filter.kinds.clear();
+                model.filter.sort = Sort::default();
+            }
+            Event::TeaOpened(id) => {
+                model.open = Some(id);
+                model.section = Some(0);
+            }
+            Event::SectionChanged(section) => model.section = section,
             Event::TeaClosed => model.open = None,
-            Event::TeaAdded(id) => return change(model, |saved| saved.cart.add(&id)),
-            Event::TeaTaken(id) => return change(model, |saved| saved.cart.take(&id)),
+            Event::TeaAdded(id) => return change(model, |saved| saved.cart.add(&id, 1)),
+            Event::TeaCounted(id, count) => {
+                return change(model, |saved| saved.cart.set_count(&id, count));
+            }
             Event::TeaRemoved(id) => return change(model, |saved| saved.cart.remove(&id)),
             Event::EmptyPressed => model.question = Some(Question::EmptyCart),
             Event::CartEmptied => {
@@ -140,7 +189,26 @@ impl App for TeaShop {
                     form.message = message;
                 }
             }
+            Event::TownChanged(town) => {
+                return change(model, |saved| saved.customer.town = town);
+            }
+            Event::KeepChanged(is_kept) => {
+                if let Some(form) = &mut model.form {
+                    form.is_kept = is_kept;
+                }
+            }
             Event::OrderSent => return send(model),
+            Event::OrderRepeated(number) => {
+                let number = number.parse().unwrap_or_default();
+                let mut is_sold = false;
+                let command = change(model, |saved| is_sold = saved.repeat(number));
+                if is_sold {
+                    model.tab = CART;
+                } else {
+                    model.question = Some(Question::NotSold);
+                }
+                return command;
+            }
             Event::OrdersPressed => {
                 model.question = None;
                 model.tab = ORDERS;
@@ -182,9 +250,15 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
         return render();
     }
     let gift = form.is_gift.then(|| form.message.trim().to_owned());
+    let is_kept = form.is_kept;
     model.form = None;
     let mut number = 0;
-    let command = change(model, |saved| number = saved.order(gift).number);
+    let command = change(model, |saved| {
+        number = saved.order(gift).number;
+        if !is_kept {
+            saved.customer = shop::Customer::default();
+        }
+    });
     model.question = Some(Question::Ordered(number));
     command
 }
@@ -225,8 +299,10 @@ mod tests {
 
     #[test]
     fn one_pack_stays_until_the_tea_is_removed() {
-        let take = || Event::TeaTaken("mint".into());
-        let mut model = shop([add("mint"), add("mint"), take(), take(), take()]);
+        let count = |count| Event::TeaCounted("mint".into(), count);
+        let mut model = shop([add("mint"), count(5)]);
+        assert_eq!(model.saved.as_ref().unwrap().cart.count(), 5);
+        let _ = TeaShop.update(count(0), &mut model);
         assert_eq!(model.saved.as_ref().unwrap().cart.count(), 1);
 
         let _ = TeaShop.update(Event::TeaRemoved("mint".into()), &mut model);
@@ -253,10 +329,13 @@ mod tests {
         assert_eq!(problems.name, None);
         assert_eq!(problems.email, Some("Write it like name@example.com"));
         assert_eq!(problems.address, Some("Write where the tea should go"));
+        assert_eq!(problems.town, Some("Write your town"));
 
         for event in [
             Event::EmailChanged("tashi@example.com ".into()),
-            Event::AddressChanged("Paro".into()),
+            Event::AddressChanged("Main street 1".into()),
+            Event::TownChanged("Paro".into()),
+            Event::KeepChanged(false),
             Event::OrderSent,
         ] {
             let _ = TeaShop.update(event, &mut model);
@@ -269,6 +348,32 @@ mod tests {
         assert_eq!(saved.orders[0].packs, ["2 × Butter tea"]);
         assert_eq!(saved.orders[0].cents, 1980);
         assert_eq!(saved.orders[0].gift.as_deref(), Some("Enjoy!"));
+        assert_eq!(saved.orders[0].customer.town, "Paro");
+        assert_eq!(saved.customer, shop::Customer::default());
+    }
+
+    #[test]
+    fn an_order_can_be_repeated_if_the_shop_still_sells_the_teas() {
+        // The first order is from before the shop kept its teas.
+        let json = br#"{"cart":{"lines":[{"tea":"mint","count":19}]},
+            "customer":{"name":"","address":""},"orders":[
+            {"number":2,"customer":{"name":"","address":""},"gift":null,"packs":[],"cents":0,
+             "lines":[{"tea":"gone","count":1},{"tea":"mint","count":3},{"tea":"black","count":2}]},
+            {"number":1,"customer":{"name":"","address":""},"gift":null,"packs":[],"cents":0}]}"#;
+        let mut model = Model::default();
+        let _ = TeaShop.update(Event::Loaded(Ok(Some(json.to_vec()))), &mut model);
+
+        let _ = TeaShop.update(Event::OrderRepeated("1".into()), &mut model);
+        assert!(matches!(model.question, Some(Question::NotSold)));
+        assert_eq!(model.tab, 0);
+
+        let _ = TeaShop.update(Event::OrderRepeated("2".into()), &mut model);
+        assert_eq!(model.tab, CART);
+        let cart = &model.saved.as_ref().unwrap().cart;
+        assert_eq!(
+            (cart.count_of("mint"), cart.count_of("black")),
+            (shop::MOST, 2)
+        );
     }
 
     #[test]
@@ -290,10 +395,35 @@ mod tests {
     }
 
     #[test]
-    fn search_looks_at_names_and_origins() {
-        let ids = |text| shop::search(text).map(|tea| tea.id).collect::<Vec<_>>();
-        assert_eq!(ids(" BHUTAN "), ["butter"]);
-        assert_eq!(ids("mint"), ["mint"]);
-        assert_eq!(ids("").len(), shop::TEAS.len());
+    fn the_filter_uses_text_kinds_and_order() {
+        let ids = |text: &str, kinds: &[usize], sort| {
+            let events = [
+                Event::Searched(text.into()),
+                Event::KindsChosen(kinds.to_vec()),
+                Event::SortChosen(sort),
+            ];
+            let teas = shop(events).filter.teas();
+            teas.iter().map(|tea| tea.id).collect::<Vec<_>>()
+        };
+        assert_eq!(ids(" BHUTAN ", &[], 0), ["butter"]);
+        assert_eq!(ids("mint", &[], 0), ["mint"]);
+        assert_eq!(ids("", &[], 0).len(), shop::TEAS.len());
+        assert_eq!(ids("", &[0, 3], 1), ["mint", "hibiscus", "black", "butter"]);
+        assert_eq!(ids("", &[1, 2], 2), ["white", "green"]);
+        assert!(ids("mint", &[0], 0).is_empty());
+
+        let mut model = shop([
+            Event::Searched("a".into()),
+            Event::KindsChosen(vec![0, 3]),
+            Event::SortChosen(1),
+        ]);
+        let summary = model.filter.summary();
+        assert_eq!(
+            summary.as_deref(),
+            Some("Black, Herbal · Sorted by lowest price")
+        );
+        let _ = TeaShop.update(Event::FilterCleared, &mut model);
+        assert_eq!(model.filter.summary(), None);
+        assert_eq!(model.filter.text, "a");
     }
 }

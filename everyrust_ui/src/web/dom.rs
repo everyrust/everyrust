@@ -5,13 +5,13 @@ use std::collections::{BTreeSet, HashMap};
 use wasm_bindgen::JsCast;
 use web_sys::{
     Document, Element, FocusOptions, HtmlDialogElement, HtmlElement, HtmlInputElement,
-    HtmlTextAreaElement,
+    HtmlSelectElement, HtmlTextAreaElement,
 };
 
-use super::window;
+use super::{popup, window};
 use crate::{
-    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, TextStyle,
-    Theme, Widget, WireNode,
+    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, RowAction,
+    TextStyle, Theme, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -22,6 +22,26 @@ struct View {
     /// The element that the parent contains. It is a wrapper for the row of a list.
     outer: Element,
     element: Element,
+}
+
+/// The buttons that each row of a list has.
+#[derive(Clone)]
+struct RowButtons {
+    deletable: bool,
+    actions: Vec<RowAction>,
+}
+
+impl RowButtons {
+    /// `None` if the widget is not a list.
+    fn of(widget: &Widget) -> Option<Self> {
+        match widget {
+            Widget::List { deletable, actions } => Some(Self {
+                deletable: *deletable,
+                actions: actions.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// What to bring back when the user returns to a screen.
@@ -199,11 +219,8 @@ impl Dom {
                 node,
             } => {
                 let id = node.id;
-                let list = match self.view(parent).widget {
-                    Widget::List { deletable } => Some(deletable),
-                    _ => None,
-                };
-                self.mount(node, list);
+                let buttons = RowButtons::of(&self.view(parent).widget);
+                self.mount(node, buttons.as_ref());
                 self.place(parent, id, before);
             }
             Patch::Move { parent, id, before } => self.place(parent, id, before),
@@ -215,11 +232,14 @@ impl Dom {
     fn container(&self, parent: NodeId, child: &Widget) -> Element {
         let view = self.view(parent);
         match (&view.widget, child) {
-            (Widget::Screen { .. }, Widget::Toolbar) => part(&view.element, "er-header"),
+            (Widget::Screen { .. }, Widget::Toolbar | Widget::Search { .. }) => {
+                part(&view.element, "er-header")
+            }
             (Widget::Screen { .. }, Widget::Sheet | Widget::Alert { .. }) => view.element.clone(),
             (Widget::Screen { .. }, _) => part(&view.element, "er-body"),
             (Widget::Alert { .. }, _) => part(&view.element, "er-actions"),
             (Widget::Tabs { .. }, _) => part(&view.element, "er-panels"),
+            (Widget::Section { .. }, _) => part(&view.element, "er-section-body"),
             _ => view.element.clone(),
         }
     }
@@ -229,16 +249,15 @@ impl Dom {
         let container = self.container(parent, &child.widget);
         let before = before
             .map(|id| &self.view(id).outer)
-            // A toolbar is not next to the content.
+            // The parts of the header are not next to the content.
             .filter(|e| e.parent_element().as_ref() == Some(&container));
         container
             .insert_before(&child.outer, before.map(AsRef::as_ref))
             .expect("`before` is in the container");
     }
 
-    /// Make the elements for a node. `list` says if it is the row of a list, and if
-    /// the user can delete it.
-    fn mount(&mut self, node: WireNode, list: Option<bool>) -> Element {
+    /// Make the elements for a node. The row of a list has `buttons`.
+    fn mount(&mut self, node: WireNode, buttons: Option<&RowButtons>) -> Element {
         let WireNode {
             id,
             widget,
@@ -250,12 +269,10 @@ impl Dom {
         set_fill(&element, fill);
         self.paint(&element, &widget, None);
 
-        let outer = if let Some(deletable) = list {
+        let outer = if let Some(buttons) = buttons {
             let row = self.create("li", "er-row");
             append(&row, &element);
-            if deletable {
-                self.add_delete_button(&row);
-            }
+            self.add_row_buttons(&row, buttons);
             row
         } else {
             element.clone()
@@ -272,10 +289,7 @@ impl Dom {
             }
             _ => {}
         }
-        let rows = match widget {
-            Widget::List { deletable } => Some(deletable),
-            _ => None,
-        };
+        let rows = RowButtons::of(&widget);
         self.views.insert(
             id,
             View {
@@ -286,7 +300,7 @@ impl Dom {
         );
         for child in children {
             let container = self.container(id, &child.widget);
-            let child = self.mount(child, rows);
+            let child = self.mount(child, rows.as_ref());
             append(&container, &child);
         }
         outer
@@ -335,15 +349,22 @@ impl Dom {
                 button
             }
             Widget::TextField { multiline, .. } => {
-                let field = self.create("div", "er-field");
-                append(&field, &self.create("label", "er-field-label"));
-                append(&field, &self.field(*multiline));
-                let error = self.create("div", "er-error");
-                // Read when it appears, after what the user is typing.
-                set(&error, "aria-live", "polite");
-                append(&field, &error);
+                let field = self.labelled(&self.field(*multiline));
+                let list = self.create("ul", "er-suggestions");
+                set(&list, "role", "listbox");
+                append(&field, &list);
                 field
             }
+            Widget::MultiSelect { .. } => {
+                // The browser has no menu for several choices.
+                let menu = self.create("details", "er-menu");
+                append(&menu, &self.create("summary", "er-input"));
+                let options = self.create("div", "er-options");
+                set(&options, "role", "group");
+                append(&menu, &options);
+                self.labelled(&menu)
+            }
+            Widget::Select { .. } => self.labelled(&self.create("select", "er-input")),
             Widget::Icon { .. } => self.create("span", "er-icon"),
             Widget::Row { .. } => self.create("div", "er-line"),
             Widget::Column { .. } => self.create("div", "er-column"),
@@ -377,6 +398,24 @@ impl Dom {
                 screen
             }
             Widget::Toolbar => self.create("div", "er-toolbar"),
+            Widget::Search { .. } => {
+                let search = self.create("div", "er-search");
+                set(&search, "role", "search");
+                let symbol = self.create("span", "er-icon");
+                symbol.set_inner_html(&svg(icon(IconName::Search)));
+                append(&search, &symbol);
+                let input = self.create("input", "er-input");
+                set(&input, "type", "search");
+                set(&input, "enterkeyhint", "search");
+                set(&input, "autocomplete", "off");
+                append(&search, &input);
+                // The style sheet hides it while there is no text.
+                append(
+                    &search,
+                    &self.icon_button("er-clear", "Clear search", CLOSE),
+                );
+                search
+            }
             Widget::Image { .. } => {
                 let image = self.create("img", "");
                 // Only when it is almost visible, and without stopping the page.
@@ -393,6 +432,53 @@ impl Dom {
                 append(&label, &switch);
                 label
             }
+            Widget::Checkbox { .. } => {
+                let label = self.create("label", "er-check");
+                let checkbox = self.create("input", "er-checkbox");
+                set(&checkbox, "type", "checkbox");
+                append(&label, &checkbox);
+                append(&label, &self.create("span", "er-toggle-label"));
+                label
+            }
+            Widget::Stepper { .. } => {
+                let stepper = self.create("div", "er-stepper");
+                append(&stepper, &self.create("span", "er-toggle-label"));
+                let less = self.icon_button("er-step er-less", "Less", LESS);
+                let input = self.create("input", "er-number");
+                set(&input, "type", "number");
+                set(&input, "inputmode", "numeric");
+                let more = self.icon_button("er-step er-more", "More", icon(IconName::Add));
+                for button in [&less, &more] {
+                    // The arrow keys do the same in the field.
+                    set(button, "tabindex", "-1");
+                }
+                for part in [&less, &input, &more] {
+                    append(&stepper, part);
+                }
+                stepper
+            }
+            Widget::Card { .. } => {
+                let card = self.create("div", "er-card");
+                // Above the content, because a button can't have every kind of content.
+                let press = self.create("button", "er-card-press");
+                set(&press, "type", "button");
+                append(&card, &press);
+                card
+            }
+            Widget::Accordion => self.create("div", "er-accordion"),
+            Widget::Section { .. } => {
+                let section = self.create("details", "er-section");
+                let title = self.create("summary", "er-section-title");
+                append(&title, &self.create("span", "er-section-label"));
+                let arrow = self.create("span", "er-icon");
+                arrow.set_inner_html(&svg(icon(IconName::Expand)));
+                append(&title, &arrow);
+                append(&section, &title);
+                append(&section, &self.create("div", "er-section-body"));
+                section
+            }
+            Widget::Grid { .. } => self.create("div", "er-grid"),
+            Widget::Cell { .. } => self.create("div", "er-cell"),
             Widget::Sheet => {
                 let sheet = self.create("dialog", "er-sheet");
                 // A click outside of it is a "cancel" event too.
@@ -415,6 +501,18 @@ impl Dom {
         }
     }
 
+    /// A label above the input, and a place for an error below it.
+    fn labelled(&self, input: &Element) -> Element {
+        let field = self.create("div", "er-field");
+        append(&field, &self.create("label", "er-field-label"));
+        append(&field, input);
+        let error = self.create("div", "er-error");
+        // Read when it appears, after what the user is typing.
+        set(&error, "aria-live", "polite");
+        append(&field, &error);
+        field
+    }
+
     fn field(&self, multiline: bool) -> Element {
         if multiline {
             let area = self.create("textarea", "er-input");
@@ -435,21 +533,17 @@ impl Dom {
         button
     }
 
-    fn add_delete_button(&self, row: &Element) {
-        let button = self.icon_button("er-delete", "Delete", icon(IconName::Delete));
-        if let Some(content) = row.first_element_child() {
-            // Reads as "Delete", and then the row.
-            if let Some(id) = content.get_attribute(ID) {
-                button.set_id(&format!("er-delete-{id}"));
-                content.set_id(&format!("er-row-{id}"));
-                set(
-                    &button,
-                    "aria-labelledby",
-                    &format!("er-delete-{id} er-row-{id}"),
-                );
-            }
+    fn add_row_buttons(&self, row: &Element, buttons: &RowButtons) {
+        for (index, action) in buttons.actions.iter().enumerate() {
+            let button = self.icon_button("er-row-button", &action.label, icon(action.icon));
+            set(&button, "data-action", &index.to_string());
+            add_row_button(row, &button, &index.to_string());
         }
-        append(row, &button);
+        if buttons.deletable {
+            let class = "er-row-button er-delete";
+            let button = self.icon_button(class, "Delete", icon(IconName::Delete));
+            add_row_button(row, &button, "delete");
+        }
     }
 
     /// Show what the widget says. `old` is what the element shows now.
@@ -495,9 +589,8 @@ impl Dom {
                 multiline,
                 kind,
                 error,
+                suggestions,
             } => {
-                let title = part(element, "er-field-label");
-                title.set_text_content(Some(label));
                 let mut input = part(element, "er-input");
                 if matches!(old, Some(Widget::TextField { multiline: old, .. }) if old != multiline)
                 {
@@ -507,24 +600,19 @@ impl Dom {
                         .expect("the field is on screen");
                     input = new;
                 }
-                let id = element.get_attribute(ID).expect("every node has an id");
-                input.set_id(&format!("er-input-{id}"));
-                set(&title, "for", &input.id());
                 set_kind(&input, *kind, *multiline);
-
-                let problem = part(element, "er-error");
-                problem.set_id(&format!("er-error-{id}"));
-                let text = error.as_deref().unwrap_or("");
-                if problem.text_content().as_deref() != Some(text) {
-                    problem.set_text_content(Some(text));
-                }
-                if error.is_some() {
-                    set(&input, "aria-invalid", "true");
-                    set(&input, "aria-describedby", &problem.id());
-                } else {
-                    let _ = input.remove_attribute("aria-invalid");
-                    let _ = input.remove_attribute("aria-describedby");
-                }
+                paint_labelled(element, &input, label, error.as_deref());
+                set_value(&input, value);
+                let shown = match old {
+                    Some(Widget::TextField { suggestions, .. }) => suggestions.as_ref(),
+                    _ => None,
+                };
+                self.paint_suggestions(element, &input, label, suggestions.as_ref(), shown);
+            }
+            Widget::Search { label, value } => {
+                let input = part(element, "er-input");
+                set(&input, "placeholder", label);
+                set(&input, "aria-label", label);
                 set_value(&input, value);
             }
             Widget::Icon { name, label } => {
@@ -537,30 +625,23 @@ impl Dom {
                     set(element, "aria-label", label);
                 }
             }
-            Widget::List { deletable } => {
-                // New rows get their button in `mount`.
+            Widget::List { .. } => {
+                // New rows get their buttons in `mount`.
+                let buttons = RowButtons::of(widget).expect("it is a list");
                 for row in children(element) {
-                    match (deletable, row.query_selector(".er-delete").ok().flatten()) {
-                        (true, None) => self.add_delete_button(&row),
-                        (false, Some(button)) => button.remove(),
-                        _ => {}
+                    for button in children(&row).collect::<Vec<_>>() {
+                        if button.matches(".er-row-button").is_ok_and(|yes| yes) {
+                            button.remove();
+                        }
                     }
+                    self.add_row_buttons(&row, &buttons);
                 }
             }
             Widget::Screen { title } => {
                 part(&part(element, "er-header"), "er-title").set_text_content(Some(title));
             }
             Widget::Row { gap, align } | Widget::Column { gap, align } => {
-                set(
-                    element,
-                    "data-gap",
-                    match gap {
-                        Gap::None => "none",
-                        Gap::Small => "small",
-                        Gap::Standard => "standard",
-                        Gap::Large => "large",
-                    },
-                );
+                set(element, "data-gap", gap_name(*gap));
                 set(
                     element,
                     "data-align",
@@ -597,6 +678,126 @@ impl Dom {
                 let switch = part(element, "er-switch");
                 switch.unchecked_ref::<HtmlInputElement>().set_checked(*on);
             }
+            Widget::Checkbox { label, on } => {
+                part(element, "er-toggle-label").set_text_content(Some(label));
+                let checkbox = part(element, "er-checkbox");
+                checkbox
+                    .unchecked_ref::<HtmlInputElement>()
+                    .set_checked(*on);
+            }
+            Widget::Stepper {
+                label,
+                value,
+                min,
+                max,
+                compact,
+            } => {
+                let text = part(element, "er-toggle-label");
+                text.set_text_content(Some(label));
+                set_hidden(&text, *compact);
+                let input = part(element, "er-number");
+                set(&input, "aria-label", label);
+                set(&input, "min", &min.to_string());
+                set(&input, "max", &max.to_string());
+                let input = input.unchecked_ref::<HtmlInputElement>();
+                // Not if it is only written in another way, such as "05".
+                if input.value().parse() != Ok(*value) {
+                    input.set_value(&value.to_string());
+                }
+                for (class, is_last) in [
+                    ("er-step er-less", value <= min),
+                    ("er-step er-more", value >= max),
+                ] {
+                    let button = part(element, class);
+                    button
+                        .toggle_attribute_with_force("disabled", is_last)
+                        .expect("the name is valid");
+                }
+            }
+            Widget::Select {
+                label,
+                options,
+                selected,
+                error,
+            } => {
+                let select = part(element, "er-input");
+                // New options would close the menu while it is open.
+                if !matches!(old, Some(Widget::Select { options: old, .. }) if old == options) {
+                    select.set_text_content(None);
+                    for option in options {
+                        let item = self.create("option", "");
+                        item.set_text_content(Some(option));
+                        append(&select, &item);
+                    }
+                }
+                let index = selected.and_then(|index| i32::try_from(index).ok());
+                select
+                    .unchecked_ref::<HtmlSelectElement>()
+                    .set_selected_index(index.unwrap_or(-1));
+                paint_labelled(element, &select, label, error.as_deref());
+            }
+            Widget::MultiSelect {
+                label,
+                options,
+                selected,
+                error,
+            } => {
+                let menu = part(element, "er-menu");
+                let list = part(&menu, "er-options");
+                // The same elements, so that the focus stays while the user chooses.
+                if !matches!(old, Some(Widget::MultiSelect { options: old, .. }) if old == options)
+                {
+                    list.set_text_content(None);
+                    for (index, option) in options.iter().enumerate() {
+                        let item = self.create("label", "er-check");
+                        let checkbox = self.create("input", "er-checkbox");
+                        set(&checkbox, "type", "checkbox");
+                        set(&checkbox, "data-index", &index.to_string());
+                        append(&item, &checkbox);
+                        let text = self.create("span", "");
+                        text.set_text_content(Some(option));
+                        append(&item, &text);
+                        append(&list, &item);
+                    }
+                }
+                for (index, item) in children(&list).enumerate() {
+                    let checkbox = part(&item, "er-checkbox");
+                    checkbox
+                        .unchecked_ref::<HtmlInputElement>()
+                        .set_checked(selected.contains(&index));
+                }
+                let names: Vec<_> = selected.iter().map(|index| &*options[*index]).collect();
+                let summary = part(&menu, "er-input");
+                summary.set_text_content(Some(&names.join(", ")));
+                paint_labelled(element, &summary, label, error.as_deref());
+                // A label belongs only to inputs, so say it in another way. What is chosen
+                // is read after it.
+                let title = part(element, "er-field-label");
+                let _ = title.remove_attribute("for");
+                title.set_id(&format!("{}-label", summary.id()));
+                let names = format!("{} {}", title.id(), summary.id());
+                set(&summary, "aria-labelledby", &names);
+                set(&list, "aria-label", label);
+            }
+            Widget::Card { press } => {
+                let button = part(element, "er-card-press");
+                set_hidden(&button, press.is_none());
+                set(&button, "aria-label", press.as_deref().unwrap_or(""));
+            }
+            Widget::Section { title, open } => {
+                let summary = part(element, "er-section-title");
+                part(&summary, "er-section-label").set_text_content(Some(title));
+                let _ = element.toggle_attribute_with_force("open", *open);
+            }
+            Widget::Grid { columns, gap } => {
+                set(element, "data-gap", gap_name(*gap));
+                set(element, "style", &format!("--er-columns: {columns}"));
+            }
+            Widget::Cell { columns } => {
+                // More than the grid has would add columns to it.
+                let style = format!("grid-column: span min({columns}, var(--er-columns))");
+                set(element, "style", &style);
+            }
             Widget::Alert {
                 title,
                 message,
@@ -609,11 +810,58 @@ impl Dom {
                 part(&actions, "er-button er-close").set_text_content(Some(close));
             }
             // `show_tabs`, `show_navigations` and `show_dialogs` do the rest.
-            Widget::Tabs { .. }
+            Widget::Accordion
+            | Widget::Tabs { .. }
             | Widget::Tab { .. }
             | Widget::Navigation
             | Widget::Toolbar
             | Widget::Sheet => {}
+        }
+    }
+
+    fn paint_suggestions(
+        &self,
+        field: &Element,
+        input: &Element,
+        label: &str,
+        new: Option<&Vec<String>>,
+        old: Option<&Vec<String>>,
+    ) {
+        let list = part(field, "er-suggestions");
+        if new != old {
+            list.set_text_content(None);
+            for (index, text) in new.into_iter().flatten().enumerate() {
+                let option = self.create("li", "");
+                option.set_id(&format!("{}-{index}", input.id()));
+                set(&option, "role", "option");
+                set(&option, "data-index", &index.to_string());
+                option.set_text_content(Some(text));
+                append(&list, &option);
+            }
+        }
+        if new.is_some() {
+            list.set_id(&format!("{}-list", input.id()));
+            set(&list, "aria-label", label);
+            set(input, "role", "combobox");
+            set(input, "aria-autocomplete", "list");
+            set(input, "aria-controls", &list.id());
+            // The browser's own suggestions would cover ours.
+            set(input, "autocomplete", "off");
+        } else {
+            for name in [
+                "role",
+                "aria-autocomplete",
+                "aria-controls",
+                "aria-expanded",
+            ] {
+                let _ = input.remove_attribute(name);
+            }
+        }
+        if new.is_some() {
+            if new != old {
+                let _ = input.remove_attribute("aria-activedescendant");
+            }
+            popup::update(input, &list);
         }
     }
 
@@ -638,6 +886,74 @@ impl Dom {
         }
     }
 
+    /// Returns whether the browser opened or closed the section, and not we.
+    pub fn toggle_section(&mut self, section: NodeId, now: bool) -> bool {
+        match self.views.get_mut(&section).map(|view| &mut view.widget) {
+            // Rust assumes that the section is like this until it says otherwise.
+            Some(Widget::Section { open, .. }) => std::mem::replace(open, now) != now,
+            _ => false,
+        }
+    }
+
+    /// The number that is one less or one more than what is shown.
+    pub fn step(&self, stepper: NodeId, by: i32) -> Option<i32> {
+        match &self.views.get(&stepper)?.widget {
+            Widget::Stepper {
+                value, min, max, ..
+            } => Some(value.saturating_add(by).clamp(*min, *max)),
+            _ => None,
+        }
+    }
+
+    /// Whether the user can choose this number.
+    pub fn allows(&self, stepper: NodeId, number: Option<i32>) -> bool {
+        let widget = self.views.get(&stepper).map(|view| &view.widget);
+        matches!(
+            (widget, number),
+            (Some(Widget::Stepper { min, max, .. }), Some(number))
+                if (*min..=*max).contains(&number)
+        )
+    }
+
+    /// Show the number, or what it was if `now` is not possible. Returns whether it is new.
+    pub fn set_number(&mut self, stepper: NodeId, now: Option<i32>) -> bool {
+        let Some(view) = self.views.get_mut(&stepper) else {
+            return false;
+        };
+        let mut is_new = false;
+        if let Widget::Stepper {
+            value, min, max, ..
+        } = &mut view.widget
+        {
+            if let Some(now) = now.filter(|now| (*min..=*max).contains(now)) {
+                // Rust assumes that the field shows this until it says otherwise.
+                is_new = std::mem::replace(value, now) != now;
+            }
+        }
+        let view = self.view(stepper);
+        self.paint(&view.element, &view.widget, None);
+        is_new
+    }
+
+    /// Show that an option of a menu for several choices is chosen, or no longer.
+    pub fn toggle_option(&mut self, menu: NodeId, index: usize) {
+        let Some(view) = self.views.get_mut(&menu) else {
+            return;
+        };
+        let old = view.widget.clone();
+        // Rust assumes that the menu shows this until it says otherwise.
+        if let Widget::MultiSelect { selected, .. } = &mut view.widget {
+            match selected.binary_search(&index) {
+                Ok(place) => {
+                    selected.remove(place);
+                }
+                Err(place) => selected.insert(place, index),
+            }
+        }
+        let view = self.view(menu);
+        self.paint(&view.element, &view.widget, Some(&old));
+    }
+
     fn show_tabs(&self) {
         for &id in &self.tabs {
             let view = self.view(id);
@@ -648,7 +964,7 @@ impl Dom {
             let mut count = 0;
             for (index, panel) in children(&part(&view.element, "er-panels")).enumerate() {
                 set_hidden(&panel, index != selected);
-                let Some(Widget::Tab { title, icon }) =
+                let Some(Widget::Tab { title, icon, badge }) =
                     self::id(&panel).map(|id| &self.view(id).widget)
                 else {
                     continue;
@@ -661,8 +977,21 @@ impl Dom {
                     button
                 });
                 count += 1;
-                if button.text_content().as_deref() != Some(title) {
+                let badge = match badge {
+                    0 => String::new(),
+                    1..=999 => badge.to_string(),
+                    _ => "999+".into(),
+                };
+                if button.text_content() != Some(format!("{title}{badge}")) {
                     self.paint_label(&button, title, Some(*icon));
+                    if badge.is_empty() {
+                        let _ = button.remove_attribute("aria-label");
+                    } else {
+                        set(&button, "aria-label", &format!("{title}, {badge}"));
+                        let mark = self.create("span", "er-badge");
+                        mark.set_text_content(Some(&badge));
+                        append(&button, &mark);
+                    }
                 }
                 set(&button, "data-tab", &index.to_string());
                 if index == selected {
@@ -768,7 +1097,50 @@ impl Dom {
     }
 }
 
-/// Change the text of a field only if it is different, and keep the cursor.
+fn add_row_button(row: &Element, button: &Element, name: &str) {
+    if let Some(content) = row.first_element_child() {
+        // Reads as "Delete", and then the row.
+        if let Some(id) = content.get_attribute(ID) {
+            button.set_id(&format!("er-{name}-{id}"));
+            content.set_id(&format!("er-row-{id}"));
+            let names = format!("{} {}", button.id(), content.id());
+            set(button, "aria-labelledby", &names);
+        }
+    }
+    append(row, button);
+}
+
+const fn gap_name(gap: Gap) -> &'static str {
+    match gap {
+        Gap::None => "none",
+        Gap::Small => "small",
+        Gap::Standard => "standard",
+        Gap::Large => "large",
+    }
+}
+
+fn paint_labelled(field: &Element, input: &Element, label: &str, error: Option<&str>) {
+    let id = field.get_attribute(ID).expect("every node has an id");
+    input.set_id(&format!("er-input-{id}"));
+    let title = part(field, "er-field-label");
+    title.set_text_content(Some(label));
+    set(&title, "for", &input.id());
+
+    let problem = part(field, "er-error");
+    problem.set_id(&format!("er-error-{id}"));
+    let text = error.unwrap_or("");
+    if problem.text_content().as_deref() != Some(text) {
+        problem.set_text_content(Some(text));
+    }
+    if error.is_some() {
+        set(input, "aria-invalid", "true");
+        set(input, "aria-describedby", &problem.id());
+    } else {
+        let _ = input.remove_attribute("aria-invalid");
+        let _ = input.remove_attribute("aria-describedby");
+    }
+}
+
 /// The keyboard of a phone, and what the browser can fill in. The type of the input stays
 /// "text", because an "email" input hides spaces from the app and has no cursor position.
 fn set_kind(input: &Element, kind: FieldKind, multiline: bool) {
@@ -802,6 +1174,15 @@ fn set_kind(input: &Element, kind: FieldKind, multiline: bool) {
     }
 }
 
+/// Put the cursor behind the text.
+pub fn go_to_end(input: &Element) {
+    if let Some(input) = input.dyn_ref::<HtmlInputElement>() {
+        let end = u32::try_from(input.value().encode_utf16().count()).unwrap_or(u32::MAX);
+        let _ = input.set_selection_range(end, end);
+    }
+}
+
+/// Change the text of a field only if it is different, and keep the cursor.
 fn set_value(field: &Element, value: &str) {
     if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
         if input.value() != value {
@@ -823,18 +1204,24 @@ fn set_value(field: &Element, value: &str) {
 }
 
 const BACK: &str = "M15 5l-7 7 7 7";
+const LESS: &str = "M5 12h14";
 const CLOSE: &str = "M6 6l12 12M18 6L6 18";
 
 /// The lines of an icon, in a square of 24.
 const fn icon(name: IconName) -> &'static str {
     match name {
         IconName::Add => "M12 5v14M5 12h14",
+        IconName::Cart => "M3 4h2l2.5 11h10l2-8H6M9 19h.01M16 19h.01",
+        IconName::Collapse => "M6 15l6-6 6 6",
         IconName::Delete => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
         IconName::Edit => "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+        IconName::Expand => "M6 9l6 6 6-6",
+        IconName::Filter => "M4 7h16M7 12h10M10 17h4",
         IconName::List => "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
         IconName::Note => "M5 4h14v16H5zM9 9h6M9 13h6",
         IconName::Search => "M11 5a6 6 0 100 12 6 6 0 000-12zM15.5 15.5L20 20",
         IconName::Settings => "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
+        IconName::Star => "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z",
     }
 }
 

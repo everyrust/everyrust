@@ -67,10 +67,13 @@ body > .er-screen {
 }
 
 .er-header {
+  /* Hides the edges of what scrolls below it, if a pixel is not whole. */
+  box-shadow: 0 0 0 1px var(--er-background);
   position: sticky;
   z-index: 1;
   top: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   min-height: 4.5rem;
@@ -88,6 +91,65 @@ body > .er-screen {
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.er-header:has(> .er-search) {
+  padding-block-start: 0.75rem;
+}
+
+/* Below the title, or next to it if there is room. */
+.er-search {
+  position: relative;
+  order: 1;
+  flex: 1 0 100%;
+  padding-block-end: 0.75rem;
+}
+
+.er-search > .er-icon {
+  position: absolute;
+  inset-inline-start: 0.875rem;
+  top: 0.75rem;
+  color: var(--er-muted);
+  pointer-events: none;
+}
+
+.er-search > .er-input {
+  padding-inline: 2.625rem 2.75rem;
+  border-radius: 10rem;
+  appearance: none;
+}
+
+.er-search > .er-input::placeholder {
+  color: var(--er-muted);
+  opacity: 1;
+}
+
+/* Only some browsers have one. */
+.er-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.er-search > .er-clear {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  color: var(--er-muted);
+}
+
+.er-input:placeholder-shown + .er-clear {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .er-header:has(> .er-search):not(.er-sheet *) {
+    padding-block-start: 0;
+  }
+
+  .er-search:not(.er-sheet *) {
+    order: 0;
+    flex: 0 1 20rem;
+    padding-block-end: 0;
+  }
 }
 
 .er-toolbar,
@@ -118,15 +180,15 @@ body > .er-screen {
   gap: 0.125rem;
 }
 
-:is(.er-line, .er-column)[data-gap="none"] {
+:is(.er-line, .er-column, .er-grid)[data-gap="none"] {
   gap: 0;
 }
 
-:is(.er-line, .er-column)[data-gap="small"] {
+:is(.er-line, .er-column, .er-grid)[data-gap="small"] {
   gap: 0.25rem;
 }
 
-:is(.er-line, .er-column)[data-gap="large"] {
+:is(.er-line, .er-column, .er-grid)[data-gap="large"] {
   gap: 1.5rem;
 }
 
@@ -201,8 +263,9 @@ body > .er-screen {
 
 .er-button,
 .er-back,
+.er-clear,
 .er-close,
-.er-delete,
+.er-row-button,
 .er-tab {
   border: 0;
   border-radius: 0.625rem;
@@ -261,8 +324,9 @@ body > .er-screen {
 }
 
 .er-back,
+.er-clear,
 .er-close:not(.er-button),
-.er-delete {
+.er-row-button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -284,7 +348,7 @@ body > .er-screen {
   .er-close:not(.er-button):hover,
   .er-tab:hover,
   .er-row:has(> .er-button:hover),
-  .er-delete:hover,
+  .er-row-button:hover,
   .er-button:not(.er-primary, :has(> [data-id])):hover {
     background: var(--er-hover);
   }
@@ -294,7 +358,7 @@ body > .er-screen {
   }
 }
 
-:is(.er-button, .er-back, .er-close, .er-delete, .er-tab, .er-input, .er-switch):focus-visible {
+:is(.er-button, .er-back, .er-clear, .er-close, .er-row-button, .er-tab, .er-input, .er-switch, .er-checkbox, .er-number, .er-card-press):focus-visible {
   outline: 2px solid var(--er-accent);
   outline-offset: 2px;
 }
@@ -327,8 +391,12 @@ body > .er-screen {
   min-width: 0;
 }
 
-.er-row > :not(.er-button, .er-delete) {
+.er-row > :not(.er-button, .er-row-button) {
   padding: 0.75rem 1rem;
+}
+
+.er-row:has(> .er-row-button) > [data-id] {
+  padding-inline-end: 0.25rem;
 }
 
 .er-row > .er-button {
@@ -340,9 +408,12 @@ body > .er-screen {
   outline-offset: -2px;
 }
 
-.er-delete {
-  margin-inline-end: 0.5rem;
+.er-row-button {
   color: var(--er-muted);
+}
+
+.er-row-button:last-child {
+  margin-inline-end: 0.5rem;
 }
 
 .er-delete:hover {
@@ -352,6 +423,7 @@ body > .er-screen {
 /* Fields */
 
 .er-field {
+  position: relative;
   display: grid;
   gap: 0.25rem;
   text-align: start;
@@ -392,6 +464,92 @@ textarea.er-input {
   field-sizing: content;
   min-height: 6rem;
   resize: vertical;
+}
+
+/* The browser's own arrow is too close to the edge. */
+:is(select, summary).er-input {
+  --er-arrow: 0.375rem 0.375rem no-repeat;
+  padding-inline-end: 2.25rem;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--er-muted) 50%) calc(100% - 1.25rem) 50% /
+      var(--er-arrow),
+    linear-gradient(135deg, var(--er-muted) 50%, transparent 50%) calc(100% - 0.875rem) 50% /
+      var(--er-arrow),
+    var(--er-surface);
+  appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+:is(select, summary).er-input:dir(rtl) {
+  background-position: 0.875rem 50%, 1.25rem 50%, 0 0;
+}
+
+.er-menu {
+  position: relative;
+}
+
+summary.er-input {
+  display: block;
+  overflow: hidden;
+  line-height: 1.625rem;
+  white-space: nowrap;
+}
+
+summary.er-input::-webkit-details-marker {
+  display: none;
+}
+
+/* Lists that float below a field */
+
+/* They stay below the title of the screen when the page scrolls. */
+.er-body {
+  position: relative;
+  z-index: 0;
+}
+
+.er-options,
+.er-suggestions {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  max-height: 16rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--er-line);
+  border-radius: 0.625rem;
+  background: var(--er-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 18%);
+}
+
+.er-options > .er-check {
+  padding-inline: 0.5rem;
+  border-radius: 0.375rem;
+}
+
+.er-suggestions {
+  /* Below the input, and above the error. */
+  grid-area: 2 / 1;
+  list-style: none;
+}
+
+.er-suggestions:empty,
+.er-suggestions:not([data-open]) {
+  display: none;
+}
+
+.er-suggestions > li {
+  padding: 0.625rem 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.er-suggestions > [aria-selected="true"],
+:is(.er-suggestions > li, .er-options > .er-check):hover {
+  background: var(--er-hover);
 }
 
 .er-toggle {
@@ -436,6 +594,212 @@ textarea.er-input {
 .er-switch:checked::before {
   background: var(--er-on-primary);
   inset-inline-start: 1.4375rem;
+}
+
+.er-stepper {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-align: start;
+}
+
+.er-stepper > .er-toggle-label {
+  flex: 1;
+  margin-inline-end: 0.75rem;
+}
+
+.er-step {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--er-line);
+  background: var(--er-surface);
+  color: var(--er-accent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.er-step:hover {
+  background: var(--er-hover);
+}
+
+.er-step:disabled {
+  color: var(--er-muted);
+  cursor: default;
+}
+
+.er-step:disabled > svg {
+  opacity: 0.5;
+}
+
+.er-less {
+  border-start-start-radius: 0.625rem;
+  border-end-start-radius: 0.625rem;
+}
+
+.er-more {
+  border-start-end-radius: 0.625rem;
+  border-end-end-radius: 0.625rem;
+}
+
+.er-number {
+  width: 2.25rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--er-line);
+  border-inline-width: 0;
+  border-radius: 0;
+  background: var(--er-surface);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  /* The buttons next to it are larger than the browser's arrows. */
+  appearance: textfield;
+}
+
+.er-number::-webkit-inner-spin-button {
+  display: none;
+}
+
+.er-check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  text-align: start;
+}
+
+.er-checkbox {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--er-primary);
+  cursor: pointer;
+}
+
+/* Cards and grids */
+
+.er-card {
+  position: relative;
+  padding: 1rem;
+  border: 1px solid var(--er-line);
+  border-radius: 0.875rem;
+  background: var(--er-surface);
+  text-align: start;
+}
+
+.er-card-press {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.er-card:has(> .er-card-press:hover) {
+  background: var(--er-hover);
+}
+
+/* Accordions */
+
+.er-accordion {
+  overflow: clip;
+  border: 1px solid var(--er-line);
+  border-radius: 0.875rem;
+  background: var(--er-surface);
+  text-align: start;
+  /* So that a section can open slowly. */
+  interpolate-size: allow-keywords;
+}
+
+.er-section + .er-section {
+  border-block-start: 1px solid var(--er-line);
+}
+
+.er-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.er-section-title::-webkit-details-marker {
+  display: none;
+}
+
+.er-section-title:hover {
+  background: var(--er-hover);
+}
+
+.er-section-title:focus-visible {
+  outline: 2px solid var(--er-accent);
+  outline-offset: -2px;
+  border-radius: 0.875rem;
+}
+
+.er-section-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.er-section-title > .er-icon {
+  color: var(--er-muted);
+}
+
+.er-section[open] > .er-section-title > .er-icon {
+  rotate: 180deg;
+}
+
+.er-section-body {
+  padding: 0.25rem 1rem 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .er-section-title > .er-icon {
+    transition: rotate 0.2s;
+  }
+
+  .er-section::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.2s, content-visibility 0.2s allow-discrete;
+  }
+
+  .er-section[open]::details-content {
+    block-size: auto;
+  }
+}
+
+.er-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--er-columns), minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.er-grid > :is(.er-card, .er-cell) {
+  align-self: stretch;
+}
+
+.er-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.er-cell > :not(.er-card) {
+  align-self: start;
 }
 
 /* Images */
@@ -584,6 +948,7 @@ textarea.er-input {
 }
 
 .er-tab {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -596,6 +961,22 @@ textarea.er-input {
 .er-tab[aria-current] {
   color: var(--er-accent);
   font-weight: 600;
+}
+
+.er-badge {
+  position: absolute;
+  inset-block-start: 0.125rem;
+  /* On the corner of the icon, which is in the middle. */
+  inset-inline-start: calc(50% + 0.375rem);
+  min-width: 1.125rem;
+  padding-inline: 0.3125rem;
+  border-radius: 0.5625rem;
+  background: var(--er-danger);
+  color: light-dark(#fff, #601410);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
 }
 
 @media (min-width: 48rem) {
@@ -621,6 +1002,11 @@ textarea.er-input {
 
   .er-tab[aria-current] {
     background: var(--er-hover);
+  }
+
+  .er-badge {
+    position: static;
+    margin-inline-start: auto;
   }
 
   .er-panels {

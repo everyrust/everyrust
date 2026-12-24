@@ -2,8 +2,15 @@
 
 package com.everyrust.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,8 +27,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,27 +45,46 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -67,6 +97,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -82,29 +113,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import coil3.compose.AsyncImage
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine") }
@@ -158,13 +211,23 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
                 }
             }
         is Widget.Column -> ColumnView(node, widget, modifier)
-        is Widget.List -> ListView(node, widget.deletable, modifier)
+        is Widget.List -> ListView(node, widget, modifier)
         is Widget.Tabs -> TabsView(node, widget.selected, modifier)
         is Widget.Navigation -> NavigationView(node, modifier)
         is Widget.Screen -> ScreenView(node, widget.title, modifier)
         is Widget.Image -> ImageView(widget, modifier)
         is Widget.Toggle -> ToggleView(node, widget, modifier)
+        is Widget.Checkbox -> CheckboxView(node, widget, modifier)
+        is Widget.Stepper -> StepperView(node, widget, modifier)
+        is Widget.Select -> SelectView(node, widget, modifier)
+        is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)
+        is Widget.Card -> CardView(node, widget, modifier)
+        is Widget.Accordion -> AccordionView(node, modifier)
+        is Widget.Section -> SectionView(node, widget, modifier)
+        is Widget.Grid -> GridView(node, widget, modifier)
         // Their parents draw these.
+        is Widget.Cell,
+        is Widget.Search,
         is Widget.Sheet,
         is Widget.Alert,
         is Widget.Tab,
@@ -256,14 +319,61 @@ private val Corners.shape: Shape?
 
 @Composable
 private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modifier) {
+    val suggestions = widget.suggestions
+    if (suggestions == null) {
+        val cursor = remember { mutableStateOf(TextFieldValue(widget.value)) }
+        FieldView(node, widget, cursor, modifier)
+        return
+    }
+    val engine = LocalEngine.current
+    val cursor = remember { mutableStateOf(TextFieldValue(widget.value)) }
+    var isOpen by remember { mutableStateOf(false) }
+    val isShown = isOpen && suggestions.isNotEmpty()
+    ExposedDropdownMenuBox(isShown, { isOpen = it }, modifier) {
+        FieldView(
+            node,
+            widget,
+            cursor,
+            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable).fillMaxWidth(),
+        ) {
+            isOpen = true
+        }
+        ExposedDropdownMenu(isShown, { isOpen = false }) {
+            suggestions.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        isOpen = false
+                        engine.send(node, Action.Select(index))
+                        // Behind the text that the app has put there.
+                        val text = (node.widget as? Widget.TextField)?.value.orEmpty()
+                        cursor.value = TextFieldValue(text, TextRange(text.length))
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** `cursor` holds where the user is in the text. The text itself comes from the app. */
+@Composable
+private fun FieldView(
+    node: UiNode,
+    widget: Widget.TextField,
+    cursor: MutableState<TextFieldValue>,
+    modifier: Modifier,
+    onTyped: () -> Unit = {},
+) {
     val engine = LocalEngine.current
     OutlinedTextField(
-        value = widget.value,
-        onValueChange = { text ->
-            if (text != widget.value) {
+        value = cursor.value.copy(text = widget.value),
+        onValueChange = { new ->
+            cursor.value = new
+            if (new.text != widget.value) {
+                onTyped()
                 // Rust assumes that the field shows this until it says otherwise.
-                node.widget = widget.copy(value = text)
-                engine.send(node, Action.Change(text))
+                node.widget = widget.copy(value = new.text)
+                engine.send(node, Action.Change(new.text))
             }
         },
         modifier =
@@ -324,6 +434,275 @@ private fun ToggleView(node: UiNode, widget: Widget.Toggle, modifier: Modifier) 
 }
 
 @Composable
+private fun CheckboxView(node: UiNode, widget: Widget.Checkbox, modifier: Modifier) {
+    val engine = LocalEngine.current
+    Row(
+        modifier.heightIn(min = 48.dp).toggleable(widget.on, role = Role.Checkbox) { on ->
+            // Rust assumes that the box shows this until it says otherwise.
+            node.widget = widget.copy(on = on)
+            engine.send(node, Action.Toggle(on))
+        },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(widget.on, onCheckedChange = null)
+        Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Material has no stepper, so this is made of its icon buttons. */
+@Composable
+private fun StepperView(node: UiNode, widget: Widget.Stepper, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val change = { value: Int ->
+        // Rust assumes that the control shows this until it says otherwise.
+        node.widget = widget.copy(value = value)
+        engine.send(node, Action.Step(value))
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!widget.compact) {
+            Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        }
+        FilledTonalIconButton(
+            { change((widget.value - 1).coerceIn(widget.min, widget.max)) },
+            enabled = widget.value > widget.min,
+        ) {
+            Icon(
+                ImageVector.vectorResource(R.drawable.everyrust_remove),
+                stringResource(R.string.everyrust_less, widget.label),
+            )
+        }
+        Text(
+            widget.value.toString(),
+            Modifier.widthIn(min = 40.dp).semantics {
+                contentDescription = "${widget.label}: ${widget.value}"
+                liveRegion = LiveRegionMode.Polite
+            },
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FilledTonalIconButton(
+            { change((widget.value + 1).coerceIn(widget.min, widget.max)) },
+            enabled = widget.value < widget.max,
+        ) {
+            Icon(Icons.Default.Add, stringResource(R.string.everyrust_more, widget.label))
+        }
+    }
+}
+
+@Composable
+private fun SelectView(node: UiNode, widget: Widget.Select, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val chosen = widget.selected?.let(widget.options::getOrNull).orEmpty()
+    MenuView(widget.label, chosen, widget.error, modifier) { close ->
+        widget.options.forEachIndexed { index, option ->
+            DropdownMenuItem(
+                text = { Text(option) },
+                onClick = {
+                    close()
+                    if (index != widget.selected) {
+                        // Rust assumes that the menu shows this until it says otherwise.
+                        node.widget = widget.copy(selected = index)
+                        engine.send(node, Action.Select(index))
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MultiSelectView(node: UiNode, widget: Widget.MultiSelect, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val chosen = widget.selected.joinToString { widget.options[it] }
+    // It stays open, to choose more than one.
+    MenuView(widget.label, chosen, widget.error, modifier) {
+        widget.options.forEachIndexed { index, option ->
+            val isChosen = index in widget.selected
+            DropdownMenuItem(
+                text = { Text(option) },
+                onClick = {
+                    // Rust assumes that the menu shows this until it says otherwise.
+                    val selected =
+                        if (isChosen) widget.selected - index
+                        else (widget.selected + index).sorted()
+                    node.widget = widget.copy(selected = selected)
+                    engine.send(node, Action.Select(index))
+                },
+                modifier =
+                    Modifier.semantics {
+                        role = Role.Checkbox
+                        toggleableState = ToggleableState(isChosen)
+                    },
+                leadingIcon = { Checkbox(isChosen, onCheckedChange = null) },
+            )
+        }
+    }
+}
+
+/** A field that opens a menu. The items get a function that closes it. */
+@Composable
+private fun MenuView(
+    label: String,
+    value: String,
+    error: String?,
+    modifier: Modifier,
+    items: @Composable (close: () -> Unit) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(isOpen, { isOpen = it }, modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            modifier =
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+                    .semantics { error?.let { error(it) } },
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
+            supportingText = error?.let { { Text(it) } },
+            isError = error != null,
+            singleLine = true,
+        )
+        ExposedDropdownMenu(isOpen, { isOpen = false }) { items { isOpen = false } }
+    }
+}
+
+@Composable
+private fun CardView(node: UiNode, widget: Widget.Card, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val content: @Composable ColumnScope.() -> Unit = {
+        Box(Modifier.padding(Margin)) {
+            AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
+        }
+    }
+    if (widget.press == null) {
+        Card(modifier, content = content)
+    } else {
+        Card(
+            { engine.send(node, Action.Press) },
+            modifier.semantics {
+                contentDescription = widget.press
+                role = Role.Button
+            },
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun AccordionView(node: UiNode, modifier: Modifier) {
+    Card(modifier) {
+        node.children.forEachIndexed { index, section ->
+            key(section.id) {
+                if (index > 0) HorizontalDivider()
+                NodeView(section)
+            }
+        }
+    }
+}
+
+/** Material has no accordion. This is its list item, which shows more below it. */
+@Composable
+private fun SectionView(node: UiNode, widget: Widget.Section, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val toggle = {
+        // Rust assumes that the section is like this until it says otherwise.
+        node.widget = widget.copy(open = !widget.open)
+        engine.send(node, Action.Toggle(!widget.open))
+    }
+    val turn by animateFloatAsState(if (widget.open) 180f else 0f)
+    Column(modifier) {
+        ListItem(
+            headlineContent = { Text(widget.title) },
+            Modifier.clickable(onClick = toggle).semantics {
+                // A screen reader says from these whether it is open.
+                if (widget.open) {
+                    collapse { toggle().let { true } }
+                } else {
+                    expand { toggle().let { true } }
+                }
+            },
+            trailingContent = {
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(turn))
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        AnimatedVisibility(widget.open) {
+            Box(Modifier.fillMaxWidth().padding(start = Margin, end = Margin, bottom = Margin)) {
+                AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
+            }
+        }
+    }
+}
+
+/** For each row, the first column and the index of its cells. */
+private fun rowsOf(spans: List<Int>, columns: Int): List<List<Pair<Int, Int>>> {
+    val rows = mutableListOf<MutableList<Pair<Int, Int>>>()
+    var column = columns
+    spans.forEachIndexed { index, span ->
+        if (column + span > columns) {
+            rows += mutableListOf<Pair<Int, Int>>()
+            column = 0
+        }
+        rows.last() += column to index
+        column += span
+    }
+    return rows
+}
+
+/** Columns of the same width, and rows as high as their highest child. */
+@Composable
+private fun GridView(node: UiNode, widget: Widget.Grid, modifier: Modifier) {
+    val columns = widget.columns
+    Layout(
+        content = {
+            node.children.forEach { child ->
+                key(child.id) { Box(propagateMinConstraints = true) { NodeView(child) } }
+            }
+        },
+        modifier = modifier,
+    ) { cells, constraints ->
+        val gap = widget.gap.size(12.dp).roundToPx()
+        val full =
+            if (constraints.hasBoundedWidth) constraints.maxWidth
+            else cells.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) }.let {
+                (it ?: 0) * columns + gap * (columns - 1)
+            }
+        val width = ((full - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val spans = node.children.map { child ->
+            (child.widget as? Widget.Cell)?.columns?.coerceAtMost(columns) ?: 1
+        }
+        fun widthOf(index: Int) = spans[index] * (width + gap) - gap
+        val rows =
+            rowsOf(spans, columns).map { row ->
+                val height = row.maxOf { (_, index) ->
+                    cells[index].maxIntrinsicHeight(widthOf(index))
+                }
+                row.map { (column, index) ->
+                    // The cards of a row are equally high. Other things keep their height.
+                    val child = node.children[index]
+                    val content = if (child.widget is Widget.Cell) child.children[0] else child
+                    val minHeight = if (content.widget is Widget.Card) height else 0
+                    column to
+                        cells[index].measure(
+                            Constraints(maxWidth = widthOf(index), minHeight = minHeight)
+                        )
+                }
+            }
+        val heights = rows.map { row -> row.maxOf { (_, cell) -> cell.height } }
+        layout(full, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                row.forEach { (column, cell) -> cell.placeRelative(column * (width + gap), y) }
+                y += heights[index] + gap
+            }
+        }
+    }
+}
+
+@Composable
 private fun ImageView(widget: Widget.Image, modifier: Modifier) {
     val size =
         when (val size = widget.size) {
@@ -377,8 +756,11 @@ private fun AlignText(align: Align, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ListView(node: UiNode, deletable: Boolean, modifier: Modifier) {
+private fun ListView(node: UiNode, widget: Widget.List, modifier: Modifier) {
     val state = rememberLazyListState()
+    // The row that shows its buttons.
+    var open by remember { mutableStateOf<UiNode?>(null) }
+    LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress) open = null }
     // Compose keeps the first visible row in place when rows are added above it. At
     // the top that would hide the new rows, so stay at the top instead.
     remember(node.children) {
@@ -392,7 +774,14 @@ private fun ListView(node: UiNode, deletable: Boolean, modifier: Modifier) {
         LazyColumn(modifier.fillMaxSize(), state) {
             items(node.children, key = { it.id }) { row ->
                 val item = Modifier.animateItem()
-                if (deletable) DeletableRow(node, row, item) else RowView(row, item)
+                when {
+                    widget.actions.isNotEmpty() ->
+                        SwipeRow(node, widget, row, open == row, item) { isOpen ->
+                            if (isOpen) open = row else if (open == row) open = null
+                        }
+                    widget.deletable -> DeletableRow(node, row, item)
+                    else -> RowView(row, item)
+                }
             }
         }
     }
@@ -442,6 +831,112 @@ private fun DeletableRow(list: UiNode, row: UiNode, modifier: Modifier) {
     }
 }
 
+private class RowButton(
+    val label: String,
+    val icon: ImageVector,
+    val isDestructive: Boolean,
+    val press: () -> Unit,
+)
+
+private val RowButtonWidth = 72.dp
+
+/** A row with buttons behind it. Material has no component for this. */
+@Composable
+private fun SwipeRow(
+    list: UiNode,
+    widget: Widget.List,
+    row: UiNode,
+    isOpen: Boolean,
+    modifier: Modifier,
+    setOpen: (Boolean) -> Unit,
+) {
+    val engine = LocalEngine.current
+    val scope = rememberCoroutineScope()
+    val offset = remember { Animatable(0f) }
+    val deleteLabel = stringResource(R.string.everyrust_delete)
+    val buttons = buildList {
+        widget.actions.forEachIndexed { index, action ->
+            add(
+                RowButton(action.label, action.icon.vector(), false) {
+                    engine.send(list, Action.RowAction(row.id, index))
+                }
+            )
+        }
+        // At the edge, as on iOS.
+        if (widget.deletable) {
+            add(
+                RowButton(deleteLabel, Icons.Default.Delete, true) {
+                    engine.send(list, Action.Delete(row.id))
+                }
+            )
+        }
+    }
+    val width = with(LocalDensity.current) { (RowButtonWidth * buttons.size).toPx() }
+    LaunchedEffect(isOpen, width) { offset.animateTo(if (isOpen) -width else 0f) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    Box(
+        modifier.semantics {
+            // For people who can't swipe.
+            customActions = buttons.map { CustomAccessibilityAction(it.label) { it.press(); true } }
+        }
+    ) {
+        if (offset.value != 0f) {
+            Row(Modifier.matchParentSize(), Arrangement.End) {
+                buttons.forEach { button ->
+                    val colors = MaterialTheme.colorScheme
+                    Surface(
+                        onClick = {
+                            setOpen(false)
+                            button.press()
+                        },
+                        modifier = Modifier.width(RowButtonWidth).fillMaxHeight(),
+                        color =
+                            if (button.isDestructive) colors.errorContainer
+                            else colors.secondaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(button.icon, button.label)
+                        }
+                    }
+                }
+            }
+        }
+        Surface(
+            // The offset is to the other side in languages such as Arabic.
+            Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }
+                .draggable(
+                    rememberDraggableState { delta ->
+                        scope.launch { offset.snapTo((offset.value + delta).coerceIn(-width, 0f)) }
+                    },
+                    Orientation.Horizontal,
+                    reverseDirection = isRtl,
+                    onDragStopped = { velocity ->
+                        val opens =
+                            if (abs(velocity) > SwipeVelocity) velocity < 0
+                            else offset.value < -width / 2
+                        setOpen(opens)
+                        // Also if it was open before.
+                        scope.launch { offset.animateTo(if (opens) -width else 0f) }
+                    },
+                )
+        ) {
+            RowView(row)
+            if (isOpen) {
+                // A press on the row closes it, and does nothing else.
+                Box(
+                    Modifier.matchParentSize().pointerInput(Unit) {
+                        detectTapGestures { setOpen(false) }
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** In pixels per second. A faster swipe counts, however short it is. */
+private const val SwipeVelocity = 400f
+
 @Composable
 private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
     val engine = LocalEngine.current
@@ -452,6 +947,7 @@ private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
             NavigationBar {
                 node.children.forEachIndexed { index, tab ->
                     val widget = tab.widget as? Widget.Tab ?: return@forEachIndexed
+                    val badge = if (widget.badge > 999) "999+" else "${widget.badge}"
                     NavigationBarItem(
                         selected = index == selected,
                         onClick = {
@@ -460,8 +956,20 @@ private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
                                 engine.send(node, Action.Select(index))
                             }
                         },
-                        icon = { Icon(widget.icon.vector(), null) },
-                        label = { Text(widget.title) },
+                        icon = {
+                            BadgedBox({ if (widget.badge > 0) Badge { Text(badge) } }) {
+                                Icon(widget.icon.vector(), null)
+                            }
+                        },
+                        label = {
+                            // A screen reader gets nothing from the icon if there is a label.
+                            val spoken =
+                                if (widget.badge > 0) "${widget.title}, $badge" else widget.title
+                            Text(
+                                widget.title,
+                                Modifier.semantics { contentDescription = spoken },
+                            )
+                        },
                     )
                 }
             }
@@ -506,6 +1014,7 @@ private fun NavigationView(node: UiNode, modifier: Modifier) {
 private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     val content = node.children.firstOrNull()
     val actions = node.children.firstOrNull { it.widget == Widget.Toolbar }?.children.orEmpty()
+    val search = node.children.firstOrNull { it.widget is Widget.Search }
     // Material shows the main action of a screen as a floating button.
     val (main, others) = actions.partition { it.isPrimaryButton }
     val back = LocalBack.current
@@ -514,21 +1023,32 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     Scaffold(
         modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(title, Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    if (back != null) {
-                        IconButton(back) {
-                            Icon(
-                                Icons.AutoMirrored.Default.ArrowBack,
-                                stringResource(R.string.everyrust_back),
-                            )
+            TopBar(search) {
+                LargeTopAppBar(
+                    title = { Text(title, Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        if (back != null) {
+                            IconButton(back) {
+                                Icon(
+                                    Icons.AutoMirrored.Default.ArrowBack,
+                                    stringResource(R.string.everyrust_back),
+                                )
+                            }
                         }
-                    }
-                },
-                actions = { others.forEach { ToolbarButton(it) } },
-                scrollBehavior = scroll,
-            )
+                    },
+                    actions = { others.forEach { ToolbarButton(it) } },
+                    colors =
+                        if (search == null) {
+                            TopAppBarDefaults.topAppBarColors()
+                        } else {
+                            // One color with the search bar, which does not know about the scroll.
+                            TopAppBarDefaults.topAppBarColors(
+                                scrolledContainerColor = MaterialTheme.colorScheme.surface
+                            )
+                        },
+                    scrollBehavior = scroll,
+                )
+            }
         },
         floatingActionButton = { main.forEach { MainButton(it) } },
     ) { padding ->
@@ -620,6 +1140,64 @@ private fun AlertView(node: UiNode, widget: Widget.Alert) {
     )
 }
 
+/** The search bar stays below the title, also when that gets smaller. */
+@Composable
+private fun TopBar(search: UiNode?, title: @Composable () -> Unit) {
+    if (search == null) {
+        title()
+    } else {
+        Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+            title()
+            SearchView(search, Modifier.padding(horizontal = Margin).padding(bottom = 8.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchView(node: UiNode, modifier: Modifier) {
+    val widget = node.widget as? Widget.Search ?: return
+    val engine = LocalEngine.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun change(text: String) {
+        if (text == widget.value) return
+        // Rust assumes that the bar shows this until it says otherwise.
+        node.widget = widget.copy(value = text)
+        engine.send(node, Action.Change(text))
+    }
+    // The app shows the results below it, so it never opens to show its own.
+    SearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = widget.value,
+                onQueryChange = ::change,
+                onSearch = { keyboard?.hide() },
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text(widget.label, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon =
+                    if (widget.value.isEmpty()) {
+                        null
+                    } else {
+                        {
+                            IconButton({ change("") }) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    stringResource(R.string.everyrust_clear_search),
+                                )
+                            }
+                        }
+                    },
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
+        modifier = modifier.fillMaxWidth(),
+        windowInsets = WindowInsets(0),
+    ) {}
+}
+
 @Composable
 private fun ToolbarButton(node: UiNode) {
     val engine = LocalEngine.current
@@ -698,10 +1276,15 @@ private val Align.vertical: Alignment.Vertical
 private fun IconName.vector(): ImageVector =
     when (this) {
         IconName.Add -> Icons.Default.Add
+        IconName.Cart -> Icons.Default.ShoppingCart
+        IconName.Collapse -> Icons.Default.KeyboardArrowUp
         IconName.Delete -> Icons.Default.Delete
         IconName.Edit -> Icons.Default.Edit
+        IconName.Expand -> Icons.Default.KeyboardArrowDown
+        IconName.Filter -> ImageVector.vectorResource(R.drawable.everyrust_filter)
         IconName.List -> Icons.AutoMirrored.Default.List
         IconName.Note -> ImageVector.vectorResource(R.drawable.everyrust_note)
         IconName.Search -> Icons.Default.Search
         IconName.Settings -> Icons.Default.Settings
+        IconName.Star -> Icons.Default.Star
     }

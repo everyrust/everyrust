@@ -53,6 +53,7 @@ extension Theme.Corners {
 extension EnvironmentValues {
     @Entry fileprivate var isInRow = false
     @Entry fileprivate var isInToolbar = false
+    @Entry fileprivate var isInGrid = false
 }
 
 struct NodeView: View {
@@ -125,8 +126,8 @@ struct NodeView: View {
                 }
             }
             .multilineTextAlignment(align.text)
-        case .list(let deletable):
-            ListNodeView(node: node, deletable: deletable)
+        case .list(let deletable, let actions):
+            ListNodeView(node: node, deletable: deletable, actions: actions)
         case .tabs(let selected):
             TabsNodeView(node: node, selected: selected)
         case .navigation:
@@ -136,19 +137,57 @@ struct NodeView: View {
         case .image(let source, let label, let size):
             ImageNodeView(source: source, label: label, size: size)
         case .toggle(let label, let on):
-            Toggle(
-                label,
-                isOn: Binding {
-                    on
-                } set: { value in
-                    guard value != on else { return }
-                    // Rust assumes that the switch shows this until it says otherwise.
-                    node.widget = .toggle(label: label, on: value)
-                    engine.send(node, .toggle(on: value))
-                })
-        case .tab, .toolbar, .sheet, .alert:
+            Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
+        case .checkbox(let label, let on):
+            Toggle(label, isOn: toggled(on) { .checkbox(label: label, on: $0) })
+                #if os(macOS)
+                    .toggleStyle(.checkbox)
+                #else
+                    .toggleStyle(CheckboxStyle())
+                #endif
+        case .stepper(let stepper):
+            StepperNodeView(node: node, stepper: stepper)
+        case .select(let select):
+            SelectNodeView(node: node, select: select)
+        case .multiSelect(let select):
+            MultiSelectNodeView(node: node, select: select)
+        case .card(let press):
+            CardNodeView(node: node, press: press)
+        case .accordion:
+            AccordionNodeView(node: node)
+        case .section(let title, let open):
+            DisclosureGroup(isExpanded: toggled(open) { .section(title: title, open: $0) }) {
+                ChildrenView(node: node)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom)
+            } label: {
+                Text(title)
+                    .font(.headline)
+                    // As in a list. `.primary` alone would be a shade of the accent colour.
+                    .foregroundStyle(Color.primary)
+                    .padding(.vertical, 12)
+            }
+        case .grid(let columns, let gap):
+            GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
+                ForEach(node.children) { child in
+                    NodeView(node: child).layoutValue(key: GridSpan.self, value: child.span)
+                }
+            }
+            .environment(\.isInGrid, true)
+        case .cell, .tab, .toolbar, .search, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
+        }
+    }
+
+    private func toggled(_ on: Bool, _ widget: @escaping (Bool) -> Widget) -> Binding<Bool> {
+        Binding {
+            on
+        } set: { value in
+            guard value != on else { return }
+            // Rust assumes that the control shows this until it says otherwise.
+            node.widget = widget(value)
+            engine.send(node, .toggle(on: value))
         }
     }
 
@@ -257,6 +296,8 @@ private struct TextFieldNodeView: View {
     let field: Widget.TextField
     @Environment(Engine.self) private var engine
     @FocusState private var isFocused: Bool
+    /// Whether the suggestions are shown, if there are any.
+    @State private var isOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -282,6 +323,14 @@ private struct TextFieldNodeView: View {
             }
         }
         .multilineTextAlignment(.leading)
+        .onChange(of: isFocused) { isOpen = isFocused }
+        .anchorPreference(key: Suggestions.Key.self, value: .bounds) { bounds in
+            guard isOpen, let options = field.suggestions, !options.isEmpty else { return nil }
+            return Suggestions(label: field.label, options: options, field: bounds) { index in
+                isOpen = false
+                engine.send(node, .select(index: index))
+            }
+        }
     }
 
     private var input: some View {
@@ -289,7 +338,8 @@ private struct TextFieldNodeView: View {
             field.label, text: text, prompt: Text(verbatim: ""),
             axis: field.multiline ? .vertical : .horizontal
         )
-        .autocorrectionDisabled(field.kind == .name || field.kind == .email)
+        .autocorrectionDisabled(
+            field.kind == .name || field.kind == .email || field.suggestions != nil)
         #if os(iOS)
             .keyboardType(field.kind.keyboard)
             .textContentType(field.kind.content)
@@ -305,8 +355,396 @@ private struct TextFieldNodeView: View {
             // Rust assumes that the field shows this until it says otherwise.
             var shown = field
             shown.value = text
+            isOpen = true
             node.widget = .textField(shown)
             engine.send(node, .change(text: text))
+        }
+    }
+}
+
+/// What a text field suggests. Its screen draws it, in front of everything else.
+private struct Suggestions {
+    let label: String
+    let options: [String]
+    let field: Anchor<CGRect>
+    let choose: (Int) -> Void
+
+    struct Key: PreferenceKey {
+        static var defaultValue: Suggestions? { nil }
+        static func reduce(value: inout Suggestions?, nextValue: () -> Suggestions?) {
+            value = value ?? nextValue()
+        }
+    }
+}
+
+/// A list below the field, or above it if the keyboard leaves no room.
+private struct SuggestionsView: View {
+    let suggestions: Suggestions
+
+    private static let gap: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { screen in
+            let field = screen[suggestions.field]
+            let above = field.minY - Self.gap
+            let below = screen.size.height - field.maxY - Self.gap
+            let isAbove = below < 140 && above > below
+            list
+                .frame(maxHeight: 240, alignment: isAbove ? .bottom : .top)
+                .frame(
+                    width: field.width, height: max(0, isAbove ? above : below),
+                    alignment: isAbove ? .bottom : .top
+                )
+                .offset(x: field.minX, y: isAbove ? 0 : field.maxY + Self.gap)
+        }
+    }
+
+    private var list: some View {
+        ViewThatFits(in: .vertical) {
+            options
+            ScrollView { options }
+        }
+        .background(.regularMaterial, in: .rect(cornerRadius: 12))
+        .clipShape(.rect(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(suggestions.label)
+    }
+
+    private var options: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(suggestions.options.enumerated()), id: \.offset) { index, option in
+                if index > 0 { Divider() }
+                Button {
+                    suggestions.choose(index)
+                } label: {
+                    Text(option)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+#if !os(macOS)
+    /// iOS has no checkbox of its own. This one looks like those in Apple's apps.
+    private struct CheckboxStyle: ToggleStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            Button {
+                configuration.isOn.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                        .font(.title3)
+                        .foregroundStyle(
+                            configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    configuration.label.multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityRepresentation {
+                Toggle(isOn: configuration.$isOn) { configuration.label }
+            }
+        }
+    }
+#endif
+
+private struct SelectNodeView: View {
+    let node: UINode
+    let select: Widget.Select
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                Picker(select.label, selection: selected) {
+                    if select.selected == nil {
+                        // Something to press before the user has chosen.
+                        Text(verbatim: "–").tag(Int?.none)
+                    }
+                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                        Text(option).tag(Int?.some(index))
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+            }
+            if let error = select.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var selected: Binding<Int?> {
+        Binding {
+            select.selected
+        } set: { index in
+            guard let index, index != select.selected else { return }
+            // Rust assumes that the menu shows this until it says otherwise.
+            var shown = select
+            shown.selected = index
+            node.widget = .select(shown)
+            engine.send(node, .select(index: index))
+        }
+    }
+}
+
+private struct MultiSelectNodeView: View {
+    let node: UINode
+    let select: Widget.MultiSelect
+    @Environment(Engine.self) private var engine
+
+    private var names: String {
+        select.selected.map { select.options[$0] }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                Menu {
+                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                        Toggle(option, isOn: isSelected(index))
+                    }
+                    #if !os(macOS)
+                        // Stays open, to choose more than one.
+                        .menuActionDismissBehavior(.disabled)
+                    #endif
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(names.isEmpty ? "–" : names).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .frame(minHeight: 44)
+                    #if !os(macOS)
+                        // As in the menu of a `Picker`, so that both end at the same place.
+                        .padding(.trailing, 12)
+                    #endif
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel(select.label)
+                .accessibilityValue(names)
+            }
+            if let error = select.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private func isSelected(_ index: Int) -> Binding<Bool> {
+        Binding {
+            select.selected.contains(index)
+        } set: { isOn in
+            guard isOn != select.selected.contains(index) else { return }
+            // Rust assumes that the menu shows this until it says otherwise.
+            var shown = select
+            shown.selected.removeAll { $0 == index }
+            if isOn { shown.selected = (shown.selected + [index]).sorted() }
+            node.widget = .multiSelect(shown)
+            engine.send(node, .select(index: index))
+        }
+    }
+}
+
+/// The platform's stepper does not show its number, so it is next to it.
+private struct StepperNodeView: View {
+    let node: UINode
+    let stepper: Widget.Stepper
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        Group {
+            if stepper.compact {
+                HStack(spacing: 12) {
+                    number
+                    Stepper(stepper.label, value: value, in: stepper.min...stepper.max)
+                        .labelsHidden()
+                }
+                .fixedSize()
+            } else {
+                Stepper(value: value, in: stepper.min...stepper.max) {
+                    HStack {
+                        Text(stepper.label).frame(maxWidth: .infinity, alignment: .leading)
+                        number
+                    }
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var number: some View {
+        Text(stepper.value, format: .number.grouping(.never))
+            .monospacedDigit()
+            // The stepper says it.
+            .accessibilityHidden(true)
+    }
+
+    private var value: Binding<Int> {
+        Binding {
+            stepper.value
+        } set: { value in
+            guard value != stepper.value else { return }
+            // Rust assumes that the control shows this until it says otherwise.
+            var changed = stepper
+            changed.value = value
+            node.widget = .stepper(changed)
+            engine.send(node, .step(value: value))
+        }
+    }
+}
+
+/// The sections are in one group, like rows in the Settings app.
+private struct AccordionNodeView: View {
+    let node: UINode
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(node.children) { section in
+                if section.id != node.children.first?.id {
+                    Divider()
+                }
+                NodeView(node: section).padding(.trailing)
+            }
+        }
+        .padding(.leading)
+        .multilineTextAlignment(.leading)
+        .modifier(CardBackground())
+    }
+}
+
+private struct CardNodeView: View {
+    let node: UINode
+    let press: String?
+    @Environment(Engine.self) private var engine
+    @Environment(\.isInGrid) private var isInGrid
+
+    var body: some View {
+        if let press {
+            Button {
+                engine.send(node, .press)
+            } label: {
+                card
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(press)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
+        ChildrenView(node: node)
+            .environment(\.isInGrid, false)
+            .multilineTextAlignment(.leading)
+            .padding()
+            // As high as the other cards in the row.
+            .frame(
+                maxWidth: .infinity, maxHeight: isInGrid ? .infinity : nil, alignment: .topLeading
+            )
+            .modifier(CardBackground())
+            .contentShape(.rect(cornerRadius: 16))
+    }
+}
+
+private struct CardBackground: ViewModifier {
+    @Environment(\.sheet) private var sheet
+
+    func body(content: Content) -> some View {
+        content.background(color, in: .rect(cornerRadius: 16))
+    }
+
+    private var color: AnyShapeStyle {
+        #if os(iOS)
+            if sheet == nil {
+                return AnyShapeStyle(Color(uiColor: .secondarySystemGroupedBackground))
+            }
+        #endif
+        return AnyShapeStyle(.fill.tertiary)
+    }
+}
+
+/// How many columns a child of a grid takes.
+private struct GridSpan: LayoutValueKey {
+    static let defaultValue = 1
+}
+
+/// Columns of the same width, and rows as high as their highest child. The children stay
+/// the same views when the number of columns changes.
+private struct GridLayout: Layout {
+    let columns: Int
+    let spacing: CGFloat
+
+    private struct Cell {
+        let view: LayoutSubview
+        let column: Int
+        let span: Int
+    }
+
+    private func cellWidth(_ width: CGFloat, span: Int = 1) -> CGFloat {
+        let column = max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        return column * CGFloat(span) + spacing * CGFloat(span - 1)
+    }
+
+    private func rows(_ subviews: Subviews) -> [[Cell]] {
+        var rows: [[Cell]] = []
+        var column = columns
+        for view in subviews {
+            let span = min(view[GridSpan.self], columns)
+            if column + span > columns {
+                rows.append([])
+                column = 0
+            }
+            rows[rows.count - 1].append(Cell(view: view, column: column, span: span))
+            column += span
+        }
+        return rows
+    }
+
+    private func height(_ row: [Cell], _ width: CGFloat) -> CGFloat {
+        row.map { cell in
+            let width = cellWidth(width, span: cell.span)
+            return cell.view.sizeThatFits(.init(width: width, height: nil)).height
+        }.max() ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var width = proposal.width ?? .infinity
+        if !width.isFinite {
+            let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = widest * CGFloat(columns) + spacing * CGFloat(columns - 1)
+        }
+        let rows = rows(subviews)
+        let heights = rows.map { height($0, width) }.reduce(0, +)
+        return CGSize(width: width, height: heights + spacing * CGFloat(max(0, rows.count - 1)))
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        let step = cellWidth(bounds.width) + spacing
+        var y = bounds.minY
+        for row in rows(subviews) {
+            let height = height(row, bounds.width)
+            for cell in row {
+                let width = cellWidth(bounds.width, span: cell.span)
+                cell.view.place(
+                    at: CGPoint(x: bounds.minX + CGFloat(cell.column) * step, y: y),
+                    proposal: .init(width: width, height: height))
+            }
+            y += height + spacing
         }
     }
 }
@@ -346,11 +784,18 @@ private struct TextFieldNodeView: View {
 private struct ListNodeView: View {
     let node: UINode
     let deletable: Bool
+    let actions: [Widget.RowAction]
     @Environment(Engine.self) private var engine
 
     var body: some View {
         List {
-            if deletable {
+            if !actions.isEmpty {
+                // With these, SwiftUI doesn't add its own button to delete.
+                ForEach(node.children) { row in
+                    NodeView(node: row)
+                        .swipeActions(allowsFullSwipe: deletable) { buttons(row) }
+                }
+            } else if deletable {
                 ForEach(node.children) { NodeView(node: $0) }
                     .onDelete { delete($0) }
             } else {
@@ -358,6 +803,24 @@ private struct ListNodeView: View {
             }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder
+    private func buttons(_ row: UINode) -> some View {
+        // The first one is at the edge, and is what a long swipe does.
+        if deletable {
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                engine.send(node, .delete(row: row.id))
+            }
+            // Otherwise it has the color of the app.
+            .tint(.red)
+        }
+        ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
+            Button(action.label, systemImage: action.icon.symbol) {
+                engine.send(node, .rowAction(row: row.id, index: index))
+            }
+            .tint(engine.theme?.accent.map { Color(rgb: $0.fill) } ?? .blue)
+        }
     }
 
     private func delete(_ offsets: IndexSet) {
@@ -384,10 +847,12 @@ private struct TabsNodeView: View {
                 })
         ) {
             ForEach(Array(node.children.enumerated()), id: \.element.id) { index, tab in
-                if case .tab(let title, let icon) = tab.widget {
+                if case .tab(let title, let icon, let badge) = tab.widget {
                     Tab(title, systemImage: icon.symbol, value: index) {
                         ChildrenView(node: tab)
                     }
+                    // The platform shows nothing for 0.
+                    .badge(badge)
                 }
             }
         }
@@ -452,15 +917,18 @@ private struct ScreenNodeView: View {
         Group {
             if let content {
                 #if os(iOS)
-                    // What is around a list has the same background as the list.
+                    // What is around a list or a card has a background that they stand out from.
                     PaneView(node: content)
                         .background(
-                            content.scrollsItself && sheet == nil
+                            (content.scrollsItself || content.hasCards) && sheet == nil
                                 ? Color(uiColor: .systemGroupedBackground) : .clear)
                 #else
                     PaneView(node: content)
                 #endif
             }
+        }
+        .overlayPreferenceValue(Suggestions.Key.self) { suggestions in
+            if let suggestions { SuggestionsView(suggestions: suggestions) }
         }
         .navigationTitle(title)
         .toolbar {
@@ -473,8 +941,47 @@ private struct ScreenNodeView: View {
                 ForEach(actions) { NodeView(node: $0).environment(\.isInToolbar, true) }
             }
         }
+        .modifier(SearchModifier(screen: node))
         .modifier(SheetModifier(screen: node))
         .modifier(AlertModifier(screen: node))
+    }
+}
+
+/// Shows the search bar of a screen.
+private struct SearchModifier: ViewModifier {
+    let screen: UINode
+    @Environment(Engine.self) private var engine
+
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+            // Otherwise it is only an icon on an iPad, and hidden on an iPhone until the user
+            // pulls the screen down.
+            .navigationBarDrawer(displayMode: .always)
+        #else
+            .automatic
+        #endif
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let search = screen.children.first { if case .search = $0.widget { true } else { false } }
+        if let search, case .search(let label, let value) = search.widget {
+            content.searchable(
+                text: text(search, label, value), placement: placement, prompt: Text(label))
+        } else {
+            content
+        }
+    }
+
+    private func text(_ search: UINode, _ label: String, _ value: String) -> Binding<String> {
+        Binding {
+            value
+        } set: { text in
+            guard text != value else { return }
+            // Rust assumes that the bar shows this until it says otherwise.
+            search.widget = .search(label: label, value: text)
+            engine.send(search, .change(text: text))
+        }
     }
 }
 
@@ -580,6 +1087,18 @@ private struct PaneView: View {
 }
 
 extension UINode {
+    fileprivate var hasCards: Bool {
+        switch widget {
+        case .card, .accordion: true
+        case .column, .row, .grid, .cell: children.contains(where: \.hasCards)
+        default: false
+        }
+    }
+
+    fileprivate var span: Int {
+        if case .cell(let columns) = widget { columns } else { 1 }
+    }
+
     /// A list has no size of its own inside a scroll view.
     fileprivate var scrollsItself: Bool {
         switch widget {
@@ -631,12 +1150,17 @@ extension Widget.IconName {
     var symbol: String {
         switch self {
         case .add: "plus"
+        case .cart: "cart"
+        case .collapse: "chevron.up"
         case .delete: "trash"
         case .edit: "pencil"
+        case .expand: "chevron.down"
+        case .filter: "line.3.horizontal.decrease"
         case .list: "list.bullet"
         case .note: "note.text"
         case .search: "magnifyingglass"
         case .settings: "gearshape"
+        case .star: "star"
         }
     }
 }

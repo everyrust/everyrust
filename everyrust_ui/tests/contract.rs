@@ -35,6 +35,7 @@ impl App for Gallery {
     }
 
     /// Uses every widget, and changes in a way that uses every kind of patch.
+    #[allow(clippy::too_many_lines)] // One long list, with every widget.
     fn view(&self, model: &Model) -> Node<Change> {
         let rows = if model.changed {
             ["b", "c", "a", "new"]
@@ -50,7 +51,8 @@ impl App for Gallery {
                     .child(Text::new(r).headline())
             },
         )
-        .on_delete(|_| Change);
+        .on_delete(|_| Change)
+        .action("Star", IconName::Star, |_| Change);
         // The layout changes too, and not only what is shown.
         let price = Text::new("Price");
         let price = Row::new()
@@ -75,6 +77,18 @@ impl App for Gallery {
                     .error(model.changed.then_some("Write your email")),
             )
             .child(
+                TextField::new("Town", "P", |_| Change).suggestions(
+                    if model.changed {
+                        &["Paro", "Punakha"][..]
+                    } else {
+                        &[]
+                    }
+                    .iter()
+                    .copied(),
+                    |_| Change,
+                ),
+            )
+            .child(
                 Button::new("Save", Change)
                     .disabled(model.changed)
                     .primary()
@@ -85,13 +99,47 @@ impl App for Gallery {
             .child(price)
             .child(Image::new("https://example.com/a.png", "Apples").ratio(16, 9))
             .child(Image::new(b"GIF", "").small())
-            .child(Toggle::new("Gift", model.changed, |_| Change));
+            .child(Toggle::new("Gift", model.changed, |_| Change))
+            .child(Checkbox::new("Agree", model.changed, |_| Change))
+            .child(Stepper::new(
+                "Guests",
+                if model.changed { 3 } else { 2 },
+                1..=8,
+                |_| Change,
+            ))
+            .child(Stepper::new("Packs", 1, 1..=9, |_| Change).compact())
+            .child(
+                Select::new("Size", ["S", "L"], model.changed.then_some(1), |_| Change)
+                    .error((!model.changed).then_some("Choose a size")),
+            )
+            .child(
+                MultiSelect::new(
+                    "Extras",
+                    ["Milk", "Sugar"],
+                    if model.changed { vec![0, 1] } else { vec![] },
+                    |_| Change,
+                )
+                .error((!model.changed).then_some("Choose an extra")),
+            )
+            .child(
+                Accordion::new(Some(usize::from(model.changed)), |_| Change)
+                    .section("Delivery", Text::new("Two days"))
+                    .section("Returns", Text::new("30 days")),
+            )
+            .child(
+                Grid::new(if model.changed { 3 } else { 2 })
+                    .gap(Gap::Small)
+                    .child(Card::new(Text::new("Plain")))
+                    .child(Card::new(Text::new("Tea")).on_press("Open tea", Change))
+                    .wide(2, Card::new(Icon::new(IconName::Expand, "More"))),
+            );
         Tabs::new(0, |_| Change)
             .tab(
                 "List",
                 IconName::List,
                 Navigation::new(
                     Screen::new("Items", list)
+                        .search("Find", if model.changed { "b" } else { "" }, |_| Change)
                         .toolbar(Button::new("Add", Change).icon(IconName::Add)),
                     |_| Change,
                 )
@@ -115,8 +163,11 @@ impl App for Gallery {
                 IconName::Settings,
                 Row::new()
                     .child(Icon::new(IconName::Delete, "Bin"))
-                    .child(Icon::new(IconName::Search, "Find")),
+                    .child(Icon::new(IconName::Search, "Find"))
+                    .child(Icon::new(IconName::Cart, "Cart"))
+                    .child(Icon::new(IconName::Filter, "Filter")),
             )
+            .badge(if model.changed { 3 } else { 0 })
             .into()
     }
 }
@@ -165,8 +216,10 @@ fn events_from_the_renderer_can_be_read() {
             Action::Select { index: 2 },
             Action::Back { depth: 1 },
             Action::Delete { row: 9 },
+            Action::RowAction { row: 9, index: 1 },
             Action::Resize { width: 834 },
             Action::Toggle { on: true },
+            Action::Step { value: 3 },
             Action::Close,
         ]
     );
