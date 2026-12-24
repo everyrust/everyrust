@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 
 /// Draws the UI of an ``Engine``.
@@ -27,6 +28,12 @@ public struct EngineView: View {
                 }
                 .modifier(MessageModifier(engine: engine))
                 .onChange(of: scenePhase, initial: true) { engine.change(to: scenePhase) }
+                .task {
+                    // It says what is there now, and then each change.
+                    for await path in NWPathMonitor() {
+                        engine.change(online: path.status == .satisfied)
+                    }
+                }
                 // Those of a scheme of the app, and of its website.
                 .onOpenURL { engine.open($0) }
         }

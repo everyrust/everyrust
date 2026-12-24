@@ -65,6 +65,11 @@ internal class Engine(
         root?.let { send(it, Action.Phase(foreground)) }
     }
 
+    /** Tell the app that the device has a network, or no longer. */
+    fun changeOnline(online: Boolean) {
+        root?.let { send(it, Action.Online(online)) }
+    }
+
     /** The user opened a link to the app. */
     fun open(url: String) {
         root?.let { send(it, Action.Link(url)) }

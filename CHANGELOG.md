@@ -30,6 +30,12 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added `everyrust_sync`, which sends what the user did without a connection: jobs in the database
+  of the app, one after the other, each with an `Idempotency-Key`. `examples/offline-shop` sends
+  its bills with it.
+- An app can know when the device loses its network and has one again: `export_app!` takes
+  `online`. Android apps get the permission `ACCESS_NETWORK_STATE` for it, which asks the user
+  nothing.
 - Added the plugin `everyrust_photos`, to pick photos with the picker of each platform. It needs no
   permission. On iOS, `Image` can now also show a file of the app.
 - On iOS, buttons in a row between the fields of a form have their own color again.

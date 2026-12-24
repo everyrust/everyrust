@@ -799,6 +799,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_sync"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_db",
+ "everyrust_http",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "everyrust_time"
 version = "0.18.0"
 dependencies = [

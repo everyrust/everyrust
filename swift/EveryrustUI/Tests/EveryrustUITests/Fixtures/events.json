@@ -13,5 +13,6 @@
   { "node": 7, "action": { "type": "pickDates", "first": "2026-12-24", "last": "2026-12-26" } },
   { "node": 7, "action": { "type": "close" } },
   { "node": 7, "action": { "type": "phase", "foreground": false } },
+  { "node": 7, "action": { "type": "online", "online": false } },
   { "node": 7, "action": { "type": "link", "url": "https://example.com/a?b=c" } }
 ]

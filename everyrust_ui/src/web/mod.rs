@@ -64,6 +64,7 @@ where
     runner.resized();
     // A page can load in a tab that the user has not opened yet.
     runner.visibility_changed();
+    runner.network_changed();
     // The history has the link too.
     if !is_again {
         runner.open_address();
@@ -165,6 +166,10 @@ where
         listen("resize", move |_| runner.resized());
         let runner = Rc::clone(self);
         listen("visibilitychange", move |_| runner.visibility_changed());
+        for name in ["online", "offline"] {
+            let runner = Rc::clone(self);
+            listen(name, move |_| runner.network_changed());
+        }
         let runner = Rc::clone(self);
         listen(PLUGIN_EVENT, move |event| {
             let output = event.dyn_ref::<CustomEvent>().map(CustomEvent::detail);
@@ -423,6 +428,14 @@ where
         if let Some(root) = root {
             let foreground = !is_hidden;
             self.send(root, Action::Phase { foreground });
+        }
+    }
+
+    fn network_changed(self: &Rc<Self>) {
+        let online = window().navigator().on_line();
+        let root = self.dom.borrow().root();
+        if let Some(root) = root {
+            self.send(root, Action::Online { online });
         }
     }
 

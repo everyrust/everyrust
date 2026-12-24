@@ -470,6 +470,21 @@ Event::PhaseChanged(Phase::Foreground) => load_again(),
   time. A request to a server can be cut off.
 - Turning an Android phone is not a change.
 
+## With and without a network
+
+Ask for an event to know when the device loses its network, and when it has one again:
+
+```rust,ignore
+everyrust_ui::export_app!(Notes, start = Event::Started, online = Event::OnlineChanged);
+```
+
+- The event has a `bool`. Each app starts as if there is a network, and hears `false` at once if
+  there is none.
+- A network is not a server that answers, for example in a Wi-Fi with a page to sign in. So don't
+  ask first: send the request, and handle its error.
+- [`everyrust_sync`](../everyrust_sync) keeps what the user does without a network, and sends it
+  later.
+
 ## Links
 
 A link can open a screen of the app. [Links that open the app](../docs/links.md) says how.

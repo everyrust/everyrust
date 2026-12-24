@@ -60,6 +60,7 @@ web-sys = { version = "0.3", features = [
     "IdbTransactionMode",
     "KeyboardEvent",
     "Location",
+    "Navigator",
     "Node",
     "NodeList",
     "PopStateEvent",

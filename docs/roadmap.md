@@ -28,7 +28,7 @@ browsers have no control, so we look at the options first.
    Android, which need a website and a signed app.
 3. **Photo picker (done,** [`everyrust_photos`](../everyrust_photos)**),** then the camera. The picker
    needs no permission, so the camera brings the first one.
-4. **The other must-haves,** in this order: device information (version, language, online),
+4. **The other must-haves,** in this order: device information (version, language),
    haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
    and passkeys, and face or fingerprint.
 
@@ -79,6 +79,7 @@ privacy forms short.
 | Open a link, mail, phone or map app (plugin) | UIApplication | Intent | Link |
 | Links that open the app | URL scheme, Universal Links | Intent filter, App Links | Address of the page |
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
+| Online or not | NWPathMonitor | ConnectivityManager | `navigator.onLine` |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
@@ -90,7 +91,7 @@ privacy forms short.
 | Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
-| Version, language, online | Bundle, Locale, NWPathMonitor | PackageManager, Locale, ConnectivityManager | `navigator` | Plugin |
+| Version, language | Bundle, Locale | PackageManager, Locale | `navigator` | Plugin |
 | Haptics | sensoryFeedback | HapticFeedback | None on an iPhone | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
