@@ -13,6 +13,7 @@ private let results: [EffectResult] = [
     .keys(["n2", "other", "n1"]),
     .failed(reason: .io, message: "disk full"),
     .failed(reason: .timeout, message: ""),
+    .now(date: .init(year: 2026, month: 12, day: 24), time: .init(hour: 14, minute: 30)),
 ]
 
 @MainActor
@@ -60,6 +61,7 @@ struct EffectProtocolTests {
                 .http(
                     HTTPRequest(
                         method: "GET", url: "https://example.com/", headers: [], body: Data())),
+                .now,
             ])
         let actual = try transport.responses.map { try JSONSerialization.jsonObject(with: $0) }
         let expected = try JSONSerialization.jsonObject(with: fixture("results")) as! NSArray

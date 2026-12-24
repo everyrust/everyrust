@@ -230,6 +230,10 @@ body > .er-screen {
   white-space: pre-wrap;
 }
 
+time.er-text {
+  display: block;
+}
+
 .er-text-title {
   font-size: 1.375rem;
   font-weight: 650;

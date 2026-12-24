@@ -1,5 +1,6 @@
 //! Draws the UI as HTML, in Rust. `export_app!` calls [`run`] in a browser.
 
+mod dates;
 mod dom;
 mod effects;
 mod popup;
@@ -69,6 +70,14 @@ where
             // The user leaves the field, so what is in it has to be a number.
             if let Some(field) = target(&event).filter(is_number) {
                 runner.step_to(&field, number_in(&field));
+            }
+        });
+        let runner = Rc::clone(self);
+        listen("focusout", move |event| {
+            // The same for a date or a time. A picker that belongs to the field has no focus
+            // of its own.
+            if let Some(field) = target(&event).filter(is_date_or_time) {
+                runner.pick(&field, true);
             }
         });
         let runner = Rc::clone(self);
@@ -208,6 +217,19 @@ where
         }
     }
 
+    /// Take over the day or time in a field, if the user can choose it. When the user leaves
+    /// the field and can't, it shows what it was.
+    fn pick(self: &Rc<Self>, field: &Element, is_left: bool) {
+        let (Some(id), Some(input)) = (dom::owner(field), field.dyn_ref::<HtmlInputElement>())
+        else {
+            return;
+        };
+        let action = self.dom.borrow_mut().pick(id, &input.value(), is_left);
+        if let Some(action) = action {
+            self.send(id, action);
+        }
+    }
+
     /// Empty the search bar that the button is in.
     fn clear(self: &Rc<Self>, button: &Element) {
         let input = button.previous_element_sibling();
@@ -274,6 +296,10 @@ where
             if dom::owner(&field).is_some_and(|id| self.dom.borrow().allows(id, value)) {
                 self.step_to(&field, value);
             }
+            return;
+        }
+        if is_date_or_time(&field) {
+            self.pick(&field, false);
             return;
         }
         if let Some(select) = field.dyn_ref::<HtmlSelectElement>() {
@@ -358,6 +384,12 @@ where
 
 fn is_number(field: &Element) -> bool {
     field.matches(".er-number").is_ok_and(|yes| yes)
+}
+
+fn is_date_or_time(field: &Element) -> bool {
+    field
+        .matches("input:is([type=date], [type=time])")
+        .is_ok_and(|yes| yes)
 }
 
 fn number_in(field: &Element) -> Option<i32> {

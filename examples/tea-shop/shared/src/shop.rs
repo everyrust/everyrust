@@ -1,6 +1,8 @@
 //! What the shop sells, and what the customer wants. Nothing here is about the UI.
 
-use everyrust_ui::ImageSource;
+use std::ops::RangeInclusive;
+
+use everyrust_ui::{Date, ImageSource};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -315,6 +317,14 @@ pub struct Order {
     #[serde(default)]
     pub lines: Vec<Line>,
     pub cents: u32,
+    /// Not in data from before the form had it.
+    #[serde(default)]
+    pub delivery: Option<Date>,
+}
+
+/// The days on which an order from today can arrive.
+pub fn delivery_days(today: Date) -> RangeInclusive<Date> {
+    today.add_days(1)..=today.add_days(30)
 }
 
 /// What is kept on the device.
@@ -329,7 +339,7 @@ pub struct Saved {
 
 impl Saved {
     /// Turns the cart into an order.
-    pub fn order(&mut self, gift: Option<String>) -> &Order {
+    pub fn order(&mut self, gift: Option<String>, delivery: Date) -> &Order {
         let cart = std::mem::take(&mut self.cart);
         let order = Order {
             number: self.orders.first().map_or(1, |order| order.number + 1),
@@ -341,6 +351,7 @@ impl Saved {
                 .collect(),
             cents: cart.total(),
             lines: cart.lines,
+            delivery: Some(delivery),
         };
         self.orders.insert(0, order);
         &self.orders[0]

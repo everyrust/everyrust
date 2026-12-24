@@ -2,17 +2,23 @@ use everyrust_ui::prelude::*;
 
 use crate::{
     Event, Form,
-    shop::{Problems, Saved, TOWNS},
+    shop::{Problems, Saved, TOWNS, delivery_days},
     ui::{app_autocomplete, app_button, app_total},
 };
 
-pub fn order(form: &Form, saved: &Saved) -> Screen<Event> {
+pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
     let customer = &saved.customer;
     let problems = if form.is_checked {
         customer.problems()
     } else {
         Problems::default()
     };
+    let is_missing = form.is_checked && form.delivery.is_none();
+    let mut delivery = DatePicker::new("Delivery day", form.delivery, Event::DeliveryChosen)
+        .error(is_missing.then_some("Choose a day"));
+    if let Some(today) = today {
+        delivery = delivery.range(delivery_days(today));
+    }
     let mut content = Column::new()
         .child(
             TextField::new("Name", &customer.name, Event::NameChanged)
@@ -34,6 +40,7 @@ pub fn order(form: &Form, saved: &Saved) -> Screen<Event> {
             app_autocomplete("Town", &customer.town, TOWNS, Event::TownChanged)
                 .error(problems.town),
         )
+        .child(delivery)
         .child(Toggle::new("It's a gift", form.is_gift, Event::GiftChanged));
     if form.is_gift {
         content = content.child(TextField::new(

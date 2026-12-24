@@ -12,6 +12,9 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `DatePicker`, `TimePicker`, `Text::date` and `Text::time` to `everyrust_ui`, with the
+  types `Date` and `Time`, and `Clock::now` for the date and time where the user is.
+  `UiEffect` has the new variant `Clock`. The example `tea-shop` asks for a delivery day.
 - Added `Tabs::badge` for a number on a tab, and the icons `Cart` and `Filter`, to
   `everyrust_ui`. In JSON, a tab now has `badge`.
 - Added `Stepper` to `everyrust_ui`, for a small number with buttons: `Stepper` on iOS, icon

@@ -11,6 +11,8 @@ public enum Effect: Equatable, Sendable {
     case storageDelete(key: String)
     /// The result is all keys, in any order.
     case storageKeys
+    /// The result is the date and time where the user is.
+    case now
 }
 
 public struct HTTPRequest: Equatable, Sendable, Decodable {
@@ -35,6 +37,7 @@ public enum EffectResult: Equatable, Sendable {
     case response(status: Int, headers: [HTTPHeader], body: Data)
     case value(Data?)
     case keys([String])
+    case now(date: LocalDate, time: LocalTime)
     case failed(reason: FailureReason, message: String)
 
     public enum FailureReason: String, Sendable, Encodable { case io, timeout, url }
@@ -48,7 +51,7 @@ public protocol EffectRunner {
     func run(_ effect: Effect, done: @escaping @MainActor @Sendable (EffectResult) -> Void)
 }
 
-/// Uses `URLSession` and files.
+/// Uses `URLSession`, files and the clock.
 public final class NativeEffects: EffectRunner {
     private let session: URLSession
     private let storage: Storage
@@ -76,6 +79,11 @@ public final class NativeEffects: EffectRunner {
     ) {
         if case .http(let request) = effect {
             return send(request, done: done)
+        }
+        if effect == .now {
+            let now = Date.now
+            let result = EffectResult.now(date: LocalDate(now), time: LocalTime(now))
+            return DispatchQueue.main.async { done(result) }
         }
         queue.async { [storage] in
             let result = storage.run(effect)
@@ -152,7 +160,7 @@ private struct Storage {
                 return .value(previous)
             case .storageKeys:
                 return try .keys(keys())
-            case .http:
+            case .http, .now:
                 return .failed(reason: .io, message: "not a storage effect")
             }
         } catch {

@@ -1,6 +1,8 @@
 package com.everyrust.ui
 
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.system.measureTimeMillis
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
@@ -117,12 +119,23 @@ class EngineTest {
         assertTrue(has(Widget.Section("Delivery", true)))
         assertTrue(has(Widget.Section("Returns", false)))
         assertTrue(has(Widget.Search("Find", "")))
+        fun day(day: Int) = LocalDate.of(2026, 12, day)
+        fun picker(value: LocalDate?, error: String?) =
+            Widget.DatePicker("Day", value, day(2), day(30), error)
+        assertTrue(has(picker(null, "Choose a day")))
+        assertTrue(has(Widget.DatePicker("Birthday", day(1), null, null, null)))
+        assertTrue(has(Widget.TimePicker("Time", null, "Choose a time")))
+        assertTrue(has(Widget.DateText(day(1), TextStyle.Caption)))
+        assertTrue(has(Widget.TimeText(LocalTime.of(14, 30), TextStyle.Body)))
         assertFalse(has(Widget.Sheet))
 
         engine.send(engine.root!!, Action.Press)
 
         assertTrue(has(Widget.Tab("Icons", IconName.Settings, 3)))
         assertTrue(has(Widget.Search("Find", "b")))
+        assertTrue(has(picker(day(24), null)))
+        assertTrue(has(Widget.TimePicker("Time", LocalTime.of(9, 5), null)))
+        assertTrue(has(Widget.DateText(day(24), TextStyle.Caption)))
         assertTrue(has(Widget.Toggle("Gift", true)))
         assertTrue(has(Widget.Checkbox("Agree", true)))
         assertTrue(has(Widget.Select("Size", listOf("S", "L"), 1, null)))
@@ -162,6 +175,8 @@ class EngineTest {
                 Action.Resize(834),
                 Action.Toggle(true),
                 Action.Step(3),
+                Action.PickDate(LocalDate.of(2026, 12, 24)),
+                Action.PickTime(LocalTime.of(9, 5)),
                 Action.Close,
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })

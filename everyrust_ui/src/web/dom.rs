@@ -8,10 +8,10 @@ use web_sys::{
     HtmlSelectElement, HtmlTextAreaElement,
 };
 
-use super::{popup, window};
+use super::{dates, popup, window};
 use crate::{
-    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, RowAction,
-    TextStyle, Theme, Widget, WireNode,
+    Action, Align, ButtonStyle, Corners, Date, FieldKind, Gap, IconName, ImageSize, NodeId, Patch,
+    RowAction, TextStyle, Theme, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -342,6 +342,7 @@ impl Dom {
     fn make(&self, widget: &Widget) -> Element {
         match widget {
             Widget::Text { .. } => self.create("div", ""),
+            Widget::DateText { .. } | Widget::TimeText { .. } => self.create("time", ""),
             Widget::Button { .. } => {
                 let button = self.create("button", "");
                 set(&button, "type", "button");
@@ -363,6 +364,12 @@ impl Dom {
                 set(&options, "role", "group");
                 append(&menu, &options);
                 self.labelled(&menu)
+            }
+            Widget::DatePicker { .. } | Widget::TimePicker { .. } => {
+                let input = self.create("input", "er-input");
+                let is_date = matches!(widget, Widget::DatePicker { .. });
+                set(&input, "type", if is_date { "date" } else { "time" });
+                self.labelled(&input)
             }
             Widget::Select { .. } => self.labelled(&self.create("select", "er-input")),
             Widget::Icon { .. } => self.create("span", "er-icon"),
@@ -551,20 +558,15 @@ impl Dom {
         match widget {
             // Text goes in as text and never as HTML.
             Widget::Text { value, style } => {
-                element.set_text_content(Some(value));
-                element.set_class_name(match style {
-                    TextStyle::Title => "er-text er-text-title",
-                    TextStyle::Headline => "er-text er-text-headline",
-                    TextStyle::Body => "er-text",
-                    TextStyle::Caption => "er-text er-text-caption",
-                });
-                if *style == TextStyle::Title {
-                    set(element, "role", "heading");
-                    set(element, "aria-level", "2");
-                } else if old.is_some() {
-                    let _ = element.remove_attribute("role");
-                    let _ = element.remove_attribute("aria-level");
-                }
+                paint_text(element, value, *style);
+            }
+            Widget::DateText { value, style } => {
+                paint_text(element, &dates::date_text(*value), *style);
+                set(element, "datetime", &value.to_string());
+            }
+            Widget::TimeText { value, style } => {
+                paint_text(element, &dates::time_text(*value), *style);
+                set(element, "datetime", &value.to_string());
             }
             Widget::Button {
                 label,
@@ -713,6 +715,33 @@ impl Dom {
                         .toggle_attribute_with_force("disabled", is_last)
                         .expect("the name is valid");
                 }
+            }
+            Widget::DatePicker {
+                label,
+                value,
+                min,
+                max,
+                error,
+            } => {
+                let input = part(element, "er-input");
+                if let Some(min) = min {
+                    set(&input, "min", &min.to_string());
+                } else {
+                    let _ = input.remove_attribute("min");
+                }
+                // Without a last day, the year could have six digits.
+                set(&input, "max", &max.unwrap_or(Date::MAX).to_string());
+                paint_picker(&input, value.map(|date| date.to_string()));
+                paint_labelled(element, &input, label, error.as_deref());
+            }
+            Widget::TimePicker {
+                label,
+                value,
+                error,
+            } => {
+                let input = part(element, "er-input");
+                paint_picker(&input, value.map(|time| time.to_string()));
+                paint_labelled(element, &input, label, error.as_deref());
             }
             Widget::Select {
                 label,
@@ -935,6 +964,38 @@ impl Dom {
         is_new
     }
 
+    /// The user wrote or chose `text` in the field for a day or a time. Returns what to tell
+    /// the app, if it is new and the user can choose it.
+    pub fn pick(&mut self, picker: NodeId, text: &str, is_left: bool) -> Option<Action> {
+        let action = match &mut self.views.get_mut(&picker)?.widget {
+            Widget::DatePicker {
+                value, min, max, ..
+            } => text
+                .parse()
+                .ok()
+                // While the user writes 2026, the year is 2, 20 and 202 first.
+                .filter(|date: &Date| is_left || date.year() >= 1000)
+                .filter(|date| min.is_none_or(|min| min <= *date))
+                .filter(|date| max.is_none_or(|max| *date <= max))
+                // Rust assumes that the field shows this until it says otherwise.
+                .filter(|date| value.replace(*date) != Some(*date))
+                .map(|date| Action::PickDate { date }),
+            Widget::TimePicker { value, .. } => text
+                .parse()
+                .ok()
+                .filter(|time| value.replace(*time) != Some(*time))
+                .map(|time| Action::PickTime { time }),
+            _ => None,
+        };
+        // Rust sends no patch if it agrees, but the field can only be cleared before the first
+        // choice.
+        if is_left || action.is_some() {
+            let view = self.view(picker);
+            self.paint(&view.element, &view.widget, None);
+        }
+        action
+    }
+
     /// Show that an option of a menu for several choices is chosen, or no longer.
     pub fn toggle_option(&mut self, menu: NodeId, index: usize) {
         let Some(view) = self.views.get_mut(&menu) else {
@@ -1108,6 +1169,37 @@ fn add_row_button(row: &Element, button: &Element, name: &str) {
         }
     }
     append(row, button);
+}
+
+fn paint_text(element: &Element, text: &str, style: TextStyle) {
+    element.set_text_content(Some(text));
+    element.set_class_name(match style {
+        TextStyle::Title => "er-text er-text-title",
+        TextStyle::Headline => "er-text er-text-headline",
+        TextStyle::Body => "er-text",
+        TextStyle::Caption => "er-text er-text-caption",
+    });
+    if style == TextStyle::Title {
+        set(element, "role", "heading");
+        set(element, "aria-level", "2");
+    } else {
+        let _ = element.remove_attribute("role");
+        let _ = element.remove_attribute("aria-level");
+    }
+}
+
+/// Show the day or the time in the browser's own field.
+fn paint_picker(input: &Element, value: Option<String>) {
+    // Then the browser has no button to clear it, which the app could not know about.
+    input
+        .toggle_attribute_with_force("required", value.is_some())
+        .expect("the name is valid");
+    let input = input.unchecked_ref::<HtmlInputElement>();
+    let value = value.unwrap_or_default();
+    // Setting the same value would move the cursor back to the first part.
+    if input.value() != value {
+        input.set_value(&value);
+    }
 }
 
 const fn gap_name(gap: Gap) -> &'static str {

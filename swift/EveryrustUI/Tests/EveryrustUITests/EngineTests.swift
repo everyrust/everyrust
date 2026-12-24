@@ -144,11 +144,28 @@ struct EngineTests {
         #expect(has(.section(title: "Delivery", open: true)))
         #expect(has(.section(title: "Returns", open: false)))
         #expect(has(.search(label: "Find", value: "")))
+        func day(_ day: Int) -> LocalDate { .init(year: 2026, month: 12, day: day) }
+        func picker(_ value: LocalDate?, _ error: String?) -> Widget {
+            .datePicker(
+                .init(label: "Day", value: value, min: day(2), max: day(30), error: error))
+        }
+        #expect(has(picker(nil, "Choose a day")))
+        #expect(
+            has(
+                .datePicker(
+                    .init(label: "Birthday", value: day(1), min: nil, max: nil, error: nil))))
+        #expect(has(.timePicker(.init(label: "Time", value: nil, error: "Choose a time"))))
+        #expect(has(.dateText(value: day(1), style: .caption)))
+        #expect(has(.timeText(value: .init(hour: 14, minute: 30), style: .body)))
         #expect(!has(.sheet))
 
         engine.send(engine.root!, .press)
 
         #expect(has(.search(label: "Find", value: "b")))
+        #expect(has(picker(day(24), nil)))
+        #expect(
+            has(.timePicker(.init(label: "Time", value: .init(hour: 9, minute: 5), error: nil))))
+        #expect(has(.dateText(value: day(24), style: .caption)))
         #expect(has(.tab(title: "Icons", icon: .settings, badge: 3)))
         #expect(has(.toggle(label: "Gift", on: true)))
         #expect(has(.checkbox(label: "Agree", on: true)))
@@ -174,6 +191,19 @@ struct EngineTests {
         #expect(await ImageLoader.shared.image("not a url") == nil)
     }
 
+    @Test func datesAndTimesSurviveTheTripToThePicker() {
+        for day in 1...28 {
+            for month in 1...12 {
+                let date = LocalDate(year: 2026, month: month, day: day)
+                #expect(LocalDate(date.date) == date)
+            }
+        }
+        for hour in 0..<24 {
+            let time = LocalTime(hour: hour, minute: 59)
+            #expect(LocalTime(time.date) == time)
+        }
+    }
+
     @Test func aRejectedEventIsNotAFailure() {
         let engine = Engine(transport: transport)
         transport.reply = #"{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"#
@@ -192,7 +222,9 @@ struct EngineTests {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
             .rowAction(row: 9, index: 1),
-            .resize(width: 834), .toggle(on: true), .step(value: 3), .close,
+            .resize(width: 834), .toggle(on: true), .step(value: 3),
+            .pickDate(date: .init(year: 2026, month: 12, day: 24)),
+            .pickTime(time: .init(hour: 9, minute: 5)), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray

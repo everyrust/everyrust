@@ -83,7 +83,11 @@ struct NodeView: View {
     private var content: some View {
         switch node.widget {
         case .text(let value, let style):
-            styledText(value, style)
+            styledText(Text(value), style)
+        case .dateText(let value, let style):
+            styledText(Text(value.date, format: Date.FormatStyle(date: .abbreviated, time: .omitted)), style)
+        case .timeText(let value, let style):
+            styledText(Text(value.date, format: Date.FormatStyle(date: .omitted, time: .shortened)), style)
         case .button(let label, let icon, let style, let disabled):
             ButtonNodeView(node: node, label: label, icon: icon, style: style)
                 .disabled(disabled)
@@ -147,6 +151,10 @@ struct NodeView: View {
                 #endif
         case .stepper(let stepper):
             StepperNodeView(node: node, stepper: stepper)
+        case .datePicker(let picker):
+            DatePickerNodeView(node: node, picker: picker)
+        case .timePicker(let picker):
+            TimePickerNodeView(node: node, picker: picker)
         case .select(let select):
             SelectNodeView(node: node, select: select)
         case .multiSelect(let select):
@@ -192,12 +200,12 @@ struct NodeView: View {
     }
 
     @ViewBuilder
-    private func styledText(_ value: String, _ style: Widget.TextStyle) -> some View {
+    private func styledText(_ text: Text, _ style: Widget.TextStyle) -> some View {
         switch style {
-        case .title: Text(value).font(.title.bold()).accessibilityAddTraits(.isHeader)
-        case .headline: Text(value).font(.headline)
-        case .body: Text(value)
-        case .caption: Text(value).font(.caption).foregroundStyle(.secondary)
+        case .title: text.font(.title.bold()).accessibilityAddTraits(.isHeader)
+        case .headline: text.font(.headline)
+        case .body: text
+        case .caption: text.font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -455,6 +463,90 @@ private struct SuggestionsView: View {
         }
     }
 #endif
+
+private struct DatePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.DatePicker
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        PickerNodeView(
+            label: picker.label, error: picker.error, symbol: "calendar",
+            components: .date, range: range, value: picker.value?.date
+        ) { date in
+            let day = LocalDate(date)
+            guard day != picker.value else { return }
+            // Rust assumes that the picker shows this until it says otherwise.
+            var shown = picker
+            shown.value = day
+            node.widget = .datePicker(shown)
+            engine.send(node, .pickDate(date: day))
+        }
+    }
+
+    private var range: ClosedRange<Date> {
+        let min = picker.min?.date ?? .distantPast
+        return min...max(min, picker.max?.date ?? .distantFuture)
+    }
+}
+
+private struct TimePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.TimePicker
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        PickerNodeView(
+            label: picker.label, error: picker.error, symbol: "clock",
+            components: .hourAndMinute, range: .distantPast ... .distantFuture,
+            value: picker.value?.date
+        ) { date in
+            let time = LocalTime(date)
+            guard time != picker.value else { return }
+            // Rust assumes that the picker shows this until it says otherwise.
+            var shown = picker
+            shown.value = time
+            node.widget = .timePicker(shown)
+            engine.send(node, .pickTime(time: time))
+        }
+    }
+}
+
+/// The platform's date picker always has a date. Before the user has chosen one there is a
+/// button, which starts with today or now, as when Contacts adds a birthday.
+private struct PickerNodeView: View {
+    let label: String
+    let error: String?
+    let symbol: String
+    let components: DatePickerComponents
+    let range: ClosedRange<Date>
+    let value: Date?
+    let choose: (Date) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let value {
+                DatePicker(
+                    label, selection: Binding(get: { value }, set: choose), in: range,
+                    displayedComponents: components)
+            } else {
+                HStack {
+                    Text(label).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Button(label, systemImage: symbol) {
+                        choose(min(max(.now, range.lowerBound), range.upperBound))
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.bordered)
+                }
+            }
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+}
 
 private struct SelectNodeView: View {
     let node: UINode

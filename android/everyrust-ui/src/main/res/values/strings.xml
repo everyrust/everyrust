@@ -1,5 +1,6 @@
 <resources>
     <string name="everyrust_back">Back</string>
+    <string name="everyrust_choose">Choose: %1$s</string>
     <string name="everyrust_clear_search">Clear search</string>
     <string name="everyrust_delete">Delete</string>
     <string name="everyrust_less">%1$s: one less</string>

@@ -2,6 +2,8 @@
 
 package com.everyrust.ui
 
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.Base64
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -19,11 +21,43 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 
 internal val json = Json
 
+/** A day such as `2026-12-24`, which is also how `java.time` writes it. */
+internal object DaySerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("Day", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: LocalDate) =
+        encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+
+/** A time such as `14:30`, without seconds. */
+internal object MinuteSerializer : KSerializer<LocalTime> {
+    override val descriptor = PrimitiveSerialDescriptor("Minute", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: LocalTime) =
+        encoder.encodeString(value.toString())
+
+    override fun deserialize(decoder: Decoder): LocalTime = LocalTime.parse(decoder.decodeString())
+}
+
+internal typealias Day = @Serializable(DaySerializer::class) LocalDate
+
+internal typealias Minute = @Serializable(MinuteSerializer::class) LocalTime
+
 @Serializable
 internal sealed interface Widget {
     @Serializable
     @SerialName("text")
     data class Text(val value: String, val style: TextStyle) : Widget
+
+    @Serializable
+    @SerialName("dateText")
+    data class DateText(val value: Day, val style: TextStyle) : Widget
+
+    @Serializable
+    @SerialName("timeText")
+    data class TimeText(val value: Minute, val style: TextStyle) : Widget
 
     @Serializable
     @SerialName("button")
@@ -101,6 +135,22 @@ internal sealed interface Widget {
         /** The label is only for assistive technology. */
         val compact: Boolean,
     ) : Widget
+
+    @Serializable
+    @SerialName("datePicker")
+    data class DatePicker(
+        val label: String,
+        val value: Day?,
+        /** The first day that the user can choose. */
+        val min: Day?,
+        /** The last one. */
+        val max: Day?,
+        val error: String?,
+    ) : Widget
+
+    @Serializable
+    @SerialName("timePicker")
+    data class TimePicker(val label: String, val value: Minute?, val error: String?) : Widget
 
     @Serializable
     @SerialName("select")
@@ -276,6 +326,9 @@ internal sealed interface Effect {
 
     /** The result is all keys, in any order. */
     @Serializable @SerialName("storageKeys") data object StorageKeys : Effect
+
+    /** The result is the date and time where the user is. */
+    @Serializable @SerialName("now") data object Now : Effect
 }
 
 @Serializable internal data class HttpHeader(val name: String, val value: String)
@@ -290,6 +343,8 @@ internal sealed interface EffectResult {
     @Serializable @SerialName("value") class Value(val value: Bytes?) : EffectResult
 
     @Serializable @SerialName("keys") class Keys(val keys: List<String>) : EffectResult
+
+    @Serializable @SerialName("now") class Now(val date: Day, val time: Minute) : EffectResult
 
     @Serializable
     @SerialName("failed")
@@ -361,6 +416,10 @@ internal sealed interface Action {
     @Serializable @SerialName("toggle") data class Toggle(val on: Boolean) : Action
 
     @Serializable @SerialName("step") data class Step(val value: Int) : Action
+
+    @Serializable @SerialName("pickDate") data class PickDate(val date: Day) : Action
+
+    @Serializable @SerialName("pickTime") data class PickTime(val time: Minute) : Action
 
     @Serializable @SerialName("close") data object Close : Action
 }

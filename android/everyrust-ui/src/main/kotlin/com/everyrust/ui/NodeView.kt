@@ -181,6 +181,8 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
     val modifier = if (node.fill) place.fillMaxWidth() else place
     when (val widget = node.widget) {
         is Widget.Text -> TextView(widget, modifier)
+        is Widget.DateText -> TextView(Widget.Text(widget.value.text(), widget.style), modifier)
+        is Widget.TimeText -> TextView(Widget.Text(widget.value.text(), widget.style), modifier)
         is Widget.Button -> ButtonView(node, widget, modifier)
         is Widget.TextField -> TextFieldView(node, widget, modifier)
         is Widget.Icon ->
@@ -219,6 +221,8 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Toggle -> ToggleView(node, widget, modifier)
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
         is Widget.Stepper -> StepperView(node, widget, modifier)
+        is Widget.DatePicker -> DatePickerView(node, widget, modifier)
+        is Widget.TimePicker -> TimePickerView(node, widget, modifier)
         is Widget.Select -> SelectView(node, widget, modifier)
         is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)
         is Widget.Card -> CardView(node, widget, modifier)

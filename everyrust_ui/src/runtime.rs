@@ -7,16 +7,18 @@ use everyrust_kv::KeyValueOperation;
 use serde::Deserialize;
 use thiserror::Error;
 
+use crate::date::{ClockOperation, Date, Time};
 use crate::diff::{Mounted, NodeId, Patch, Tree};
 use crate::node::{Handler, Node, Widget};
 
-/// What an app can ask for: a UI update, an HTTP request, or stored data.
+/// What an app can ask for: a UI update, an HTTP request, stored data, or the date and time.
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
     Render(RenderOperation),
     Http(HttpRequest),
     Storage(KeyValueOperation),
+    Clock(ClockOperation),
 }
 
 /// Something the user did, reported by the renderer.
@@ -46,6 +48,10 @@ pub enum Action {
     Toggle { on: bool },
     /// The number is now `value`.
     Step { value: i32 },
+    /// The user chose this day.
+    PickDate { date: Date },
+    /// The user chose this time.
+    PickTime { time: Time },
     /// The user wants to close a sheet or an alert.
     Close,
     /// The window is now this wide. The renderer sends it to the root node, and
@@ -157,6 +163,8 @@ where
     ///
     /// Fails if the node is not on screen, or if it can't do the action. The app
     /// does not receive an event in that case.
+    // One short arm for each action is easier to read than parts of the match.
+    #[allow(clippy::too_many_lines)]
     pub fn dispatch(&mut self, event: UiEvent) -> Result<Update<A::Effect>, UiError> {
         let UiEvent { node: id, action } = event;
         let node = self.tree.find_mut(id).ok_or(UiError::UnknownNode(id))?;
@@ -240,6 +248,23 @@ where
                     _ => return Err(UiError::UnsupportedAction(id)),
                 }
                 event(value)
+            }
+            (Some(Handler::Date(event)), Action::PickDate { date }) => {
+                match &mut node.widget {
+                    Widget::DatePicker {
+                        value, min, max, ..
+                    } if min.is_none_or(|min| min <= date) && max.is_none_or(|max| date <= max) => {
+                        *value = Some(date);
+                    }
+                    _ => return Err(UiError::UnsupportedAction(id)),
+                }
+                event(date)
+            }
+            (Some(Handler::Time(event)), Action::PickTime { time }) => {
+                if let Widget::TimePicker { value, .. } = &mut node.widget {
+                    *value = Some(time);
+                }
+                event(time)
             }
             (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),

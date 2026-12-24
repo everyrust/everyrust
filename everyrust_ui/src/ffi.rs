@@ -148,6 +148,7 @@ where
         match self.outstanding.answer(response) {
             Some(Answered::Http(mut request, result)) => self.ui.resolve(&mut request, result),
             Some(Answered::Storage(mut request, result)) => self.ui.resolve(&mut request, result),
+            Some(Answered::Clock(mut request, now)) => self.ui.resolve(&mut request, now),
             None => return Err(UiError::UnknownEffect(id)),
         }
         .map_err(|_| UiError::UnknownEffect(id))

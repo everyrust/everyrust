@@ -9,7 +9,7 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
-use everyrust_ui::{prelude::*, storage::DataResult};
+use everyrust_ui::{Now, prelude::*, storage::DataResult};
 
 use shop::{Filter, Kind, Problems, Saved, Sort};
 
@@ -35,6 +35,8 @@ pub struct Model {
     filter: Filter,
     /// Whether the sheet with the filter is open.
     is_filtering: bool,
+    /// Read from the clock when the order form opens.
+    today: Option<Date>,
     /// The id of the tea that is open.
     open: Option<String>,
     /// Which text about it is open.
@@ -45,6 +47,7 @@ pub struct Model {
 }
 
 pub struct Form {
+    delivery: Option<Date>,
     is_gift: bool,
     message: String,
     /// Remember the name and address for the next order.
@@ -56,6 +59,7 @@ pub struct Form {
 impl Default for Form {
     fn default() -> Self {
         Self {
+            delivery: None,
             is_gift: false,
             message: String::new(),
             is_kept: true,
@@ -99,6 +103,8 @@ pub enum Event {
     CartEmptied,
     OrderPressed,
     OrderClosed,
+    ClockRead(Now),
+    DeliveryChosen(Date),
     NameChanged(String),
     EmailChanged(String),
     AddressChanged(String),
@@ -168,7 +174,16 @@ impl App for TeaShop {
                 model.question = None;
                 return change(model, |saved| saved.cart = shop::Cart::default());
             }
-            Event::OrderPressed => model.form = Some(Form::default()),
+            Event::OrderPressed => {
+                model.form = Some(Form::default());
+                return render().and(Clock::now().then_send(Event::ClockRead));
+            }
+            Event::ClockRead(now) => model.today = Some(now.date),
+            Event::DeliveryChosen(day) => {
+                if let Some(form) = &mut model.form {
+                    form.delivery = Some(day);
+                }
+            }
             Event::OrderClosed => model.form = None,
             Event::NameChanged(name) => {
                 return change(model, |saved| saved.customer.name = name);
@@ -245,16 +260,17 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
     let (Some(form), Some(saved)) = (&mut model.form, &model.saved) else {
         return Command::done();
     };
-    if saved.customer.problems() != Problems::default() || saved.cart.is_empty() {
+    let is_ready = saved.customer.problems() == Problems::default() && !saved.cart.is_empty();
+    let (true, Some(delivery)) = (is_ready, form.delivery) else {
         form.is_checked = true;
         return render();
-    }
+    };
     let gift = form.is_gift.then(|| form.message.trim().to_owned());
     let is_kept = form.is_kept;
     model.form = None;
     let mut number = 0;
     let command = change(model, |saved| {
-        number = saved.order(gift).number;
+        number = saved.order(gift, delivery).number;
         if !is_kept {
             saved.customer = shop::Customer::default();
         }
@@ -340,6 +356,12 @@ mod tests {
         ] {
             let _ = TeaShop.update(event, &mut model);
         }
+        // The day is still missing.
+        assert!(model.form.is_some());
+        let day = Date::new(2026, 12, 28).unwrap();
+        for event in [Event::DeliveryChosen(day), Event::OrderSent] {
+            let _ = TeaShop.update(event, &mut model);
+        }
 
         assert!(model.form.is_none());
         assert!(matches!(model.question, Some(Question::Ordered(1))));
@@ -349,7 +371,22 @@ mod tests {
         assert_eq!(saved.orders[0].cents, 1980);
         assert_eq!(saved.orders[0].gift.as_deref(), Some("Enjoy!"));
         assert_eq!(saved.orders[0].customer.town, "Paro");
+        assert_eq!(saved.orders[0].delivery, Some(day));
         assert_eq!(saved.customer, shop::Customer::default());
+    }
+
+    #[test]
+    fn a_delivery_is_from_tomorrow_to_a_month_later() {
+        let mut model = shop([add("mint")]);
+        let mut command = TeaShop.update(Event::OrderPressed, &mut model);
+        assert!(command.effects().any(|e| matches!(e, UiEffect::Clock(_))));
+
+        let date = Date::new(2026, 12, 24).unwrap();
+        let time = Time::new(18, 0).unwrap();
+        let _ = TeaShop.update(Event::ClockRead(Now { date, time }), &mut model);
+        let days = shop::delivery_days(model.today.unwrap());
+        assert_eq!(days.start().to_string(), "2026-12-25");
+        assert_eq!(days.end().to_string(), "2027-01-23");
     }
 
     #[test]

@@ -5,13 +5,13 @@ Write your app's UI in Rust, and have it drawn by the platform's own components.
 ```text
 view() → tree of nodes → diff → patches → SwiftUI, Compose or HTML
                                         events ←
-update() → effects → HTTP and storage of the platform
+update() → effects → HTTP, storage and clock of the platform
                   results ←
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
   `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
-  `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+  `DatePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
@@ -190,6 +190,43 @@ Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
 - It is a `Stepper` on iOS and an `<input type="number">` in a browser. Material has none, so
   it is made of Material's icon buttons on Android.
 
+### Dates and times
+
+```rust
+let mut day = DatePicker::new("Delivery day", model.day, Event::DayChosen).error(problem);
+if let Some(today) = model.today {
+    day = day.range(today.add_days(1)..=today.add_days(30));
+}
+Column::new()
+    .child(day)
+    .child(TimePicker::new("Time", model.time, Event::TimeChosen))
+    .child(Text::date(order.day))
+```
+
+- **`Date`** is a day such as 24 December 2026, and **`Time`** is a time such as 14:30. They
+  have no time zone, so a day stays the same day when the user travels. With `serde` they
+  are `"2026-12-24"` and `"14:30"`.
+- **A picker** gives and gets an `Option`, and `None` means that nothing is chosen yet. The
+  user can choose something else, but not go back to nothing.
+- **`range`** takes `today..`, `..=today` or `first..=last`. The event never has another day.
+  A `TimePicker` has no range, so check the time and show an `error`.
+- It is a `DatePicker` on iOS, a field with Material's dialog on Android, and an
+  `<input type="date">` or `"time"` in a browser. The one on iOS can't be empty, so there
+  is a button before the first choice, which starts with today or now.
+- **`Text::date`** and **`Text::time`** write it as the user does, such as "Dec 24, 2026" and
+  "2:30 PM". They are texts of their own: a date can't be a part of a sentence yet.
+
+Ask for the date and time where the user is in `update`:
+
+```rust,ignore
+Event::OrderPressed => return Clock::now().then_send(Event::ClockRead),
+Event::ClockRead(now) => model.today = Some(now.date),
+```
+
+An app can stay open for days, so ask again when it matters, such as when a form opens.
+
+### Suggestions
+
 A field can suggest what to write, in a list that floats below it:
 
 ```rust
@@ -317,7 +354,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - The SwiftUI renderer has been tried only on iOS, and the HTML one only in Chromium.
 - In a browser, a list creates elements for all of its rows. There is no rendering on
   the server, so the page is empty without WebAssembly.
-- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP and storage. For
+- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage and the clock. For
   other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.

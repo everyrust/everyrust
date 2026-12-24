@@ -8,5 +8,7 @@
   { "node": 7, "action": { "type": "resize", "width": 834 } },
   { "node": 7, "action": { "type": "toggle", "on": true } },
   { "node": 7, "action": { "type": "step", "value": 3 } },
+  { "node": 7, "action": { "type": "pickDate", "date": "2026-12-24" } },
+  { "node": 7, "action": { "type": "pickTime", "time": "09:05" } },
   { "node": 7, "action": { "type": "close" } }
 ]

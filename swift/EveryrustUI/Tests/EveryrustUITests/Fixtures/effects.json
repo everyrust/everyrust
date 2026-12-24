@@ -70,6 +70,12 @@
         "url": "https://example.com/"
       },
       "id": 8
+    },
+    {
+      "effect": {
+        "type": "now"
+      },
+      "id": 9
     }
   ],
   "error": null,

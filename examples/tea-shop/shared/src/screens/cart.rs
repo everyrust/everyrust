@@ -32,7 +32,7 @@ pub fn cart(model: &Model) -> Screen<Event> {
             .toolbar(Button::new("Empty", Event::EmptyPressed).icon(IconName::Delete))
     };
     let screen = match &model.form {
-        Some(form) => screen.sheet(order::order(form, saved), Event::OrderClosed),
+        Some(form) => screen.sheet(order::order(form, saved, model.today), Event::OrderClosed),
         None => screen,
     };
     match model.question {

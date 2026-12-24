@@ -77,6 +77,14 @@ fn row(order: &Order) -> Column<Event> {
         )
         .child(Text::new(order.packs.join("\n")))
         .child(Text::new(format!("To {}", to.join(", "))).caption());
+    if let Some(day) = order.delivery {
+        content = content.child(
+            Row::new()
+                .gap(Gap::Small)
+                .child(Text::new("Delivery:").caption())
+                .child(Text::date(day).caption()),
+        );
+    }
     if let Some(message) = &order.gift {
         let text = if message.is_empty() {
             "A gift".into()

@@ -2,6 +2,7 @@
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
+    Now,
     http::{self, Response},
     prelude::*,
     storage::DataResult,
@@ -34,6 +35,9 @@ pub enum Event {
     SeasonChosen(usize),
     AgreeChanged(bool),
     GuestsChanged(i32),
+    ClockRead(Now),
+    DayChosen(Date),
+    TimeChosen(Time),
     ColorsChosen(Vec<usize>),
     TownChanged(String),
     TownChosen(usize),
@@ -76,6 +80,8 @@ pub struct Model {
     idea: Idea,
     filter: String,
     demo: Demo,
+    /// When the app started.
+    now: Option<Now>,
 }
 
 /// The "Widgets" tab. It is not kept on the device.
@@ -85,6 +91,8 @@ struct Demo {
     season: Option<usize>,
     agrees: bool,
     guests: i32,
+    day: Option<Date>,
+    time: Option<Time>,
     colors: Vec<usize>,
     town: String,
     section: Option<usize>,
@@ -174,7 +182,12 @@ impl App for Notes {
 
     fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
         match event {
-            Event::Started => return Storage::get(STORAGE_KEY).then_send(Event::Loaded),
+            Event::Started => {
+                return Storage::get(STORAGE_KEY)
+                    .then_send(Event::Loaded)
+                    .and(Clock::now().then_send(Event::ClockRead));
+            }
+            Event::ClockRead(now) => model.now = Some(now),
             Event::WidthChanged(width) => model.width = width,
             Event::Loaded(result) => match load(result) {
                 Ok(saved) => model.saved = Some(saved),
@@ -273,6 +286,8 @@ impl App for Notes {
             Event::SeasonChosen(season) => model.demo.season = Some(season),
             Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
             Event::GuestsChanged(guests) => model.demo.guests = guests,
+            Event::DayChosen(day) => model.demo.day = Some(day),
+            Event::TimeChosen(time) => model.demo.time = Some(time),
             Event::ColorsChosen(colors) => model.demo.colors = colors,
             Event::TownChanged(town) => model.demo.town = town,
             Event::TownChosen(index) => {
@@ -302,7 +317,7 @@ impl App for Notes {
             .tab(
                 "Widgets",
                 IconName::Settings,
-                widgets(&model.demo, model.width),
+                widgets(&model.demo, model.now, model.width),
             )
             .into()
     }
@@ -442,7 +457,7 @@ fn towns(text: &str) -> impl Iterator<Item = &'static str> + use<> {
         .filter(move |town| !text.is_empty() && town.to_lowercase().starts_with(&text))
 }
 
-fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
+fn widgets(demo: &Demo, now: Option<Now>, width: Width) -> Screen<Event> {
     let mountains = include_bytes!("../assets/mountains.png");
     let mut content = Column::new()
         .child(Image::new(mountains, "Mountains at sunset").ratio(2, 1))
@@ -469,6 +484,15 @@ fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
                 .child(Text::new(text).caption());
             Card::new(content).on_press(name, Event::SeasonChosen(index))
         });
+    let mut day = DatePicker::new("Day", demo.day, Event::DayChosen);
+    let mut started = Row::new();
+    if let Some(now) = now {
+        day = day.range(now.date..=now.date.add_days(60));
+        started = started
+            .child(Text::new("Started:").caption())
+            .child(Text::date(now.date).caption())
+            .child(Text::time(now.time).caption());
+    }
     let content = content
         .child(Grid::new(if width.is_wide() { 4 } else { 2 }).children(cards))
         .child(Select::new(
@@ -488,6 +512,9 @@ fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
             0..=12,
             Event::GuestsChanged,
         ))
+        .child(day)
+        .child(TimePicker::new("Time", demo.time, Event::TimeChosen))
+        .child(started)
         .child(MultiSelect::new(
             "Colors",
             COLORS,
@@ -604,6 +631,13 @@ mod tests {
             while let Some(effect) = effects.pop() {
                 let update = match effect {
                     UiEffect::Render(_) => continue,
+                    UiEffect::Clock(mut request) => {
+                        let now = Now {
+                            date: Date::new(2026, 12, 24).unwrap(),
+                            time: Time::new(14, 30).unwrap(),
+                        };
+                        self.ui.resolve(&mut request, now)
+                    }
                     UiEffect::Http(mut request) => {
                         self.requests.push(request.operation.url.clone());
                         self.ui.resolve(&mut request, self.idea.clone())

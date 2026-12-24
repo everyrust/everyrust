@@ -1,4 +1,4 @@
-//! HTTP with `fetch`, and storage with IndexedDB.
+//! HTTP with `fetch`, storage with IndexedDB, and the clock.
 
 use std::cell::OnceCell;
 
@@ -11,7 +11,7 @@ use web_sys::{
     IdbTransactionMode, Request, RequestCache, RequestCredentials, RequestInit, Response,
 };
 
-use super::window;
+use super::{dates, window};
 use crate::effects::{Bytes, Effect, EffectResult, Reason};
 
 const STORE: &str = "values";
@@ -42,7 +42,7 @@ impl Effects {
     /// returns, so the user can close the page right after it.
     pub fn begin(&self, effect: Effect) -> Work {
         match self.open.get() {
-            Some(database) if !matches!(effect, Effect::Http { .. }) => {
+            Some(database) if !matches!(effect, Effect::Http { .. } | Effect::Now) => {
                 Work::Stored(Stored::begin(database, &effect))
             }
             _ => Work::Waiting(effect),
@@ -59,6 +59,10 @@ impl Effects {
                 headers,
                 body,
             }) => send(&method, &url, &headers, &body.0).await,
+            Work::Waiting(Effect::Now) => {
+                let (date, time) = dates::now();
+                Ok(EffectResult::Now { date, time })
+            }
             // These continue in the order in which they came, and before any later one,
             // because all of them wait for the same promise.
             Work::Waiting(effect) => match self.database().await {
@@ -118,7 +122,7 @@ impl Stored {
             Effect::StorageRead { key }
             | Effect::StorageWrite { key, .. }
             | Effect::StorageDelete { key } => store.get(&key.into())?,
-            Effect::Http { .. } => unreachable!("not a storage effect"),
+            Effect::Http { .. } | Effect::Now => unreachable!("not a storage effect"),
         };
         match effect {
             Effect::StorageWrite { key, value } => {
