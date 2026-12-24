@@ -17,7 +17,11 @@ pub enum Patch {
     /// Replace everything.
     Root { node: WireNode },
     /// Change what a node shows. Its children stay.
-    Update { id: NodeId, widget: Widget },
+    Update {
+        id: NodeId,
+        widget: Widget,
+        fill: bool,
+    },
     /// Add a new node to `parent`, in front of the child `before`, or at the end.
     Insert {
         parent: NodeId,
@@ -39,6 +43,8 @@ pub enum Patch {
 pub struct WireNode {
     pub id: NodeId,
     pub widget: Widget,
+    /// Take all the free width.
+    pub fill: bool,
     pub children: Vec<Self>,
 }
 
@@ -47,6 +53,7 @@ pub struct Mounted<Event> {
     pub id: NodeId,
     pub key: Option<String>,
     pub widget: Widget,
+    pub fill: bool,
     pub handler: Option<Handler<Event>>,
     pub children: Vec<Self>,
 }
@@ -63,6 +70,7 @@ impl<Event> Mounted<Event> {
         WireNode {
             id: self.id,
             widget: self.widget.clone(),
+            fill: self.fill,
             children: self.children.iter().map(Self::to_wire).collect(),
         }
     }
@@ -122,17 +130,20 @@ impl<Event> Tree<Event> {
             id,
             key: node.key,
             widget: node.widget,
+            fill: node.fill,
             handler: node.handler,
             children: node.children.into_iter().map(|c| self.mount(c)).collect(),
         }
     }
 
     fn update(&mut self, old: &mut Mounted<Event>, new: Node<Event>, patches: &mut Vec<Patch>) {
-        if old.widget != new.widget {
+        if old.widget != new.widget || old.fill != new.fill {
             old.widget = new.widget;
+            old.fill = new.fill;
             patches.push(Patch::Update {
                 id: old.id,
                 widget: old.widget.clone(),
+                fill: old.fill,
             });
         }
         // Closures can't be compared, and the renderer never sees them.
@@ -251,7 +262,7 @@ fn longest_increasing(matches: &[Option<usize>]) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Button, Column, Text, View};
+    use crate::{Button, Column, Row, Text, View};
 
     fn column(keys: &[u32]) -> Node<()> {
         Column::new()
@@ -289,7 +300,11 @@ mod tests {
             let root = screen.as_mut().unwrap();
             match patch {
                 Patch::Root { .. } => unreachable!(),
-                Patch::Update { id, widget } => find(root, id).unwrap().widget = widget,
+                Patch::Update { id, widget, fill } => {
+                    let node = find(root, id).unwrap();
+                    node.widget = widget;
+                    node.fill = fill;
+                }
                 Patch::Insert {
                     parent,
                     before,
@@ -312,6 +327,28 @@ mod tests {
         let mut tree = Tree::default();
         tree.replace(column(&[1, 2, 3]));
         assert_eq!(tree.replace(column(&[1, 2, 3])), []);
+    }
+
+    #[test]
+    fn filling_is_an_update_and_reaches_the_containers() {
+        let view = |fill: bool| -> Node<()> {
+            let text = Text::new("a");
+            let text = if fill { text.fill() } else { text.into() };
+            let row = Row::new().child(text).child(Text::new("b"));
+            Column::new().child(row).into()
+        };
+        let mut tree = Tree::default();
+        tree.replace(view(false));
+        let updates: Vec<_> = tree
+            .replace(view(true))
+            .into_iter()
+            .map(|patch| match patch {
+                Patch::Update { id, fill, .. } => (id, fill),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        // The column, the row and the first text.
+        assert_eq!(updates, [(1, true), (2, true), (3, true)]);
     }
 
     #[test]

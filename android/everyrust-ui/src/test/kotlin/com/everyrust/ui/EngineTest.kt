@@ -63,6 +63,21 @@ class EngineTest {
     }
 
     @Test
+    fun readsAndUpdatesTheLayout() {
+        val engine = Engine(Replies(fixture("start"), fixture("change")))
+        val price = engine.root!!.first { it == Widget.Row(Gap.Small, Align.End) }!!
+        val form = engine.root!!.first { it == Widget.Column(Gap.None, Align.Center) }!!
+        assertEquals(true, form.fill)
+        assertEquals(false, price.fill)
+
+        engine.send(engine.root!!, Action.Press)
+
+        assertEquals(Widget.Column(Gap.Large, Align.Center), form.widget)
+        assertEquals(true, price.fill)
+        assertEquals(listOf(true, false), price.children.map { it.fill })
+    }
+
+    @Test
     fun aRejectedEventIsNotAFailure() {
         val reply = """{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"""
         val engine = Engine(Replies(fixture("start"), reply))
@@ -98,13 +113,13 @@ class EngineTest {
     @Test
     fun filtersALongList() {
         fun row(id: Long) =
-            """{"id":$id,"widget":{"type":"text","value":"$id","style":"body"},"children":[]}"""
+            """{"id":$id,"widget":{"type":"text","value":"$id","style":"body"},"fill":false,"children":[]}"""
         fun reply(patches: List<String>) =
             """{"patches":[${patches.joinToString(",")}],"effects":[],"error":null}"""
         val ids = (2L..10_001L).toList()
         val hidden = ids.filter { '1' !in it.toString() }
         val rows = ids.joinToString(",") { row(it) }
-        val root = """{"id":1,"widget":{"type":"list","deletable":false},"children":[$rows]}"""
+        val root = """{"id":1,"widget":{"type":"list","deletable":false},"fill":false,"children":[$rows]}"""
         val engine =
             Engine(
                 Replies(

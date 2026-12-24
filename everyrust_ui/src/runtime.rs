@@ -263,7 +263,7 @@ mod tests {
         let patches = send(&mut ui, FIELD, change("a"));
         assert!(matches!(
             &patches[..],
-            [Patch::Update { id: FIELD, widget: Widget::TextField { value, .. } }] if value == "A"
+            [Patch::Update { id: FIELD, widget: Widget::TextField { value, .. }, .. }] if value == "A"
         ));
     }
 
@@ -274,7 +274,8 @@ mod tests {
             send(&mut ui, TABS, Action::Select { index: 1 }),
             [Patch::Update {
                 id: TABS,
-                widget: Widget::Tabs { selected: 0 }
+                widget: Widget::Tabs { selected: 0 },
+                fill: false,
             }]
         );
     }

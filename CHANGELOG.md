@@ -10,6 +10,7 @@
   and `Storage`, and `export_app!` takes an event to send when the app starts.
 - Added a renderer for browsers to `everyrust_ui`, in Rust. `examples/notes-native` also
   runs in a browser.
+- Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added the command `everyrust new`, which creates an app for iOS, Android and the web, and
   `everyrust_web`, which builds and serves an app for browsers.
 - Forked from [Crux](https://github.com/redbadger/crux) `crux_core-v0.20.0` and

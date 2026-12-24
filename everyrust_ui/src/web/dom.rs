@@ -8,7 +8,7 @@ use web_sys::{
 };
 
 use super::window;
-use crate::{ButtonStyle, IconName, NodeId, Patch, TextStyle, Widget, WireNode};
+use crate::{Align, ButtonStyle, Gap, IconName, NodeId, Patch, TextStyle, Widget, WireNode};
 
 const ID: &str = "data-id";
 
@@ -68,6 +68,12 @@ fn set(element: &Element, name: &str, value: &str) {
 fn set_hidden(element: &Element, hidden: bool) {
     element
         .toggle_attribute_with_force("hidden", hidden)
+        .expect("the attribute name is valid");
+}
+
+fn set_fill(element: &Element, fill: bool) {
+    element
+        .toggle_attribute_with_force("data-fill", fill)
         .expect("the attribute name is valid");
 }
 
@@ -148,8 +154,9 @@ impl Dom {
                 let body = self.document.body().expect("the document has a body");
                 body.replace_children_with_node_1(&root);
             }
-            Patch::Update { id, widget } => {
+            Patch::Update { id, widget, fill } => {
                 let view = self.view(id);
+                set_fill(&view.element, fill);
                 self.paint(&view.element, &widget, Some(&view.widget));
                 self.views.get_mut(&id).expect("found above").widget = widget;
             }
@@ -200,10 +207,12 @@ impl Dom {
         let WireNode {
             id,
             widget,
+            fill,
             children,
         } = node;
         let element = self.make(&widget);
         set(&element, ID, &id.to_string());
+        set_fill(&element, fill);
         self.paint(&element, &widget, None);
 
         let outer = if let Some(deletable) = list {
@@ -288,8 +297,8 @@ impl Dom {
                 label
             }
             Widget::Icon { .. } => self.create("span", "er-icon"),
-            Widget::Row => self.create("div", "er-line"),
-            Widget::Column => self.create("div", "er-column"),
+            Widget::Row { .. } => self.create("div", "er-line"),
+            Widget::Column { .. } => self.create("div", "er-column"),
             Widget::List { .. } => {
                 let list = self.create("ul", "er-list");
                 // Safari drops the meaning of a list without bullets.
@@ -429,13 +438,29 @@ impl Dom {
             Widget::Screen { title } => {
                 part(&part(element, "er-header"), "er-title").set_text_content(Some(title));
             }
+            Widget::Row { gap, align } | Widget::Column { gap, align } => {
+                set(
+                    element,
+                    "data-gap",
+                    match gap {
+                        Gap::None => "none",
+                        Gap::Small => "small",
+                        Gap::Standard => "standard",
+                        Gap::Large => "large",
+                    },
+                );
+                set(
+                    element,
+                    "data-align",
+                    match align {
+                        Align::Start => "start",
+                        Align::Center => "center",
+                        Align::End => "end",
+                    },
+                );
+            }
             // `show_tabs` and `show_navigations` do the rest.
-            Widget::Row
-            | Widget::Column
-            | Widget::Tabs { .. }
-            | Widget::Tab { .. }
-            | Widget::Navigation
-            | Widget::Toolbar => {}
+            Widget::Tabs { .. } | Widget::Tab { .. } | Widget::Navigation | Widget::Toolbar => {}
         }
     }
 

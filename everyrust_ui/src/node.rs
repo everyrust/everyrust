@@ -34,8 +34,14 @@ pub enum Widget {
         name: IconName,
         label: String,
     },
-    Row,
-    Column,
+    Row {
+        gap: Gap,
+        align: Align,
+    },
+    Column {
+        gap: Gap,
+        align: Align,
+    },
     List {
         deletable: bool,
     },
@@ -77,6 +83,30 @@ pub enum ButtonStyle {
     Destructive,
 }
 
+/// The space between the children of a [`Row`] or [`Column`].
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Gap {
+    None,
+    /// For things that belong together, such as a name and its price.
+    Small,
+    /// What the platform uses between controls.
+    #[default]
+    Standard,
+    /// Between groups.
+    Large,
+}
+
+/// Where the children of a [`Row`] or [`Column`] are. The start is the left side, or the
+/// right side in languages such as Arabic.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Align {
+    Start,
+    Center,
+    End,
+}
+
 /// An icon by meaning. Each renderer picks the platform's own symbol.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -106,6 +136,7 @@ pub(crate) enum Handler<Event> {
 pub struct Node<Event> {
     pub(crate) key: Option<String>,
     pub(crate) widget: Widget,
+    pub(crate) fill: bool,
     pub(crate) handler: Option<Handler<Event>>,
     pub(crate) children: Vec<Self>,
 }
@@ -115,6 +146,7 @@ impl<Event> Node<Event> {
         Self {
             key: None,
             widget,
+            fill: false,
             handler: None,
             children: Vec::new(),
         }
@@ -124,6 +156,12 @@ impl<Event> Node<Event> {
     #[must_use]
     pub const fn widget(&self) -> &Widget {
         &self.widget
+    }
+
+    /// Whether the node takes all the free width. See [`View::fill`].
+    #[must_use]
+    pub const fn fills(&self) -> bool {
+        self.fill
     }
 
     #[must_use]
@@ -137,6 +175,7 @@ impl<Event> fmt::Debug for Node<Event> {
         f.debug_struct("Node")
             .field("key", &self.key)
             .field("widget", &self.widget)
+            .field("fill", &self.fill)
             .field("children", &self.children)
             .finish_non_exhaustive()
     }
@@ -152,6 +191,17 @@ pub trait View<Event>: Into<Node<Event>> {
     fn key(self, key: impl Into<String>) -> Node<Event> {
         let mut node = self.into();
         node.key = Some(key.into());
+        node
+    }
+
+    /// Take all the free width.
+    ///
+    /// In a [`Row`] this pushes what comes next to the other side, and children that
+    /// fill share the width equally. A row or column with a child that fills also
+    /// fills. A [`TextField`], a [`List`] and a button with content always do.
+    fn fill(self) -> Node<Event> {
+        let mut node = self.into();
+        node.fill = true;
         node
     }
 }
@@ -281,6 +331,7 @@ impl<Event: Clone + Send + Sync + 'static> From<Button<Event>> for Node<Event> {
             style: button.style,
         });
         node.handler = Some(Handler::Press(Box::new(move || event.clone())));
+        node.fill = button.content.is_some();
         node.children.extend(button.content);
         node
     }
@@ -324,21 +375,42 @@ impl<Event> From<TextField<Event>> for Node<Event> {
             multiline: field.multiline,
         });
         node.handler = Some(Handler::Change(field.on_change));
+        node.fill = true;
         node
     }
 }
 
 macro_rules! container {
-    ($(#[$doc:meta])* $name:ident) => {
+    ($(#[$doc:meta])* $name:ident, $align:ident, $(#[$align_doc:meta])*) => {
         $(#[$doc])*
         pub struct $name<Event> {
+            gap: Gap,
+            align: Align,
             children: Vec<Node<Event>>,
         }
 
         impl<Event> $name<Event> {
             #[must_use]
             pub const fn new() -> Self {
-                Self { children: Vec::new() }
+                Self {
+                    gap: Gap::Standard,
+                    align: Align::$align,
+                    children: Vec::new(),
+                }
+            }
+
+            /// The space between the children.
+            #[must_use]
+            pub const fn gap(mut self, gap: Gap) -> Self {
+                self.gap = gap;
+                self
+            }
+
+            $(#[$align_doc])*
+            #[must_use]
+            pub const fn align(mut self, align: Align) -> Self {
+                self.align = align;
+                self
             }
 
             #[must_use]
@@ -365,7 +437,13 @@ macro_rules! container {
 
         impl<Event> From<$name<Event>> for Node<Event> {
             fn from(container: $name<Event>) -> Self {
-                let mut node = Self::new(Widget::$name);
+                let mut node = Self::new(Widget::$name {
+                    gap: container.gap,
+                    align: container.align,
+                });
+                // A column needs a width that its children can be in the center of.
+                node.fill = container.children.iter().any(|child| child.fill)
+                    || matches!(node.widget, Widget::Column { align, .. } if align != Align::Start);
                 node.children = container.children;
                 node
             }
@@ -375,11 +453,29 @@ macro_rules! container {
 
 container!(
     /// Children side by side.
-    Row
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # let row: Node<()> =
+    /// Row::new()
+    ///     .child(Text::new("Apples: 3").fill())
+    ///     .child(Button::new("Add", ()))
+    /// # .into();
+    /// ```
+    ///
+    /// Text that can be long should [fill](View::fill). Otherwise it can take the space
+    /// of what comes next.
+    Row,
+    Center,
+    /// Where the children are from top to bottom, if one is higher than another. The
+    /// default is the center.
 );
 container!(
     /// Children from top to bottom.
-    Column
+    Column,
+    Start,
+    /// Where the children are from side to side. The default is the start. In the center
+    /// or at the end, the column [fills](View::fill).
 );
 
 /// A scrolling list. Only the visible rows are drawn, so it can be long.
@@ -423,6 +519,7 @@ impl<Event> From<List<Event>> for Node<Event> {
             deletable: list.on_delete.is_some(),
         });
         node.handler = list.on_delete.map(Handler::Delete);
+        node.fill = true;
         node.children = list.rows;
         node
     }

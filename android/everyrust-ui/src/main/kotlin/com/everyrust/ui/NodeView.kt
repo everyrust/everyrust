@@ -66,6 +66,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -76,11 +78,15 @@ internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine")
 /** Goes back to the previous screen, or null on the first one. */
 private val LocalBack = compositionLocalOf<(() -> Unit)?> { null }
 
+/** The text of a column is where its children are, also if it has several lines. */
+private val LocalTextAlign = compositionLocalOf { TextAlign.Start }
+
 private val Spacing = 8.dp
 private val Margin = 16.dp
 
 @Composable
-internal fun NodeView(node: UiNode, modifier: Modifier = Modifier) {
+internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
+    val modifier = if (node.fill) place.fillMaxWidth() else place
     when (val widget = node.widget) {
         is Widget.Text -> TextView(widget, modifier)
         is Widget.Button -> ButtonView(node, widget, modifier)
@@ -90,12 +96,15 @@ internal fun NodeView(node: UiNode, modifier: Modifier = Modifier) {
         is Widget.Row ->
             Row(
                 modifier,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(widget.gap.size(12.dp)),
+                verticalAlignment = widget.align.vertical,
             ) {
-                node.children.forEach { NodeView(it) }
+                node.children.forEach {
+                    // Without a weight, it would take the space of those that follow.
+                    NodeView(it, if (it.fill) Modifier.weight(1f) else Modifier)
+                }
             }
-        is Widget.Column -> ColumnView(node, modifier)
+        is Widget.Column -> ColumnView(node, widget, modifier)
         is Widget.List -> ListView(node, widget.deletable, modifier)
         is Widget.Tabs -> TabsView(node, widget.selected, modifier)
         is Widget.Navigation -> NavigationView(node, modifier)
@@ -109,15 +118,22 @@ internal fun NodeView(node: UiNode, modifier: Modifier = Modifier) {
 @Composable
 private fun TextView(widget: Widget.Text, modifier: Modifier) {
     val type = MaterialTheme.typography
+    val align = LocalTextAlign.current
     when (widget.style) {
         TextStyle.Title ->
-            Text(widget.value, modifier.semantics { heading() }, style = type.headlineMedium)
-        TextStyle.Headline -> Text(widget.value, modifier, style = type.bodyLarge)
-        TextStyle.Body -> Text(widget.value, modifier, style = type.bodyLarge)
+            Text(
+                widget.value,
+                modifier.semantics { heading() },
+                textAlign = align,
+                style = type.headlineMedium,
+            )
+        TextStyle.Headline -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
+        TextStyle.Body -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
         TextStyle.Caption ->
             Text(
                 widget.value,
                 modifier,
+                textAlign = align,
                 style = type.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -136,11 +152,10 @@ private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) 
         node.children.isNotEmpty() ->
             Box(
                 modifier
-                    .fillMaxWidth()
                     .clickable(onClickLabel = widget.label, role = Role.Button, onClick = press)
                     .padding(horizontal = Margin, vertical = 12.dp)
             ) {
-                node.children.forEach { NodeView(it) }
+                AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
             }
         widget.style == ButtonStyle.Primary -> Button(press, modifier) { label() }
         widget.style == ButtonStyle.Destructive ->
@@ -170,7 +185,7 @@ private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modi
                 engine.send(node, Action.Change(text))
             }
         },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         label = { Text(widget.label) },
         singleLine = !widget.multiline,
         minLines = if (widget.multiline) 3 else 1,
@@ -178,14 +193,32 @@ private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modi
 }
 
 @Composable
-private fun ColumnView(node: UiNode, modifier: Modifier) {
+private fun ColumnView(node: UiNode, widget: Widget.Column, modifier: Modifier) {
     val content: @Composable ColumnScope.() -> Unit = {
         val beside = if (node.scrollsItself) Modifier.padding(horizontal = Margin) else Modifier
         node.children.forEach { child ->
             NodeView(child, if (child.scrollsItself) Modifier.weight(1f) else beside)
         }
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing), content = content)
+    AlignText(widget.align) {
+        Column(
+            modifier,
+            verticalArrangement = Arrangement.spacedBy(widget.gap.size(Spacing)),
+            horizontalAlignment = widget.align.horizontal,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun AlignText(align: Align, content: @Composable () -> Unit) {
+    val text =
+        when (align) {
+            Align.Start -> TextAlign.Start
+            Align.Center -> TextAlign.Center
+            Align.End -> TextAlign.End
+        }
+    CompositionLocalProvider(LocalTextAlign provides text, content = content)
 }
 
 @Composable
@@ -200,10 +233,12 @@ private fun ListView(node: UiNode, deletable: Boolean, modifier: Modifier) {
             }
         }
     }
-    LazyColumn(modifier.fillMaxSize(), state) {
-        items(node.children, key = { it.id }) { row ->
-            val item = Modifier.animateItem()
-            if (deletable) DeletableRow(node, row, item) else RowView(row, item)
+    AlignText(Align.Start) {
+        LazyColumn(modifier.fillMaxSize(), state) {
+            items(node.children, key = { it.id }) { row ->
+                val item = Modifier.animateItem()
+                if (deletable) DeletableRow(node, row, item) else RowView(row, item)
+            }
         }
     }
 }
@@ -390,6 +425,30 @@ private val UiNode.scrollsItself: Boolean
             is Widget.Column,
             is Widget.Row -> children.any { it.scrollsItself }
             else -> false
+        }
+
+private fun Gap.size(standard: Dp): Dp =
+    when (this) {
+        Gap.None -> 0.dp
+        Gap.Small -> 4.dp
+        Gap.Standard -> standard
+        Gap.Large -> 24.dp
+    }
+
+private val Align.horizontal: Alignment.Horizontal
+    get() =
+        when (this) {
+            Align.Start -> Alignment.Start
+            Align.Center -> Alignment.CenterHorizontally
+            Align.End -> Alignment.End
+        }
+
+private val Align.vertical: Alignment.Vertical
+    get() =
+        when (this) {
+            Align.Start -> Alignment.Top
+            Align.Center -> Alignment.CenterVertically
+            Align.End -> Alignment.Bottom
         }
 
 @Composable

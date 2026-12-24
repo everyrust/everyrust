@@ -37,9 +37,11 @@ internal sealed interface Widget {
     @SerialName("icon")
     data class Icon(val name: IconName, val label: String) : Widget
 
-    @Serializable @SerialName("row") data object Row : Widget
+    @Serializable @SerialName("row") data class Row(val gap: Gap, val align: Align) : Widget
 
-    @Serializable @SerialName("column") data object Column : Widget
+    @Serializable
+    @SerialName("column")
+    data class Column(val gap: Gap, val align: Align) : Widget
 
     @Serializable @SerialName("list") data class List(val deletable: Boolean) : Widget
 
@@ -72,6 +74,21 @@ internal enum class ButtonStyle {
 }
 
 @Serializable
+internal enum class Gap {
+    @SerialName("none") None,
+    @SerialName("small") Small,
+    @SerialName("standard") Standard,
+    @SerialName("large") Large,
+}
+
+@Serializable
+internal enum class Align {
+    @SerialName("start") Start,
+    @SerialName("center") Center,
+    @SerialName("end") End,
+}
+
+@Serializable
 internal enum class IconName {
     @SerialName("add") Add,
     @SerialName("delete") Delete,
@@ -83,14 +100,21 @@ internal enum class IconName {
 }
 
 @Serializable
-internal class WireNode(val id: Long, val widget: Widget, val children: List<WireNode>)
+internal class WireNode(
+    val id: Long,
+    val widget: Widget,
+    val fill: Boolean,
+    val children: List<WireNode>,
+)
 
 @Serializable
 @JsonClassDiscriminator("op")
 internal sealed interface Patch {
     @Serializable @SerialName("root") class Root(val node: WireNode) : Patch
 
-    @Serializable @SerialName("update") class Update(val id: Long, val widget: Widget) : Patch
+    @Serializable
+    @SerialName("update")
+    class Update(val id: Long, val widget: Widget, val fill: Boolean) : Patch
 
     @Serializable
     @SerialName("insert")

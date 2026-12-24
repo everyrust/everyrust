@@ -21,11 +21,14 @@ public protocol Transport {
 final class UINode: Identifiable {
     nonisolated let id: NodeID
     var widget: Widget
+    /// Take all the free width.
+    var fill: Bool
     var children: [UINode]
 
-    init(id: NodeID, widget: Widget, children: [UINode]) {
+    init(id: NodeID, widget: Widget, fill: Bool, children: [UINode]) {
         self.id = id
         self.widget = widget
+        self.fill = fill
         self.children = children
     }
 }
@@ -118,8 +121,10 @@ public final class Engine {
                 nodes.removeAll()
                 edits.removeAll()
                 root = mount(wire)
-            case .update(let id, let widget):
-                try node(id).widget = widget
+            case .update(let id, let widget, let fill):
+                let node = try node(id)
+                node.widget = widget
+                if node.fill != fill { node.fill = fill }
             case .insert(let parent, let before, let wire):
                 let node = mount(wire)
                 try edit(parent) { try $0.place(node, before: before) }
@@ -138,7 +143,8 @@ public final class Engine {
     }
 
     private func mount(_ wire: WireNode) -> UINode {
-        let node = UINode(id: wire.id, widget: wire.widget, children: wire.children.map(mount))
+        let node = UINode(
+            id: wire.id, widget: wire.widget, fill: wire.fill, children: wire.children.map(mount))
         nodes[wire.id] = node
         return node
     }

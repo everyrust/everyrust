@@ -25,8 +25,28 @@ extension EnvironmentValues {
 
 struct NodeView: View {
     let node: UINode
+    @Environment(\.multilineTextAlignment) private var textAlignment
 
     var body: some View {
+        content.frame(maxWidth: node.fill ? .infinity : nil, alignment: alignment)
+    }
+
+    /// Where the content is, if it is narrower than the node.
+    private var alignment: Alignment {
+        switch node.widget {
+        case .row: .leading
+        case .column(_, let align): Alignment(horizontal: align.horizontal, vertical: .center)
+        default:
+            switch textAlignment {
+            case .leading: .leading
+            case .center: .center
+            case .trailing: .trailing
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch node.widget {
         case .text(let value, let style):
             styledText(value, style)
@@ -38,11 +58,11 @@ struct NodeView: View {
             Image(systemName: name.symbol)
                 .accessibilityLabel(label)
                 .accessibilityHidden(label.isEmpty)
-        case .row:
-            HStack(spacing: 12) { ChildrenView(node: node) }
+        case .row(let gap, let align):
+            HStack(alignment: align.vertical, spacing: gap.points(standard: 12)) { ChildrenView(node: node) }
                 .environment(\.isInRow, true)
-        case .column:
-            VStack(alignment: .leading, spacing: 8) {
+        case .column(let gap, let align):
+            VStack(alignment: align.horizontal, spacing: gap.points(standard: 8)) {
                 if node.scrollsItself {
                     // The screen adds no padding around a list, so do it here for
                     // what is next to the list.
@@ -53,6 +73,7 @@ struct NodeView: View {
                     ChildrenView(node: node)
                 }
             }
+            .multilineTextAlignment(align.text)
         case .list(let deletable):
             ListNodeView(node: node, deletable: deletable)
         case .tabs(let selected):
@@ -120,11 +141,17 @@ private struct ButtonNodeView: View {
                 ChildrenView(node: node)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
+                    .multilineTextAlignment(.leading)
                     .foregroundStyle(Color.primary)
-            } else if let icon {
-                Label(label, systemImage: icon.symbol)
             } else {
-                Text(label)
+                Group {
+                    if let icon {
+                        Label(label, systemImage: icon.symbol)
+                    } else {
+                        Text(label)
+                    }
+                }
+                .frame(maxWidth: node.fill ? .infinity : nil)
             }
         }
         .accessibilityLabel(label)
@@ -141,6 +168,7 @@ private struct TextFieldNodeView: View {
     var body: some View {
         TextField(label, text: text, axis: multiline ? .vertical : .horizontal)
             .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.leading)
     }
 
     private var text: Binding<String> {
@@ -169,6 +197,7 @@ private struct ListNodeView: View {
                 ForEach(node.children) { NodeView(node: $0) }
             }
         }
+        .multilineTextAlignment(.leading)
     }
 
     private func delete(_ offsets: IndexSet) {
@@ -285,6 +314,43 @@ extension UINode {
         case .list, .tabs, .navigation: true
         case .column, .row: children.contains(where: \.scrollsItself)
         default: false
+        }
+    }
+}
+
+extension Widget.Gap {
+    fileprivate func points(standard: CGFloat) -> CGFloat {
+        switch self {
+        case .none: 0
+        case .small: 4
+        case .standard: standard
+        case .large: 24
+        }
+    }
+}
+
+extension Widget.Align {
+    fileprivate var horizontal: HorizontalAlignment {
+        switch self {
+        case .start: .leading
+        case .center: .center
+        case .end: .trailing
+        }
+    }
+
+    fileprivate var vertical: VerticalAlignment {
+        switch self {
+        case .start: .top
+        case .center: .center
+        case .end: .bottom
+        }
+    }
+
+    fileprivate var text: TextAlignment {
+        switch self {
+        case .start: .leading
+        case .center: .center
+        case .end: .trailing
         }
     }
 }

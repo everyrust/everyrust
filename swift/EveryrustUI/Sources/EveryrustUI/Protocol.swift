@@ -10,8 +10,8 @@ enum Widget: Equatable {
     case button(label: String, icon: IconName?, style: ButtonStyle)
     case textField(label: String, value: String, multiline: Bool)
     case icon(name: IconName, label: String)
-    case row
-    case column
+    case row(gap: Gap, align: Align)
+    case column(gap: Gap, align: Align)
     case list(deletable: Bool)
     case tabs(selected: Int)
     case tab(title: String, icon: IconName)
@@ -21,12 +21,15 @@ enum Widget: Equatable {
 
     enum TextStyle: String, Decodable { case title, headline, body, caption }
     enum ButtonStyle: String, Decodable { case standard, primary, destructive }
+    enum Gap: String, Decodable { case none, small, standard, large }
+    enum Align: String, Decodable { case start, center, end }
     enum IconName: String, Decodable { case add, delete, edit, list, note, search, settings }
 }
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, multiline, name, deletable, selected, title
+        case gap, align
     }
 
     init(from decoder: any Decoder) throws {
@@ -51,8 +54,14 @@ extension Widget: Decodable {
             self = try .icon(
                 name: c.decode(IconName.self, forKey: .name),
                 label: c.decode(String.self, forKey: .label))
-        case "row": self = .row
-        case "column": self = .column
+        case "row":
+            self = try .row(
+                gap: c.decode(Gap.self, forKey: .gap),
+                align: c.decode(Align.self, forKey: .align))
+        case "column":
+            self = try .column(
+                gap: c.decode(Gap.self, forKey: .gap),
+                align: c.decode(Align.self, forKey: .align))
         case "list": self = try .list(deletable: c.decode(Bool.self, forKey: .deletable))
         case "tabs": self = try .tabs(selected: c.decode(Int.self, forKey: .selected))
         case "tab":
@@ -72,17 +81,18 @@ extension Widget: Decodable {
 struct WireNode: Decodable {
     let id: NodeID
     let widget: Widget
+    let fill: Bool
     let children: [WireNode]
 }
 
 enum Patch: Decodable {
     case root(WireNode)
-    case update(id: NodeID, widget: Widget)
+    case update(id: NodeID, widget: Widget, fill: Bool)
     case insert(parent: NodeID, before: NodeID?, node: WireNode)
     case move(parent: NodeID, id: NodeID, before: NodeID?)
     case remove(parent: NodeID, id: NodeID)
 
-    private enum Keys: String, CodingKey { case op, id, parent, before, node, widget }
+    private enum Keys: String, CodingKey { case op, id, parent, before, node, widget, fill }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -92,7 +102,8 @@ enum Patch: Decodable {
         case "update":
             self = try .update(
                 id: c.decode(NodeID.self, forKey: .id),
-                widget: c.decode(Widget.self, forKey: .widget))
+                widget: c.decode(Widget.self, forKey: .widget),
+                fill: c.decode(Bool.self, forKey: .fill))
         case "insert":
             self = try .insert(
                 parent: c.decode(NodeID.self, forKey: .parent),

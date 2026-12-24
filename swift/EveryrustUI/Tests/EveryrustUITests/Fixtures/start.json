@@ -17,6 +17,7 @@
                             "children": [
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 7,
                                 "widget": {
                                   "label": "",
@@ -26,6 +27,7 @@
                               },
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 8,
                                 "widget": {
                                   "style": "headline",
@@ -34,8 +36,11 @@
                                 }
                               }
                             ],
+                            "fill": false,
                             "id": 6,
                             "widget": {
+                              "align": "center",
+                              "gap": "standard",
                               "type": "row"
                             }
                           },
@@ -43,6 +48,7 @@
                             "children": [
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 10,
                                 "widget": {
                                   "label": "",
@@ -52,6 +58,7 @@
                               },
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 11,
                                 "widget": {
                                   "style": "headline",
@@ -60,8 +67,11 @@
                                 }
                               }
                             ],
+                            "fill": false,
                             "id": 9,
                             "widget": {
+                              "align": "center",
+                              "gap": "standard",
                               "type": "row"
                             }
                           },
@@ -69,6 +79,7 @@
                             "children": [
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 13,
                                 "widget": {
                                   "label": "",
@@ -78,6 +89,7 @@
                               },
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 14,
                                 "widget": {
                                   "style": "headline",
@@ -86,8 +98,11 @@
                                 }
                               }
                             ],
+                            "fill": false,
                             "id": 12,
                             "widget": {
+                              "align": "center",
+                              "gap": "standard",
                               "type": "row"
                             }
                           },
@@ -95,6 +110,7 @@
                             "children": [
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 16,
                                 "widget": {
                                   "label": "",
@@ -104,6 +120,7 @@
                               },
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 17,
                                 "widget": {
                                   "style": "headline",
@@ -112,12 +129,16 @@
                                 }
                               }
                             ],
+                            "fill": false,
                             "id": 15,
                             "widget": {
+                              "align": "center",
+                              "gap": "standard",
                               "type": "row"
                             }
                           }
                         ],
+                        "fill": true,
                         "id": 5,
                         "widget": {
                           "deletable": true,
@@ -128,6 +149,7 @@
                         "children": [
                           {
                             "children": [],
+                            "fill": false,
                             "id": 19,
                             "widget": {
                               "icon": "add",
@@ -137,12 +159,14 @@
                             }
                           }
                         ],
+                        "fill": false,
                         "id": 18,
                         "widget": {
                           "type": "toolbar"
                         }
                       }
                     ],
+                    "fill": false,
                     "id": 4,
                     "widget": {
                       "title": "Items",
@@ -155,6 +179,7 @@
                         "children": [
                           {
                             "children": [],
+                            "fill": false,
                             "id": 22,
                             "widget": {
                               "style": "title",
@@ -164,6 +189,7 @@
                           },
                           {
                             "children": [],
+                            "fill": false,
                             "id": 23,
                             "widget": {
                               "style": "body",
@@ -173,6 +199,7 @@
                           },
                           {
                             "children": [],
+                            "fill": false,
                             "id": 24,
                             "widget": {
                               "style": "caption",
@@ -182,6 +209,7 @@
                           },
                           {
                             "children": [],
+                            "fill": true,
                             "id": 25,
                             "widget": {
                               "label": "Name",
@@ -192,6 +220,7 @@
                           },
                           {
                             "children": [],
+                            "fill": false,
                             "id": 26,
                             "widget": {
                               "icon": "edit",
@@ -202,6 +231,7 @@
                           },
                           {
                             "children": [],
+                            "fill": false,
                             "id": 27,
                             "widget": {
                               "icon": null,
@@ -214,6 +244,7 @@
                             "children": [
                               {
                                 "children": [],
+                                "fill": false,
                                 "id": 29,
                                 "widget": {
                                   "style": "body",
@@ -222,6 +253,7 @@
                                 }
                               }
                             ],
+                            "fill": true,
                             "id": 28,
                             "widget": {
                               "icon": null,
@@ -229,14 +261,49 @@
                               "style": "standard",
                               "type": "button"
                             }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "fill": false,
+                                "id": 31,
+                                "widget": {
+                                  "style": "body",
+                                  "type": "text",
+                                  "value": "Price"
+                                }
+                              },
+                              {
+                                "children": [],
+                                "fill": false,
+                                "id": 32,
+                                "widget": {
+                                  "style": "body",
+                                  "type": "text",
+                                  "value": "5"
+                                }
+                              }
+                            ],
+                            "fill": false,
+                            "id": 30,
+                            "widget": {
+                              "align": "end",
+                              "gap": "small",
+                              "type": "row"
+                            }
                           }
                         ],
+                        "fill": true,
                         "id": 21,
                         "widget": {
+                          "align": "center",
+                          "gap": "none",
                           "type": "column"
                         }
                       }
                     ],
+                    "fill": false,
                     "id": 20,
                     "widget": {
                       "title": "Form",
@@ -244,12 +311,14 @@
                     }
                   }
                 ],
+                "fill": false,
                 "id": 3,
                 "widget": {
                   "type": "navigation"
                 }
               }
             ],
+            "fill": false,
             "id": 2,
             "widget": {
               "icon": "list",
@@ -263,7 +332,8 @@
                 "children": [
                   {
                     "children": [],
-                    "id": 32,
+                    "fill": false,
+                    "id": 35,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -272,7 +342,8 @@
                   },
                   {
                     "children": [],
-                    "id": 33,
+                    "fill": false,
+                    "id": 36,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -280,13 +351,17 @@
                     }
                   }
                 ],
-                "id": 31,
+                "fill": false,
+                "id": 34,
                 "widget": {
+                  "align": "center",
+                  "gap": "standard",
                   "type": "row"
                 }
               }
             ],
-            "id": 30,
+            "fill": false,
+            "id": 33,
             "widget": {
               "icon": "settings",
               "title": "Icons",
@@ -294,6 +369,7 @@
             }
           }
         ],
+        "fill": false,
         "id": 1,
         "widget": {
           "selected": 0,

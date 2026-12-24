@@ -93,15 +93,52 @@ body > .er-screen {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.75rem;
+  text-align: start;
 }
 
-.er-column > .er-list,
-.er-column > .er-field {
+.er-column > [data-fill] {
   align-self: stretch;
+}
+
+.er-line > [data-fill] {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .er-button .er-column {
   gap: 0.125rem;
+}
+
+:is(.er-line, .er-column)[data-gap="none"] {
+  gap: 0;
+}
+
+:is(.er-line, .er-column)[data-gap="small"] {
+  gap: 0.25rem;
+}
+
+:is(.er-line, .er-column)[data-gap="large"] {
+  gap: 1.5rem;
+}
+
+:is(.er-line, .er-column)[data-align="start"] {
+  align-items: flex-start;
+}
+
+:is(.er-line, .er-column)[data-align="center"] {
+  align-items: center;
+}
+
+:is(.er-line, .er-column)[data-align="end"] {
+  align-items: flex-end;
+}
+
+.er-column[data-align="center"] {
+  text-align: center;
+}
+
+.er-column[data-align="end"] {
+  text-align: end;
 }
 
 /* Text and icons */
@@ -177,6 +214,7 @@ body > .er-screen {
 
 .er-label {
   display: inline-flex;
+  vertical-align: middle;
   align-items: center;
   gap: 0.5rem;
 }
@@ -287,6 +325,7 @@ body > .er-screen {
 .er-field {
   display: grid;
   gap: 0.25rem;
+  text-align: start;
 }
 
 .er-field-label {

@@ -51,14 +51,28 @@ impl App for Gallery {
             },
         )
         .on_delete(|_| Change);
+        // The layout changes too, and not only what is shown.
+        let price = Text::new("Price");
+        let price = Row::new()
+            .gap(Gap::Small)
+            .align(Align::End)
+            .child(if model.changed {
+                price.fill()
+            } else {
+                price.into()
+            })
+            .child(Text::new("5"));
         let form = Column::new()
+            .gap(if model.changed { Gap::Large } else { Gap::None })
+            .align(Align::Center)
             .child(Text::new(if model.changed { "After" } else { "Before" }).title())
             .child(Text::new("Body"))
             .child(Text::new("Caption").caption())
             .child(TextField::new("Name", "Ünï \"quoted\"\n", |_| Change).multiline())
             .child(Button::new("Save", Change).primary().icon(IconName::Edit))
             .child(Button::new("Delete", Change).destructive())
-            .child(Button::new("Open", Change).content(Text::new("Content")));
+            .child(Button::new("Open", Change).content(Text::new("Content")))
+            .child(price);
         Tabs::new(0, |_| Change)
             .tab(
                 "List",

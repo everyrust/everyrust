@@ -15,6 +15,7 @@ update() → effects → HTTP and storage of the platform
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
   browser, tabs are at the bottom of a phone and at the side of a wide window.
+- **Layout:** see [below](#layout).
 - **Keys:** give items that move or disappear a key that is unique in their
   parent. The native control then follows the item.
 
@@ -22,6 +23,29 @@ The renderers are in [`swift/EveryrustUI`](../swift/EveryrustUI) and
 [`android/everyrust-ui`](../android/everyrust-ui), and get JSON. The one for browsers
 is in Rust, in [`src/web`](./src/web), and is a part of the app's WebAssembly module.
 [`examples/notes-native`](../examples/notes-native) is an app that uses all three.
+
+## Layout
+
+```rust
+Column::new()
+    .gap(Gap::Large)
+    .child(Text::new("My shop").title())
+    .child(
+        Row::new()
+            .child(Text::new("Apples: 3").fill())
+            .child(Button::new("Add", Event::AddPressed)),
+    )
+```
+
+- **`gap`** is the space between the children of a `Row` or `Column`: `None`, `Small`,
+  `Standard` or `Large`. Each platform has its own `Standard`.
+- **`align`** is where the children are: `Start`, `Center` or `End`. In a `Column` that is
+  from side to side, and in a `Row` from top to bottom.
+- **`fill`** takes all the free width. Above, it pushes the button to the other side. On a
+  button in a `Column`, it makes the button as wide as the column. Children of a `Row`
+  that all fill are equally wide. Nothing fills the height yet.
+
+Text that can be long should fill if something comes after it in a `Row`.
 
 ## In the browser
 

@@ -9,8 +9,10 @@ import androidx.compose.runtime.snapshots.Snapshot
 
 /** A node on screen. Compose redraws only what reads the parts that changed. */
 @Stable
-internal class UiNode(val id: Long, widget: Widget, children: List<UiNode>) {
+internal class UiNode(val id: Long, widget: Widget, fill: Boolean, children: List<UiNode>) {
     var widget by mutableStateOf(widget)
+    /** Take all the free width. */
+    var fill by mutableStateOf(fill)
     var children by mutableStateOf(children)
 }
 
@@ -74,7 +76,11 @@ internal class Engine(
                     edits.clear()
                     root = mount(patch.node)
                 }
-                is Patch.Update -> node(patch.id).widget = patch.widget
+                is Patch.Update -> {
+                    val node = node(patch.id)
+                    node.widget = patch.widget
+                    node.fill = patch.fill
+                }
                 is Patch.Insert -> edit(patch.parent).place(mount(patch.node), patch.before)
                 is Patch.Move -> edit(patch.parent).move(node(patch.id), patch.before)
                 is Patch.Remove -> {
@@ -88,7 +94,9 @@ internal class Engine(
     }
 
     private fun mount(wire: WireNode): UiNode =
-        UiNode(wire.id, wire.widget, wire.children.map(::mount)).also { nodes[wire.id] = it }
+        UiNode(wire.id, wire.widget, wire.fill, wire.children.map(::mount)).also {
+            nodes[wire.id] = it
+        }
 
     private fun forget(node: UiNode) {
         nodes.remove(node.id)

@@ -57,7 +57,7 @@ impl App for Counter {
             content = content
                 .child(
                     Row::new()
-                        .child(Text::new(format!("Count: {count}")).title())
+                        .child(Text::new(format!("Count: {count}")).title().fill())
                         .child(Button::new("Add", Event::AddPressed).primary()),
                 )
                 .child(Button::new("Reset", Event::ResetPressed).destructive());

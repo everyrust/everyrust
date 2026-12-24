@@ -73,6 +73,22 @@ struct EngineTests {
         #expect(engine.root!.first { $0 == .text(value: "After", style: .title) } != nil)
     }
 
+    @Test func readsAndUpdatesTheLayout() throws {
+        let engine = Engine(transport: transport)
+        let price = try #require(
+            engine.root!.first { $0 == .row(gap: .small, align: .end) })
+        let form = try #require(
+            engine.root!.first { $0 == .column(gap: .none, align: .center) })
+        #expect(form.fill)
+        #expect(!price.fill)
+
+        engine.send(engine.root!, .press)
+
+        #expect(form.widget == .column(gap: .large, align: .center))
+        #expect(price.fill)
+        #expect(price.children.map(\.fill) == [true, false])
+    }
+
     @Test func aRejectedEventIsNotAFailure() {
         let engine = Engine(transport: transport)
         transport.reply = #"{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"#
@@ -110,7 +126,7 @@ struct LongListTests {
     }
 
     private func row(_ id: Int) -> String {
-        #"{"id":\#(id),"widget":{"type":"text","value":"\#(id)","style":"body"},"children":[]}"#
+        #"{"id":\#(id),"widget":{"type":"text","value":"\#(id)","style":"body"},"fill":false,"children":[]}"#
     }
 
     private func reply(_ patches: [String]) -> String {
@@ -127,7 +143,7 @@ struct LongListTests {
             return #"{"op":"insert","parent":1,"before":\#(before),"node":\#(row(id))}"#
         }
         let rows = ids.map(row).joined(separator: ",")
-        let root = #"{"id":1,"widget":{"type":"list","deletable":false},"children":[\#(rows)]}"#
+        let root = #"{"id":1,"widget":{"type":"list","deletable":false},"fill":false,"children":[\#(rows)]}"#
         let engine = Engine(
             transport: ListTransport([
                 reply([#"{"op":"root","node":\#(root)}"#]), reply(removes), reply(inserts),
