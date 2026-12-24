@@ -70,6 +70,9 @@ pub enum Action {
     Resize { width: u32 },
     /// The app is now on screen, or no longer. It goes the same way as [`Resize`](Self::Resize).
     Phase { foreground: bool },
+    /// The device now has a network, or no longer. It goes the same way as
+    /// [`Resize`](Self::Resize).
+    Online { online: bool },
     /// A link opened the app. It goes the same way as [`Resize`](Self::Resize).
     Link { url: String },
     /// The view of a plugin says what the user did, in JSON.

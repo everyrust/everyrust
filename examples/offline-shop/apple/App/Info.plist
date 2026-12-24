@@ -5,5 +5,11 @@
 	<!-- Lets animations run at 120 Hz on iPhones that can. Xcode adds the other keys. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- For the server on this computer, which has no https. Remove it with your own server. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

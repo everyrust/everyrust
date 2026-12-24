@@ -264,6 +264,7 @@ fn events_from_the_renderer_can_be_read() {
             },
             Action::Close,
             Action::Phase { foreground: false },
+            Action::Online { online: false },
             Action::Link {
                 url: "https://example.com/a?b=c".into()
             },
@@ -333,6 +334,7 @@ impl App for Told {
 fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     let mut host = Host::<Told>::default()
         .on_phase(|phase| format!("{phase:?}"))
+        .on_online(|online| format!("online {online}"))
         .on_link(|link| link.path().join("+"));
     host.start();
     let mut send = |action: &str| -> Value {
@@ -342,10 +344,13 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     for foreground in [true, false, false, true] {
         send(&format!(r#""type":"phase","foreground":{foreground}"#));
     }
+    for online in [true, false, false, true] {
+        send(&format!(r#""type":"online","online":{online}"#));
+    }
     let reply = send(r#""type":"link","url":"shop://teas/mint""#);
     assert_eq!(
         reply["patches"][0]["widget"]["value"],
-        "Background, Foreground, teas+mint"
+        "Background, Foreground, online false, online true, teas+mint"
     );
     let reply = send(r#""type":"link","url":"teas""#);
     assert!(reply["error"].as_str().unwrap().contains("not a link"));

@@ -100,6 +100,12 @@ public final class Engine {
         send(root, .phase(foreground: phase == .active))
     }
 
+    /// Tell the app that the device has a network, or no longer.
+    func change(online: Bool) {
+        guard let root else { return }
+        send(root, .online(online))
+    }
+
     /// The user opened a link to the app.
     func open(_ url: URL) {
         guard let root else { return }
