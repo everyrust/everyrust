@@ -18,7 +18,6 @@ public struct EngineView: View {
             NodeView(node: root)
                 .environment(engine)
                 .tint(tint)
-                .buttonBorderShape(engine.theme?.buttons.shape ?? .automatic)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
@@ -53,6 +52,7 @@ extension Theme.Corners {
 
 extension EnvironmentValues {
     @Entry fileprivate var isInRow = false
+    @Entry fileprivate var isInToolbar = false
 }
 
 struct NodeView: View {
@@ -83,10 +83,11 @@ struct NodeView: View {
         switch node.widget {
         case .text(let value, let style):
             styledText(value, style)
-        case .button(let label, let icon, let style):
+        case .button(let label, let icon, let style, let disabled):
             ButtonNodeView(node: node, label: label, icon: icon, style: style)
-        case .textField(let label, let value, let multiline):
-            TextFieldNodeView(node: node, label: label, value: value, multiline: multiline)
+                .disabled(disabled)
+        case .textField(let field):
+            TextFieldNodeView(node: node, field: field)
         case .icon(let name, let label):
             Image(systemName: name.symbol)
                 .accessibilityLabel(label)
@@ -114,6 +115,10 @@ struct NodeView: View {
                     // what is next to the list.
                     ForEach(node.children) { child in
                         NodeView(node: child).padding(child.scrollsItself ? [] : .horizontal)
+                    }
+                    if node.children.last?.scrollsItself == false {
+                        // Room between the last one and the edge or the tab bar.
+                        Color.clear.frame(height: 8)
                     }
                 } else {
                     ChildrenView(node: node)
@@ -173,8 +178,21 @@ private struct ButtonNodeView: View {
     let style: Widget.ButtonStyle
     @Environment(Engine.self) private var engine
     @Environment(\.isInRow) private var isInRow
+    @Environment(\.isInToolbar) private var isInToolbar
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
+        // Here and not around the whole app, because a sheet doesn't inherit it.
+        styled.buttonBorderShape(engine.theme?.buttons.shape ?? .automatic)
+    }
+
+    /// A finger needs this much room, also if the label is short.
+    private var minSize: CGFloat? {
+        style == .primary || isInToolbar ? nil : 44
+    }
+
+    @ViewBuilder
+    private var styled: some View {
         switch style {
         case .primary:
             Group {
@@ -213,10 +231,10 @@ private struct ButtonNodeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
                     .multilineTextAlignment(.leading)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
             } else {
                 Group {
-                    if style == .primary, let accent = engine.theme?.accent {
+                    if style == .primary, isEnabled, let accent = engine.theme?.accent {
                         labelView.foregroundStyle(Color(rgb: accent.onFill))
                     } else {
                         // The button's style decides.
@@ -224,6 +242,10 @@ private struct ButtonNodeView: View {
                     }
                 }
                 .frame(maxWidth: node.fill ? .infinity : nil)
+                .frame(
+                    minWidth: minSize, minHeight: minSize, alignment: isInRow ? .center : .leading
+                )
+                .contentShape(.rect)
             }
         }
         .accessibilityLabel(label)
@@ -232,28 +254,94 @@ private struct ButtonNodeView: View {
 
 private struct TextFieldNodeView: View {
     let node: UINode
-    let label: String
-    let value: String
-    let multiline: Bool
+    let field: Widget.TextField
     @Environment(Engine.self) private var engine
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField(label, text: text, axis: multiline ? .vertical : .horizontal)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 4) {
+            // A placeholder would go away with the first letter.
+            Text(field.label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .onTapGesture { isFocused = true }
+                .accessibilityHidden(true)
+            input
+                .textFieldStyle(.roundedBorder)
+                .focused($isFocused)
+                .accessibilityLabel(field.label)
+                .overlay {
+                    if field.error != nil {
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(.red)
+                            .allowsHitTesting(false)
+                    }
+                }
+            if let error = field.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var input: some View {
+        TextField(
+            field.label, text: text, prompt: Text(verbatim: ""),
+            axis: field.multiline ? .vertical : .horizontal
+        )
+        .autocorrectionDisabled(field.kind == .name || field.kind == .email)
+        #if os(iOS)
+            .keyboardType(field.kind.keyboard)
+            .textContentType(field.kind.content)
+            .textInputAutocapitalization(field.kind.capitals)
+        #endif
     }
 
     private var text: Binding<String> {
         Binding {
-            value
+            field.value
         } set: { text in
-            guard text != value else { return }
+            guard text != field.value else { return }
             // Rust assumes that the field shows this until it says otherwise.
-            node.widget = .textField(label: label, value: text, multiline: multiline)
+            var shown = field
+            shown.value = text
+            node.widget = .textField(shown)
             engine.send(node, .change(text: text))
         }
     }
 }
+
+#if os(iOS)
+    extension Widget.FieldKind {
+        fileprivate var keyboard: UIKeyboardType {
+            switch self {
+            case .text, .name, .address: .default
+            case .email: .emailAddress
+            case .phone: .phonePad
+            case .number: .decimalPad
+            }
+        }
+
+        /// What the keyboard offers to fill in.
+        fileprivate var content: UITextContentType? {
+            switch self {
+            case .text, .number: nil
+            case .name: .name
+            case .email: .emailAddress
+            case .phone: .telephoneNumber
+            case .address: .fullStreetAddress
+            }
+        }
+
+        fileprivate var capitals: TextInputAutocapitalization? {
+            switch self {
+            case .name: .words
+            case .email: .never
+            case .text, .phone, .address, .number: nil
+            }
+        }
+    }
+#endif
 
 private struct ListNodeView: View {
     let node: UINode
@@ -308,8 +396,8 @@ private struct TabsNodeView: View {
 
 extension EnvironmentValues {
     @Entry fileprivate var isInNavigation = false
-    /// Closes the sheet that the screen is in.
-    @Entry fileprivate var closeSheet: (@MainActor () -> Void)?
+    /// The sheet that the screen is in.
+    @Entry fileprivate var sheet: UINode?
 }
 
 private struct NavigationNodeView: View {
@@ -343,7 +431,8 @@ private struct ScreenNodeView: View {
     let node: UINode
     let title: String
     @Environment(\.isInNavigation) private var isInNavigation
-    @Environment(\.closeSheet) private var closeSheet
+    @Environment(\.sheet) private var sheet
+    @Environment(Engine.self) private var engine
 
     private var content: UINode? { node.children.first }
     private var actions: [UINode] {
@@ -362,18 +451,26 @@ private struct ScreenNodeView: View {
     private var screen: some View {
         Group {
             if let content {
-                PaneView(node: content)
+                #if os(iOS)
+                    // What is around a list has the same background as the list.
+                    PaneView(node: content)
+                        .background(
+                            content.scrollsItself && sheet == nil
+                                ? Color(uiColor: .systemGroupedBackground) : .clear)
+                #else
+                    PaneView(node: content)
+                #endif
             }
         }
         .navigationTitle(title)
         .toolbar {
-            if let closeSheet {
+            if let sheet {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark", action: closeSheet)
+                    Button("Close", systemImage: "xmark") { engine.send(sheet, .close) }
                 }
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                ForEach(actions) { NodeView(node: $0) }
+                ForEach(actions) { NodeView(node: $0).environment(\.isInToolbar, true) }
             }
         }
         .modifier(SheetModifier(screen: node))
@@ -396,7 +493,7 @@ private struct SheetModifier: ViewModifier {
             .sheet(item: $shown) { sheet in
                 ChildrenView(node: sheet)
                     .environment(\.isInNavigation, false)
-                    .environment(\.closeSheet) { engine.send(sheet, .close) }
+                    .environment(\.sheet, sheet)
                     .presentationDetents([.medium, .large])
             }
             .onChange(of: sheet, initial: true) { shown = sheet }
@@ -451,13 +548,16 @@ private struct AlertModifier: ViewModifier {
 
     @ViewBuilder
     private func button(_ node: UINode) -> some View {
-        if case .button(let label, _, let style) = node.widget {
+        if case .button(let label, _, let style, let disabled) = node.widget {
             let press = { engine.send(node, .press) }
-            switch style {
-            case .standard: Button(label, action: press)
-            case .primary: Button(label, action: press).keyboardShortcut(.defaultAction)
-            case .destructive: Button(label, role: .destructive, action: press)
+            Group {
+                switch style {
+                case .standard: Button(label, action: press)
+                case .primary: Button(label, action: press).keyboardShortcut(.defaultAction)
+                case .destructive: Button(label, role: .destructive, action: press)
+                }
             }
+            .disabled(disabled)
         }
     }
 }

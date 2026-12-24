@@ -69,7 +69,17 @@ impl App for Gallery {
             .child(Text::new("Body"))
             .child(Text::new("Caption").caption())
             .child(TextField::new("Name", "Ünï \"quoted\"\n", |_| Change).multiline())
-            .child(Button::new("Save", Change).primary().icon(IconName::Edit))
+            .child(
+                TextField::new("Email", "", |_| Change)
+                    .kind(FieldKind::Email)
+                    .error(model.changed.then_some("Write your email")),
+            )
+            .child(
+                Button::new("Save", Change)
+                    .disabled(model.changed)
+                    .primary()
+                    .icon(IconName::Edit),
+            )
             .child(Button::new("Delete", Change).destructive())
             .child(Button::new("Open", Change).content(Text::new("Content")))
             .child(price)

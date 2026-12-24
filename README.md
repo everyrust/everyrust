@@ -1,56 +1,161 @@
-# Everyrust
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/images/everyrust-logo-dark.svg">
+    <img src="./docs/images/everyrust-logo.svg" width="480" alt="Everyrust">
+  </picture>
+</h1>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/everyrust-logo-dark.svg">
-  <img src="./docs/images/everyrust-logo.svg" height="96" alt="Everyrust">
-</picture>
+<p align="center"><strong>Rust for every screen.</strong></p>
 
-**Rust for every screen.**
+<p align="center">
+  <a href="https://github.com/everyrust/everyrust/actions/workflows/build.yaml"><img src="https://github.com/everyrust/everyrust/actions/workflows/build.yaml/badge.svg?branch=main" alt="Build"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache 2.0"></a>
+</p>
 
-Everyrust is an early-stage framework for building cross-platform apps in Rust.
-The goal is to write both the app logic and the UI in Rust, and have the UI
-rendered with each platform's own native components: SwiftUI on Apple platforms,
-Jetpack Compose on Android, and HTML on the web.
+<p align="center">
+  <a href="#create-an-app">Create an app</a> ·
+  <a href="#widgets">Widgets</a> ·
+  <a href="#examples">Examples</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
+
+Everyrust is a framework for building iOS, Android and web apps in Rust. You write the
+logic and the UI once, and each platform draws it with its own native components:
+SwiftUI on iOS, Jetpack Compose on Android, and HTML on the web.
 
 > [!NOTE]
-> The Rust UI layer is a prototype. It draws with SwiftUI, Jetpack
-> Compose and HTML, and was tried on the iOS Simulator, the Android Emulator and in
-> a Chromium browser. The rest of the repository is a renamed copy of [Crux](https://github.com/redbadger/crux)
-> 0.20.0. Nothing is published to crates.io.
+> Everyrust is at an early stage, and the UI layer is a prototype. It was tried on the
+> iOS Simulator, the Android Emulator and in a Chromium browser. Nothing is published to
+> crates.io.
+
+```rust
+use everyrust_core::{App, Command, render::render};
+use everyrust_ui::prelude::*;
+
+everyrust_ui::export_app!(Counter);
+
+#[derive(Default)]
+pub struct Counter;
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    AddPressed,
+}
+
+impl App for Counter {
+    type Event = Event;
+    type Model = u32;
+    type ViewModel = Node<Event>;
+    type Effect = UiEffect;
+
+    /// Changes the model after an event.
+    fn update(&self, event: Event, count: &mut u32) -> Command<UiEffect, Event> {
+        match event {
+            Event::AddPressed => *count += 1,
+        }
+        render()
+    }
+
+    /// Describes the screen.
+    fn view(&self, count: &u32) -> Node<Event> {
+        let content = Column::new()
+            .child(Text::new(format!("Count: {count}")).title())
+            .child(Button::new("Add", Event::AddPressed).primary());
+        Screen::new("Counter", content).into()
+    }
+}
+```
 
 ## Create an app
 
+You need [Rust](https://rustup.rs). iOS also needs Xcode and `xcodegen`, and Android
+needs JDK 21, the Android SDK and the NDK.
+
 ```sh
-cargo install --path everyrust_cli
+git clone https://github.com/everyrust/everyrust
+cargo install --path everyrust/everyrust_cli
 everyrust new my-app
+cd my-app
+cargo run -p my_app_web
 ```
 
-The new folder has an app for iOS, Android and the web, and a README that says how to run
-it on each.
+Then open `http://localhost:8080`. The README in `my-app` says how to run it on iOS and
+Android. Keep the cloned folder, because new apps use the crates in it.
 
-## Crates
+## Widgets
 
-| Crate              | What it does                                                    |
-| ------------------ | --------------------------------------------------------------- |
-| `everyrust_core`   | Runtime, commands and effects, FFI bridge, type generation      |
-| `everyrust_macros` | The `#[effect]` macro                                           |
-| `everyrust_http`   | HTTP capability                                                 |
-| `everyrust_kv`     | Key-value store capability                                      |
-| `everyrust_time`   | Time capability                                                 |
-| `everyrust_ui`     | UI in Rust, drawn with native components (prototype)            |
-| `everyrust_web`    | Builds and serves an app for browsers                           |
-| `everyrust_cli`    | The command `everyrust new`                                     |
+The [UI guide](./everyrust_ui/README.md) lists the widgets, and explains layout, themes,
+HTTP, storage and the current limits.
 
-## Build and test
+### Make your own
 
-```sh
-cargo build --workspace
-cargo test --workspace --all-features
+A widget of your app is a function that puts others together. It needs no Swift, Kotlin
+or HTML, and works on every platform:
+
+```rust
+fn price_row(name: &str, price: &str, event: Event) -> Row<Event> {
+    Row::new()
+        .child(Text::new(name).headline().fill())
+        .child(Text::new(price).caption())
+        .child(Button::new("Add", event))
+}
 ```
 
-The [examples](./examples) are separate workspaces. Their native shells need the
-matching platform tools, such as Xcode or the Android SDK. The book is in
-[docs/src](./docs/src).
+Use it like any other: `Column::new().child(price_row("Mint tea", "$3", Event::AddPressed))`.
+
+### Add one to Everyrust
+
+If the platforms have a native control that Everyrust lacks, add it to the framework. A
+widget is a description in Rust, and a few lines in each of the three renderers.
+[Add a widget](./CONTRIBUTING.md#add-a-widget) goes through every file, with an example.
+
+## How it works
+
+```text
+view() → tree of nodes → diff → patches → SwiftUI, Compose or HTML
+update() ← events ←───────────────────────┘
+```
+
+Your `view` says what a screen means, such as a title or a primary button. Everyrust
+compares it with the last one, and sends only the changes to the renderer of the platform.
+
+| Folder                                         | What it is                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| [`everyrust_ui`](./everyrust_ui)               | UI in Rust, and the renderer for browsers (prototype)      |
+| [`swift/EveryrustUI`](./swift/EveryrustUI)     | The SwiftUI renderer                                       |
+| [`android/everyrust-ui`](./android/everyrust-ui) | The Jetpack Compose renderer                             |
+| [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
+| [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
+| [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
+| [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
+| [`everyrust_time`](./everyrust_time)           | Time capability                                            |
+| [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
+| [`everyrust_cli`](./everyrust_cli)             | The command `everyrust new`                                |
+
+## Examples
+
+With the UI in Rust:
+
+- [`tea-shop`](./examples/tea-shop): a small shop with a cart, an order form and a theme
+- [`notes-native`](./examples/notes-native): notes kept on the device, and a tab to try the widgets
+
+With the logic in Rust and a UI written for each platform, as in Crux:
+[`counter`](./examples/counter), [`counter-http`](./examples/counter-http),
+[`counter-middleware`](./examples/counter-middleware),
+[`counter-routing`](./examples/counter-routing), [`notes`](./examples/notes) and
+[`weather`](./examples/weather). The book in [docs/src](./docs/src) is about this way.
+
+## Contributing
+
+Bug reports, ideas, docs and code are welcome. [CONTRIBUTING.md](./CONTRIBUTING.md) says
+how to set up, test and send a change. Some places to start:
+
+- Add a [widget](./CONTRIBUTING.md#add-a-widget) or an [icon](./CONTRIBUTING.md#add-an-icon).
+- Pick something from [what the tea shop is missing](./examples/tea-shop/README.md#what-everyrust-is-missing).
+- Try an app on a real device or in another browser, and
+  [open an issue](https://github.com/everyrust/everyrust/issues) about what breaks.
+
+Please follow the [code of conduct](./CODE_OF_CONDUCT.md).
 
 ## Credit and license
 

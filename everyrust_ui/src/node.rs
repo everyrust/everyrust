@@ -26,11 +26,15 @@ pub enum Widget {
         label: String,
         icon: Option<IconName>,
         style: ButtonStyle,
+        disabled: bool,
     },
     TextField {
         label: String,
         value: String,
         multiline: bool,
+        kind: FieldKind,
+        /// What is wrong with the text, for the user.
+        error: Option<String>,
     },
     Icon {
         name: IconName,
@@ -180,6 +184,25 @@ pub enum ButtonStyle {
     Primary,
     /// An action that destroys something.
     Destructive,
+}
+
+/// What a [`TextField`] is for. The platform picks the keyboard, and can offer to fill in
+/// what it knows about the user. It is only a help: the user can still enter any text, so
+/// check it.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum FieldKind {
+    #[default]
+    Text,
+    /// The full name of a person.
+    Name,
+    Email,
+    Phone,
+    /// Where someone lives, without the name.
+    Address,
+    /// Digits, and what separates decimals in the user's country.
+    Number,
 }
 
 /// The space between the children of a [`Row`] or [`Column`].
@@ -545,6 +568,7 @@ pub struct Button<Event> {
     label: String,
     icon: Option<IconName>,
     style: ButtonStyle,
+    disabled: bool,
     content: Option<Node<Event>>,
     event: Event,
 }
@@ -556,6 +580,7 @@ impl<Event> Button<Event> {
             label: label.into(),
             icon: None,
             style: ButtonStyle::Standard,
+            disabled: false,
             content: None,
             event,
         }
@@ -579,6 +604,13 @@ impl<Event> Button<Event> {
         self
     }
 
+    /// While `disabled` is true, the button is gray and can't be pressed.
+    #[must_use]
+    pub const fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
     /// Draw `content` in place of the label, for example in a list row.
     #[must_use]
     pub fn content(mut self, content: impl View<Event>) -> Self {
@@ -594,8 +626,11 @@ impl<Event: Clone + Send + Sync + 'static> From<Button<Event>> for Node<Event> {
             label: button.label,
             icon: button.icon,
             style: button.style,
+            disabled: button.disabled,
         });
-        node.handler = Some(Handler::Press(Box::new(move || event.clone())));
+        if !button.disabled {
+            node.handler = Some(Handler::Press(Box::new(move || event.clone())));
+        }
         node.fill = button.content.is_some();
         node.children.extend(button.content);
         node
@@ -606,6 +641,8 @@ pub struct TextField<Event> {
     label: String,
     value: String,
     multiline: bool,
+    kind: FieldKind,
+    error: Option<String>,
     on_change: With<String, Event>,
 }
 
@@ -621,6 +658,8 @@ impl<Event> TextField<Event> {
             label: label.into(),
             value: value.into(),
             multiline: false,
+            kind: FieldKind::Text,
+            error: None,
             on_change: Box::new(on_change),
         }
     }
@@ -628,6 +667,21 @@ impl<Event> TextField<Event> {
     #[must_use]
     pub const fn multiline(mut self) -> Self {
         self.multiline = true;
+        self
+    }
+
+    /// What the field is for, so that the user gets the right keyboard.
+    #[must_use]
+    pub const fn kind(mut self, kind: FieldKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Says below the field what is wrong. `None` and an empty text mean that all is
+    /// well.
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
         self
     }
 }
@@ -638,6 +692,8 @@ impl<Event> From<TextField<Event>> for Node<Event> {
             label: field.label,
             value: field.value,
             multiline: field.multiline,
+            kind: field.kind,
+            error: field.error,
         });
         node.handler = Some(Handler::Change(field.on_change));
         node.fill = true;

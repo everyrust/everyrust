@@ -45,7 +45,7 @@ class EngineTest {
         assertEquals(Widget.Tabs(0), engine.root!!.widget)
         assertEquals(listOf("a", "b", "c", "old"), engine.list.texts)
         assertEquals(
-            Widget.TextField("Name", "Ünï \"quoted\"\n", multiline = true),
+            Widget.TextField("Name", "Ünï \"quoted\"\n", multiline = true, FieldKind.Text, null),
             engine.root!!.first { it is Widget.TextField }!!.widget,
         )
     }

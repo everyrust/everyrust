@@ -106,6 +106,29 @@ if model.is_asking {
 - Put an alert on the screen that is in front: on the sheet's screen while a sheet is
   open.
 
+## Forms
+
+```rust
+let problem = (model.is_checked && !model.email.contains('@')).then_some("Write your email");
+
+Column::new()
+    .child(
+        TextField::new("Email", &model.email, Event::EmailChanged)
+            .kind(FieldKind::Email)
+            .error(problem),
+    )
+    .child(Button::new("Send", Event::SendPressed).primary().disabled(model.is_sending))
+```
+
+- **`kind`** is what the field is for: `Text`, `Name`, `Email`, `Phone`, `Address` or
+  `Number`. It picks the keyboard, and lets the platform offer what it knows about the
+  user. The user can still paste any text, so the app has to check it.
+- **`error`** is shown below the field, in red. The app decides when. A good moment is
+  after the user presses the button for the first time.
+- **`disabled`** makes a button gray. Pressing it sends no event. For a form that isn't
+  complete, errors are better, because a gray button doesn't say what is missing.
+- The label is always visible, also when the field has text.
+
 ## Theme
 
 The look of the whole app is in one place, and a platform can have exceptions:
@@ -185,8 +208,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.
 - There is no secure storage, such as the Keychain.
-- There are no images from files or URLs, custom drawing, sheets, alerts or
-  animations that you control.
+- There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
 
 ## Changing the protocol

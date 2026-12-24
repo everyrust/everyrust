@@ -396,9 +396,18 @@ fn widgets(demo: &Demo) -> Screen<Event> {
 
     let mut screen = Screen::new("Widgets", content);
     if demo.is_greeting {
+        let is_too_long = demo.name.chars().count() > 20;
         let form = Column::new()
-            .child(TextField::new("Your name", &demo.name, Event::NameChanged))
-            .child(Button::new("Send", Event::GreetingSent).primary());
+            .child(
+                TextField::new("Your name", &demo.name, Event::NameChanged)
+                    .kind(FieldKind::Name)
+                    .error(is_too_long.then_some("Use 20 letters or fewer")),
+            )
+            .child(
+                Button::new("Send", Event::GreetingSent)
+                    .primary()
+                    .disabled(demo.name.is_empty() || is_too_long),
+            );
         screen = screen.sheet(Screen::new("Say hello", form), Event::GreetClosed);
     }
     match demo.alert {

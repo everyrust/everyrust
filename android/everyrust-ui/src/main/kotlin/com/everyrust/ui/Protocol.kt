@@ -27,11 +27,22 @@ internal sealed interface Widget {
 
     @Serializable
     @SerialName("button")
-    data class Button(val label: String, val icon: IconName?, val style: ButtonStyle) : Widget
+    data class Button(
+        val label: String,
+        val icon: IconName?,
+        val style: ButtonStyle,
+        val disabled: Boolean,
+    ) : Widget
 
     @Serializable
     @SerialName("textField")
-    data class TextField(val label: String, val value: String, val multiline: Boolean) : Widget
+    data class TextField(
+        val label: String,
+        val value: String,
+        val multiline: Boolean,
+        val kind: FieldKind,
+        val error: String?,
+    ) : Widget
 
     @Serializable
     @SerialName("icon")
@@ -96,6 +107,16 @@ internal enum class ButtonStyle {
     @SerialName("standard") Standard,
     @SerialName("primary") Primary,
     @SerialName("destructive") Destructive,
+}
+
+@Serializable
+internal enum class FieldKind {
+    @SerialName("text") Text,
+    @SerialName("name") Name,
+    @SerialName("email") Email,
+    @SerialName("phone") Phone,
+    @SerialName("address") Address,
+    @SerialName("number") Number,
 }
 
 @Serializable

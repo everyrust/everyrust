@@ -256,11 +256,29 @@
           }
         });
 
+        await test("a field says what is wrong, and a button waits", async () => {
+          button("Say hello").click();
+          const [field] = fields().filter((f) => f.closest("dialog"));
+          same([field.labels[0].textContent, field.autocomplete], ["Your name", "name"]);
+          same([button("Send").disabled, field.ariaInvalid], [true, null]);
+          button("Send").click();
+          same([all("dialog").length, texts("dialog h2")], [1, []]);
+          type(field, "A name that is much too long");
+          const error = page().getElementById(field.getAttribute("aria-describedby"));
+          same([error.textContent, field.ariaInvalid], ["Use 20 letters or fewer", "true"]);
+          same(button("Send").disabled, true);
+          type(field, "");
+          same([error.textContent, field.ariaInvalid], ["", null]);
+          button("Close").click();
+          await until(() => all("dialog").length === 0);
+        });
+
         await test("closes a sheet and opens an alert at once", async () => {
           button("Say hello").click();
           const [field] = fields().filter((f) => f.closest("dialog"));
           type(field, "Tashi");
           same(page().activeElement === field, true);
+          same(button("Send").disabled, false);
           button("Send").click();
           same(all("dialog").length, 1);
           same(texts("dialog h2"), ["Hello, Tashi!"]);

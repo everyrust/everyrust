@@ -57,7 +57,10 @@ struct EngineTests {
         let field = engine.root!.first { if case .textField = $0 { true } else { false } }
         #expect(
             field?.widget
-                == .textField(label: "Name", value: "Ünï \"quoted\"\n", multiline: true))
+                == .textField(
+                    .init(
+                        label: "Name", value: "Ünï \"quoted\"\n", multiline: true, kind: .text,
+                        error: nil)))
     }
 
     @Test func appliesEveryKindOfPatchAndKeepsNodes() throws {
