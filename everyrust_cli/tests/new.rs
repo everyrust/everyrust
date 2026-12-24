@@ -63,6 +63,8 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
         .args(["test", "--package", "my_app"])
         .current_dir(&app)
         .env_remove("CARGO_TARGET_DIR")
+        // The app has no warnings, except that it doesn't use the new widgets yet.
+        .env("RUSTFLAGS", "-Dwarnings -Adead_code -Aunused_imports")
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&output.stdout);
