@@ -47,8 +47,7 @@ We made this app to find out, and rebuilt it when there were more widgets. The m
 important is first.
 
 1. **A short message can't be seen everywhere.** Before iOS 26.1, only the number on the
-   cart shows that "Order again" did something, and there is no "Undo" for a removed tea. On
-   Android, the message covers the "Order" button of the cart for 10 seconds.
+   cart shows that "Order again" did something, and there is no "Undo" for a removed tea.
 2. **Few icons,** and an app can't bring its own.
 3. **No button with only an icon,** outside a toolbar, such as a star next to the name of
    a tea.

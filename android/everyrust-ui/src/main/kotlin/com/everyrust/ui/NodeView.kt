@@ -3,6 +3,7 @@
 package com.everyrust.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -119,6 +120,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -952,6 +955,11 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     val (main, others) = actions.partition { it.isPrimaryButton }
     val back = LocalBack.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Material's messages cover the content. They can stay for a while, and the button below
+    // them can be the most important one, so the content ends above them.
+    val density = LocalDensity.current
+    var messageHeight by remember { mutableStateOf(0.dp) }
+    val messageRoom by animateDpAsState(messageHeight)
 
     Scaffold(
         modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -983,10 +991,20 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
                 )
             }
         },
-        snackbarHost = { SnackbarHost(LocalMessages.current) },
+        snackbarHost = {
+            SnackbarHost(
+                LocalMessages.current,
+                Modifier.onSizeChanged { messageHeight = with(density) { it.height.toDp() } },
+            )
+        },
         floatingActionButton = { main.forEach { MainButton(it) } },
     ) { padding ->
-        val body = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()
+        val body =
+            Modifier.padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
+                .padding(bottom = messageRoom.coerceAtLeast(0.dp))
+                .fillMaxSize()
         when {
             content == null -> {}
             content.scrollsItself -> NodeView(content, body)
