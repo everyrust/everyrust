@@ -49,6 +49,10 @@ mod ffi;
 mod node;
 mod runtime;
 
+#[cfg(target_os = "android")]
+#[doc(hidden)]
+pub use jni;
+
 pub use diff::{NodeId, Patch, WireNode};
 pub use ffi::Host;
 pub use node::{

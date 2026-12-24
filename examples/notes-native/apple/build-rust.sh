@@ -11,8 +11,8 @@ esac
 
 # Rust is optimised in debug builds too, because long lists are slow without it.
 # SDKROOT points at iOS, which breaks the build scripts that run on the Mac.
-env -u SDKROOT cargo build --release --lib --target "$target" \
-    --manifest-path "$SRCROOT/../Cargo.toml" --target-dir "$DERIVED_FILE_DIR/cargo"
+env -u SDKROOT cargo rustc --release --lib --crate-type staticlib --target "$target" \
+    --manifest-path "$SRCROOT/../shared/Cargo.toml" --target-dir "$DERIVED_FILE_DIR/cargo"
 
 mkdir -p "$BUILT_PRODUCTS_DIR/rust"
 cp "$DERIVED_FILE_DIR/cargo/$target/release/libnotes_native.a" "$BUILT_PRODUCTS_DIR/rust/"

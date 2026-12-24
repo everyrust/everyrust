@@ -115,8 +115,11 @@ impl App for Notes {
 fn notes(model: &Model) -> Navigation<Event> {
     let list =
         List::new(&model.notes, |note| note.id.to_string(), row).on_delete(Event::NoteDeleted);
-    let root = Screen::new("Notes", list)
-        .toolbar(Button::new("Add note", Event::AddPressed).icon(IconName::Add));
+    let root = Screen::new("Notes", list).toolbar(
+        Button::new("Add note", Event::AddPressed)
+            .icon(IconName::Add)
+            .primary(),
+    );
     let navigation = Navigation::new(root, |_| Event::WentBack);
 
     match model.notes.iter().find(|note| Some(note.id) == model.open) {

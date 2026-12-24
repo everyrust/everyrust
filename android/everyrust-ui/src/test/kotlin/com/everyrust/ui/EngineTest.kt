@@ -1,0 +1,125 @@
+package com.everyrust.ui
+
+import java.io.File
+import kotlin.system.measureTimeMillis
+import kotlinx.serialization.json.JsonElement
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+/** Uses fixtures that the Rust tests in `everyrust_ui/tests/contract.rs` hold up to date. */
+class EngineTest {
+    private fun fixture(name: String) =
+        File(System.getProperty("fixtures"), "$name.json").readText()
+
+    private class Replies(vararg replies: String) : Transport {
+        private val replies = ArrayDeque(replies.toList())
+
+        override fun start() = replies.removeFirst().encodeToByteArray()
+
+        override fun dispatch(event: ByteArray) = start()
+    }
+
+    private fun UiNode.first(match: (Widget) -> Boolean): UiNode? =
+        if (match(widget)) this else children.firstNotNullOfOrNull { it.first(match) }
+
+    private val UiNode.texts: List<String>
+        get() = (widget as? Widget.Text)?.let { listOf(it.value) } ?: children.flatMap { it.texts }
+
+    private val Engine.list
+        get() = root!!.first { it is Widget.List }!!
+
+    @Test
+    fun showsTheFirstScreen() {
+        val engine = Engine(Replies(fixture("start")))
+        assertNull(engine.failure)
+        assertEquals(Widget.Tabs(0), engine.root!!.widget)
+        assertEquals(listOf("a", "b", "c", "old"), engine.list.texts)
+        assertEquals(
+            Widget.TextField("Name", "Ünï \"quoted\"\n", multiline = true),
+            engine.root!!.first { it is Widget.TextField }!!.widget,
+        )
+    }
+
+    @Test
+    fun appliesEveryKindOfPatchAndKeepsNodes() {
+        val engine = Engine(Replies(fixture("start"), fixture("change")))
+        val list = engine.list
+        val a = list.children[0]
+
+        engine.send(engine.root!!, Action.Press)
+
+        assertNull(engine.failure)
+        assertEquals(listOf("b", "c", "a", "new"), list.texts)
+        assertSame(a, list.children[2])
+        assertNotNull(engine.root!!.first { it == Widget.Text("After", TextStyle.Title) })
+    }
+
+    @Test
+    fun aRejectedEventIsNotAFailure() {
+        val reply = """{"patches":[],"error":"node 7 is not in the UI tree"}"""
+        val engine = Engine(Replies(fixture("start"), reply))
+        engine.send(engine.root!!, Action.Press)
+        assertNull(engine.failure)
+    }
+
+    @Test
+    fun aPatchForAnUnknownNodeIsAFailure() {
+        val reply = """{"patches":[{"op":"remove","parent":999,"id":1}],"error":null}"""
+        val engine = Engine(Replies(fixture("start"), reply))
+        engine.send(engine.root!!, Action.Press)
+        assertNotNull(engine.failure)
+    }
+
+    @Test
+    fun eventsMatchTheFixtureThatRustReads() {
+        val actions =
+            listOf(
+                Action.Press,
+                Action.Change("ü"),
+                Action.Select(2),
+                Action.Back(1),
+                Action.Delete(9),
+            )
+        val actual = json.encodeToString(actions.map { UiEvent(7, it) })
+        assertEquals(
+            json.decodeFromString<JsonElement>(fixture("events")),
+            json.decodeFromString<JsonElement>(actual),
+        )
+    }
+
+    @Test
+    fun filtersALongList() {
+        fun row(id: Long) =
+            """{"id":$id,"widget":{"type":"text","value":"$id","style":"body"},"children":[]}"""
+        fun reply(patches: List<String>) =
+            """{"patches":[${patches.joinToString(",")}],"error":null}"""
+        val ids = (2L..10_001L).toList()
+        val hidden = ids.filter { '1' !in it.toString() }
+        val rows = ids.joinToString(",") { row(it) }
+        val root = """{"id":1,"widget":{"type":"list","deletable":false},"children":[$rows]}"""
+        val engine =
+            Engine(
+                Replies(
+                    reply(listOf("""{"op":"root","node":$root}""")),
+                    reply(hidden.map { """{"op":"remove","parent":1,"id":$it}""" }),
+                    // From last to first, as Rust sends them.
+                    reply(
+                        hidden.reversed().map {
+                            val before = if (it == 10_001L) null else it + 1
+                            """{"op":"insert","parent":1,"before":$before,"node":${row(it)}}"""
+                        }
+                    ),
+                )
+            )
+        val list = engine.root!!
+
+        val filter = measureTimeMillis { engine.send(list, Action.Press) }
+        assertEquals(ids - hidden.toSet(), list.children.map { it.id })
+        val clear = measureTimeMillis { engine.send(list, Action.Press) }
+        assertEquals(ids, list.children.map { it.id })
+        println("TIMING filter $filter ms, clear $clear ms")
+    }
+}

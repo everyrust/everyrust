@@ -16,5 +16,9 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = "1.0"
 thiserror.workspace = true
 
+# Lets Kotlin call the functions that `export_app!` defines.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+
 [lints]
 workspace = true

@@ -7,9 +7,6 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-[lib]
-crate-type = ["lib", "staticlib"]
-
 [dependencies]
 everyrust_core.workspace = true
 everyrust_ui.workspace = true

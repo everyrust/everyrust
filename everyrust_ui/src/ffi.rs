@@ -69,12 +69,14 @@ where
     }
 }
 
-/// Export an app as the C functions that the native renderers call.
+/// Export an app as the functions that the native renderers call: C functions for
+/// Swift, and on Android also JNI functions for Kotlin.
 ///
 /// Use it once, in a crate that is built as a `staticlib` or `cdylib`. The app
 /// and its model need [`Default`], and the process has one instance of the app.
 ///
-/// The functions are declared in `swift/EveryrustUI/Sources/EveryrustFFI`.
+/// The functions are declared in `swift/EveryrustUI/Sources/EveryrustFFI`, and in
+/// `RustTransport.kt` in `android/everyrust-ui`.
 #[macro_export]
 macro_rules! export_app {
     ($app:ty) => {
@@ -141,6 +143,42 @@ macro_rules! export_app {
                 drop(unsafe {
                     Box::from_raw(::std::ptr::slice_from_raw_parts_mut(bytes.data, bytes.len))
                 });
+            }
+
+            #[cfg(target_os = "android")]
+            mod android {
+                use super::HOST;
+                use $crate::jni::{
+                    JNIEnv,
+                    objects::{JByteArray, JObject},
+                };
+
+                // If JNI fails, a Java exception is pending. It is thrown when the
+                // function returns, so the null array is never used.
+                #[unsafe(no_mangle)]
+                pub extern "system" fn Java_com_everyrust_ui_RustTransport_start<'l>(
+                    env: JNIEnv<'l>,
+                    _this: JObject<'l>,
+                ) -> JByteArray<'l> {
+                    let reply = HOST.lock().expect("the app panicked earlier").start();
+                    env.byte_array_from_slice(&reply).unwrap_or_default()
+                }
+
+                #[unsafe(no_mangle)]
+                pub extern "system" fn Java_com_everyrust_ui_RustTransport_dispatch<'l>(
+                    env: JNIEnv<'l>,
+                    _this: JObject<'l>,
+                    event: JByteArray<'l>,
+                ) -> JByteArray<'l> {
+                    let Ok(event) = env.convert_byte_array(&event) else {
+                        return JByteArray::default();
+                    };
+                    let reply = HOST
+                        .lock()
+                        .expect("the app panicked earlier")
+                        .dispatch(&event);
+                    env.byte_array_from_slice(&reply).unwrap_or_default()
+                }
             }
         }
     };

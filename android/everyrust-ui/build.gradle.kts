@@ -1,0 +1,37 @@
+plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+android {
+    namespace = "com.everyrust.ui"
+    compileSdk = 36
+    defaultConfig {
+        minSdk = 26
+        consumerProguardFiles("consumer-rules.pro")
+    }
+    buildFeatures { compose = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        unitTests.all {
+            // The Rust and Swift tests use the same files.
+            it.systemProperty(
+                "fixtures",
+                file("../../swift/EveryrustUI/Tests/EveryrustUITests/Fixtures").path,
+            )
+        }
+    }
+}
+
+kotlin { jvmToolchain(21) }
+
+dependencies {
+    api(platform("androidx.compose:compose-bom:2026.01.01"))
+    api("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
+    implementation("androidx.navigation3:navigation3-ui:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    testImplementation("junit:junit:4.13.2")
+}

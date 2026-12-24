@@ -10,3 +10,6 @@ build
 .idea
 .env
 *.xcodeproj
+.gradle
+.kotlin
+local.properties

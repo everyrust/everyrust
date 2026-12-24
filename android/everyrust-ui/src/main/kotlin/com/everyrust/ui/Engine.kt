@@ -1,0 +1,139 @@
+package com.everyrust.ui
+
+import android.util.Log
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+
+/** A node on screen. Compose redraws only what reads the parts that changed. */
+@Stable
+internal class UiNode(val id: Long, widget: Widget, children: List<UiNode>) {
+    var widget by mutableStateOf(widget)
+    var children by mutableStateOf(children)
+}
+
+/** Holds the UI tree of a Rust app, and keeps it up to date. Use it on the main thread. */
+@Stable
+internal class Engine(private val transport: Transport) {
+    var root by mutableStateOf<UiNode?>(null)
+        private set
+
+    /** Set if the app and the renderer don't understand each other. */
+    var failure by mutableStateOf<String?>(null)
+        private set
+
+    private val nodes = HashMap<Long, UiNode>()
+
+    init {
+        receive(transport.start())
+    }
+
+    fun send(node: UiNode, action: Action) {
+        val event = json.encodeToString(UiEvent(node.id, action))
+        receive(transport.dispatch(event.encodeToByteArray()))
+    }
+
+    private fun receive(bytes: ByteArray) {
+        try {
+            val reply = json.decodeFromString<Reply>(bytes.decodeToString())
+            // For example a tap on a row that is being removed.
+            reply.error?.let { Log.w(TAG, "The app rejected an event: $it") }
+            Snapshot.withMutableSnapshot { apply(reply.patches) }
+        } catch (e: IllegalArgumentException) {
+            // A reply that can't be read, or a patch for an unknown node.
+            Log.e(TAG, "The UI can't be updated", e)
+            failure = e.message ?: e.toString()
+        }
+    }
+
+    private fun node(id: Long) = requireNotNull(nodes[id]) { "unknown node $id" }
+
+    private fun apply(patches: List<Patch>) {
+        // Collect the changes to each list of children, so that a list is copied
+        // and drawn once and not for each row.
+        val edits = HashMap<Long, ChildrenEdit>()
+        fun edit(parent: Long) = edits.getOrPut(parent) { ChildrenEdit(node(parent)) }
+
+        for (patch in patches) {
+            when (patch) {
+                is Patch.Root -> {
+                    nodes.clear()
+                    edits.clear()
+                    root = mount(patch.node)
+                }
+                is Patch.Update -> node(patch.id).widget = patch.widget
+                is Patch.Insert -> edit(patch.parent).place(mount(patch.node), patch.before)
+                is Patch.Move -> edit(patch.parent).move(node(patch.id), patch.before)
+                is Patch.Remove -> {
+                    val node = node(patch.id)
+                    edit(patch.parent).remove(node)
+                    forget(node)
+                }
+            }
+        }
+        edits.values.forEach { it.commit() }
+    }
+
+    private fun mount(wire: WireNode): UiNode =
+        UiNode(wire.id, wire.widget, wire.children.map(::mount)).also { nodes[wire.id] = it }
+
+    private fun forget(node: UiNode) {
+        nodes.remove(node.id)
+        node.children.forEach(::forget)
+    }
+
+    private companion object {
+        const val TAG = "Everyrust"
+    }
+}
+
+/** The new children of one node, while a reply is applied. */
+private class ChildrenEdit(private val parent: UiNode) {
+    private val children = ArrayList(parent.children)
+    private val removed = HashSet<UiNode>()
+
+    /**
+     * Where the last child was placed. Rust places children from last to first, so the next
+     * position is here or to the left.
+     */
+    private var cursor = children.size
+
+    fun remove(node: UiNode) {
+        removed += node
+    }
+
+    fun move(node: UiNode, before: Long?) {
+        finishRemoving()
+        require(children.remove(node)) { "node ${node.id} is not in ${parent.id}" }
+        place(node, before)
+    }
+
+    fun place(node: UiNode, before: Long?) {
+        finishRemoving()
+        cursor = if (before == null) children.size else indexOf(before)
+        children.add(cursor, node)
+    }
+
+    fun commit() {
+        finishRemoving()
+        parent.children = children
+    }
+
+    private fun indexOf(id: Long): Int {
+        for (index in minOf(cursor, children.lastIndex) downTo 0) {
+            if (children[index].id == id) return index
+        }
+        val index = children.indexOfFirst { it.id == id }
+        require(index >= 0) { "node $id is not in ${parent.id}" }
+        return index
+    }
+
+    private fun finishRemoving() {
+        if (removed.isEmpty()) return
+        children.removeAll(removed)
+        removed.clear()
+        cursor = children.size
+    }
+}
