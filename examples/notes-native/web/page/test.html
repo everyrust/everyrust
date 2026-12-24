@@ -339,6 +339,39 @@
           same([time.value, time.required], ["09:05", true]);
         });
 
+        await test("a range has a first and a last day", async () => {
+          const group = page().querySelector(".er-range");
+          const [first, last] = group.querySelectorAll("input");
+          const { InputEvent, FocusEvent } = frame.contentWindow;
+          const write = (field, text) => {
+            field.value = text;
+            field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          };
+          const leave = (field) =>
+            field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+          const now = new Date();
+          const text = (days) =>
+            new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12)
+              .toLocaleDateString("sv");
+          const values = () => [first.value, last.value, last.min];
+          same(group.querySelector("legend").textContent, "Trip");
+          same([first, last].map((e) => e.labels[0].textContent), ["First day", "Last day"]);
+          same([first.min, last.max, ...values()], [text(0), text(60), "", "", text(0)]);
+          write(first, text(3));
+          same(values(), [text(3), text(3), text(3)]);
+          write(last, text(8));
+          same(values(), [text(3), text(8), text(3)]);
+          // Before the first day: what was there comes back.
+          write(last, text(2));
+          leave(last);
+          same(values(), [text(3), text(8), text(3)]);
+          // After the last day: it moves too, but only when the user is done.
+          write(first, text(10));
+          same(values(), [text(10), text(8), text(3)]);
+          leave(first);
+          same(values(), [text(10), text(10), text(10)]);
+        });
+
         await test("dates are written as the user writes them", async () => {
           const [day, time] = all("time");
           const now = new Date();

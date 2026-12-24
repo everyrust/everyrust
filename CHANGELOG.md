@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `DateRangePicker` to `everyrust_ui`, for a first and a last day: Material's calendar
+  for a range on Android, and two date pickers on iOS and in a browser.
 - On iOS, a `Checkbox` of `everyrust_ui` is now the switch of the platform, which has no
   checkbox.
 - Added `DatePicker`, `TimePicker`, `Text::date` and `Text::time` to `everyrust_ui`, with the

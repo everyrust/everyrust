@@ -10,8 +10,8 @@ use web_sys::{
 
 use super::{dates, popup, window};
 use crate::{
-    Action, Align, ButtonStyle, Corners, Date, FieldKind, Gap, IconName, ImageSize, NodeId, Patch,
-    RowAction, TextStyle, Theme, Widget, WireNode,
+    Action, Align, ButtonStyle, Corners, Date, Days, FieldKind, Gap, IconName, ImageSize, NodeId,
+    Patch, RowAction, TextStyle, Theme, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -371,6 +371,7 @@ impl Dom {
                 set(&input, "type", if is_date { "date" } else { "time" });
                 self.labelled(&input)
             }
+            Widget::DateRangePicker { .. } => self.date_range(),
             Widget::Select { .. } => self.labelled(&self.create("select", "er-input")),
             Widget::Icon { .. } => self.create("span", "er-icon"),
             Widget::Row { .. } => self.create("div", "er-line"),
@@ -518,6 +519,27 @@ impl Dom {
         set(&error, "aria-live", "polite");
         append(&field, &error);
         field
+    }
+
+    /// Two fields for a day in a group, because browsers have none for both.
+    fn date_range(&self) -> Element {
+        let group = self.create("fieldset", "er-range");
+        append(&group, &self.create("legend", "er-field-label"));
+        let days = self.create("div", "er-range-days");
+        for end in ["first", "last"] {
+            let field = self.create("label", "er-field");
+            append(&field, &self.create("span", "er-field-label"));
+            let input = self.create("input", "er-input");
+            set(&input, "type", "date");
+            set(&input, "data-end", end);
+            append(&field, &input);
+            append(&days, &field);
+        }
+        append(&group, &days);
+        let error = self.create("div", "er-error");
+        set(&error, "aria-live", "polite");
+        append(&group, &error);
+        group
     }
 
     fn field(&self, multiline: bool) -> Element {
@@ -724,15 +746,30 @@ impl Dom {
                 error,
             } => {
                 let input = part(element, "er-input");
-                if let Some(min) = min {
-                    set(&input, "min", &min.to_string());
-                } else {
-                    let _ = input.remove_attribute("min");
-                }
-                // Without a last day, the year could have six digits.
-                set(&input, "max", &max.unwrap_or(Date::MAX).to_string());
+                paint_limits(&input, *min, *max);
                 paint_picker(&input, value.map(|date| date.to_string()));
                 paint_labelled(element, &input, label, error.as_deref());
+            }
+            Widget::DateRangePicker {
+                label,
+                names,
+                value,
+                min,
+                max,
+                error,
+            } => {
+                part(element, "er-field-label").set_text_content(Some(label));
+                let first = value.map(|days| days.first);
+                let last = value.map(|days| days.last);
+                let ends = [(first, *min), (last, first.max(*min))];
+                let fields = part(element, "er-range-days");
+                for ((field, name), (value, min)) in children(&fields).zip(names).zip(ends) {
+                    part(&field, "er-field-label").set_text_content(Some(name));
+                    let input = part(&field, "er-input");
+                    paint_limits(&input, min, *max);
+                    paint_picker(&input, value.map(|date| date.to_string()));
+                    paint_error(element, &input, error.as_deref());
+                }
             }
             Widget::TimePicker {
                 label,
@@ -966,20 +1003,43 @@ impl Dom {
 
     /// The user wrote or chose `text` in the field for a day or a time. Returns what to tell
     /// the app, if it is new and the user can choose it.
-    pub fn pick(&mut self, picker: NodeId, text: &str, is_left: bool) -> Option<Action> {
+    pub fn pick(
+        &mut self,
+        picker: NodeId,
+        input: &HtmlInputElement,
+        is_left: bool,
+    ) -> Option<Action> {
+        let text = input.value();
         let action = match &mut self.views.get_mut(&picker)?.widget {
             Widget::DatePicker {
                 value, min, max, ..
-            } => text
-                .parse()
-                .ok()
-                // While the user writes 2026, the year is 2, 20 and 202 first.
-                .filter(|date: &Date| is_left || date.year() >= 1000)
-                .filter(|date| min.is_none_or(|min| min <= *date))
-                .filter(|date| max.is_none_or(|max| *date <= max))
+            } => possible_date(&text, *min, *max, is_left)
                 // Rust assumes that the field shows this until it says otherwise.
                 .filter(|date| value.replace(*date) != Some(*date))
                 .map(|date| Action::PickDate { date }),
+            Widget::DateRangePicker {
+                value, min, max, ..
+            } => possible_date(&text, *min, *max, is_left)
+                .and_then(|date| {
+                    let shown = value.unwrap_or(Days {
+                        first: date,
+                        last: date,
+                    });
+                    if input.get_attribute("data-end").as_deref() == Some("last") {
+                        (shown.first <= date).then_some(Days {
+                            first: shown.first,
+                            last: date,
+                        })
+                    } else {
+                        // Moves the last day too, but not while the user is still writing.
+                        (is_left || date <= shown.last).then(|| Days {
+                            first: date,
+                            last: date.max(shown.last),
+                        })
+                    }
+                })
+                .filter(|days| value.replace(*days) != Some(*days))
+                .map(|Days { first, last }| Action::PickDates { first, last }),
             Widget::TimePicker { value, .. } => text
                 .parse()
                 .ok()
@@ -1188,6 +1248,26 @@ fn paint_text(element: &Element, text: &str, style: TextStyle) {
     }
 }
 
+/// The day in the field, if the user can choose it.
+fn possible_date(text: &str, min: Option<Date>, max: Option<Date>, is_left: bool) -> Option<Date> {
+    text.parse()
+        .ok()
+        // While the user writes 2026, the year is 2, 20 and 202 first.
+        .filter(|date: &Date| is_left || date.year() >= 1000)
+        .filter(|date| min.is_none_or(|min| min <= *date))
+        .filter(|date| max.is_none_or(|max| *date <= max))
+}
+
+fn paint_limits(input: &Element, min: Option<Date>, max: Option<Date>) {
+    if let Some(min) = min {
+        set(input, "min", &min.to_string());
+    } else {
+        let _ = input.remove_attribute("min");
+    }
+    // Without a last day, the year could have six digits.
+    set(input, "max", &max.unwrap_or(Date::MAX).to_string());
+}
+
 /// Show the day or the time in the browser's own field.
 fn paint_picker(input: &Element, value: Option<String>) {
     // Then the browser has no button to clear it, which the app could not know about.
@@ -1217,7 +1297,12 @@ fn paint_labelled(field: &Element, input: &Element, label: &str, error: Option<&
     let title = part(field, "er-field-label");
     title.set_text_content(Some(label));
     set(&title, "for", &input.id());
+    paint_error(field, input, error);
+}
 
+/// Say below what is in `field` that the input has an error, or that it has none.
+fn paint_error(field: &Element, input: &Element, error: Option<&str>) {
+    let id = field.get_attribute(ID).expect("every node has an id");
     let problem = part(field, "er-error");
     problem.set_id(&format!("er-error-{id}"));
     let text = error.unwrap_or("");

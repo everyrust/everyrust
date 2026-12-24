@@ -7,7 +7,7 @@ use everyrust_kv::KeyValueOperation;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::date::{ClockOperation, Date, Time};
+use crate::date::{ClockOperation, Date, Days, Time};
 use crate::diff::{Mounted, NodeId, Patch, Tree};
 use crate::node::{Handler, Node, Widget};
 
@@ -50,6 +50,8 @@ pub enum Action {
     Step { value: i32 },
     /// The user chose this day.
     PickDate { date: Date },
+    /// The user chose these days.
+    PickDates { first: Date, last: Date },
     /// The user chose this time.
     PickTime { time: Time },
     /// The user wants to close a sheet or an alert.
@@ -259,6 +261,20 @@ where
                     _ => return Err(UiError::UnsupportedAction(id)),
                 }
                 event(date)
+            }
+            (Some(Handler::Dates(event)), Action::PickDates { first, last }) => {
+                match &mut node.widget {
+                    Widget::DateRangePicker {
+                        value, min, max, ..
+                    } if first <= last
+                        && min.is_none_or(|min| min <= first)
+                        && max.is_none_or(|max| last <= max) =>
+                    {
+                        *value = Some(Days { first, last });
+                    }
+                    _ => return Err(UiError::UnsupportedAction(id)),
+                }
+                event(first..=last)
             }
             (Some(Handler::Time(event)), Action::PickTime { time }) => {
                 if let Widget::TimePicker { value, .. } = &mut node.widget {

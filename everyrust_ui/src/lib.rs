@@ -66,14 +66,14 @@ pub use wasm_bindgen;
 pub use everyrust_http as http;
 pub use everyrust_kv as storage;
 
-pub use date::{Clock, ClockOperation, Date, Now, ParseDateError, Time};
+pub use date::{Clock, ClockOperation, Date, Days, Now, ParseDateError, Time};
 pub use diff::{NodeId, Patch, WireNode};
 pub use ffi::Host;
 pub use node::{
-    Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, DatePicker, FieldKind,
-    Gap, Grid, Icon, IconName, Image, ImageSize, ImageSource, List, MultiSelect, Navigation, Node,
-    Row, RowAction, Screen, Select, Stepper, Tabs, Text, TextField, TextStyle, TimePicker, Toggle,
-    View, Widget,
+    Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, DatePicker,
+    DateRangePicker, FieldKind, Gap, Grid, Icon, IconName, Image, ImageSize, ImageSource, List,
+    MultiSelect, Navigation, Node, Row, RowAction, Screen, Select, Stepper, Tabs, Text, TextField,
+    TextStyle, TimePicker, Toggle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 pub use theme::{Color, Corners, Theme};
@@ -96,8 +96,8 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 pub mod prelude {
     pub use crate::{
         Accordion, Alert, Align, Button, Card, Checkbox, Clock, Color, Column, Corners, Date,
-        DatePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, List, MultiSelect,
-        Navigation, Node, Row, Screen, Select, Stepper, Storage, Tabs, Text, TextField, Theme,
-        Time, TimePicker, Toggle, UiEffect, UiRuntime, View, Width,
+        DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, List,
+        MultiSelect, Navigation, Node, Row, Screen, Select, Stepper, Storage, Tabs, Text,
+        TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime, View, Width,
     };
 }

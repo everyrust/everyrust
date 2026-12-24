@@ -11,7 +11,7 @@ update() → effects → HTTP, storage and clock of the platform
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
   `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
-  `DatePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+  `DatePicker`, `DateRangePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
@@ -176,8 +176,7 @@ Column::new()
 - **`MultiSelect`** is a menu with any number of choices, and stays open while the user
   chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
 - **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
-  something at once, use `Toggle`. iOS has no
-  checkbox, so both are a switch there.
+  something at once, use `Toggle`. iOS has no checkbox, so both are a switch there.
 
 ```rust
 Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
@@ -216,6 +215,21 @@ Column::new()
   is a button before the first choice, which starts with today or now.
 - **`Text::date`** and **`Text::time`** write it as the user does, such as "Dec 24, 2026" and
   "2:30 PM". They are texts of their own: a date can't be a part of a sentence yet.
+
+For a first and a last day, such as for a journey:
+
+```rust
+DateRangePicker::new("Your stay", model.stay.clone(), Event::StayChosen)
+    .names("Arrival", "Departure")
+    .range(today..)
+```
+
+- The app gives an `Option<RangeInclusive<Date>>` and gets a `RangeInclusive<Date>`, so it
+  always has both days. The last one is never before the first, but can be the same day.
+- On Android it is Material's calendar for a range, which has its own words for the two days.
+  iOS and browsers have no such control, so there it is two of their date pickers.
+- With two pickers, the first choice sets both days. If the user moves the first day after
+  the last one, the last one moves too.
 
 Ask for the date and time where the user is in `update`:
 
@@ -375,4 +389,3 @@ cd examples/notes-native/android && ./gradlew :everyrust-ui:testDebugUnitTest
 ```
 
 For the HTML renderer, run `cargo run -p notes_web` in `examples/notes-native`, and open
-`http://127.0.0.1:8080/test.html`. The title says "All passed".

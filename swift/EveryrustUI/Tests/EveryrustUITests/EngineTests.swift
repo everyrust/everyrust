@@ -150,6 +150,13 @@ struct EngineTests {
                 .init(label: "Day", value: value, min: day(2), max: day(30), error: error))
         }
         #expect(has(picker(nil, "Choose a day")))
+        func stay(_ value: Widget.DateRangePicker.Days?, _ error: String?) -> Widget {
+            .dateRangePicker(
+                .init(
+                    label: "Stay", names: ["Arrival", "Departure"], value: value, min: day(2),
+                    max: day(30), error: error))
+        }
+        #expect(has(stay(nil, "Choose your days")))
         #expect(
             has(
                 .datePicker(
@@ -163,6 +170,7 @@ struct EngineTests {
 
         #expect(has(.search(label: "Find", value: "b")))
         #expect(has(picker(day(24), nil)))
+        #expect(has(stay(.init(first: day(24), last: day(26)), nil)))
         #expect(
             has(.timePicker(.init(label: "Time", value: .init(hour: 9, minute: 5), error: nil))))
         #expect(has(.dateText(value: day(24), style: .caption)))
@@ -224,7 +232,10 @@ struct EngineTests {
             .rowAction(row: 9, index: 1),
             .resize(width: 834), .toggle(on: true), .step(value: 3),
             .pickDate(date: .init(year: 2026, month: 12, day: 24)),
-            .pickTime(time: .init(hour: 9, minute: 5)), .close,
+            .pickTime(time: .init(hour: 9, minute: 5)),
+            .pickDates(
+                first: .init(year: 2026, month: 12, day: 24),
+                last: .init(year: 2026, month: 12, day: 26)), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray

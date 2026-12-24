@@ -10,5 +10,6 @@
   { "node": 7, "action": { "type": "step", "value": 3 } },
   { "node": 7, "action": { "type": "pickDate", "date": "2026-12-24" } },
   { "node": 7, "action": { "type": "pickTime", "time": "09:05" } },
+  { "node": 7, "action": { "type": "pickDates", "first": "2026-12-24", "last": "2026-12-26" } },
   { "node": 7, "action": { "type": "close" } }
 ]

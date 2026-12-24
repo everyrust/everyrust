@@ -37,6 +37,14 @@ pub struct Time {
     minute: u8,
 }
 
+/// What a [`DateRangePicker`](crate::DateRangePicker) shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Days {
+    pub first: Date,
+    /// Not before `first`.
+    pub last: Date,
+}
+
 /// The text is not a [`Date`] like `2026-12-24`, or not a [`Time`] like `14:30`.
 #[derive(Error, Debug, Clone, Copy, PartialEq, Eq)]
 #[error("not a date like 2026-12-24 or a time like 14:30")]

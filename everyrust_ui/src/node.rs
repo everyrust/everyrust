@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::ops::{Bound, RangeBounds, RangeInclusive};
 
-use crate::date::{Date, Time};
+use crate::date::{Date, Days, Time};
 use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -117,6 +117,18 @@ pub enum Widget {
     DatePicker {
         label: String,
         value: Option<Date>,
+        /// The first day that the user can choose.
+        min: Option<Date>,
+        /// The last one. Never before `min`.
+        max: Option<Date>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    DateRangePicker {
+        label: String,
+        /// What the first and the last day are called, where each has its own field.
+        names: [String; 2],
+        value: Option<Days>,
         /// The first day that the user can choose.
         min: Option<Date>,
         /// The last one. Never before `min`.
@@ -369,6 +381,7 @@ pub(crate) enum Handler<Event> {
     Toggle(With<bool, Event>),
     Step(With<i32, Event>),
     Date(With<Date, Event>),
+    Dates(With<RangeInclusive<Date>, Event>),
     Time(With<Time, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
@@ -439,7 +452,7 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`DatePicker`], a [`TimePicker`], a [`Select`], a
+    /// fills. A [`TextField`], a [`DatePicker`], a [`DateRangePicker`], a [`TimePicker`], a [`Select`], a
     /// [`MultiSelect`], a [`Toggle`], a
     /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with
     /// content always do.
@@ -784,17 +797,7 @@ impl<Event> DatePicker<Event> {
     /// event never has another day, also if the value is not one of them.
     #[must_use]
     pub fn range(mut self, days: impl RangeBounds<Date>) -> Self {
-        self.min = match days.start_bound() {
-            Bound::Included(day) => Some(*day),
-            Bound::Excluded(day) => Some(day.add_days(1)),
-            Bound::Unbounded => None,
-        };
-        let max = match days.end_bound() {
-            Bound::Included(day) => Some(*day),
-            Bound::Excluded(day) => Some(day.add_days(-1)),
-            Bound::Unbounded => None,
-        };
-        self.max = max.map(|max| self.min.map_or(max, |min| max.max(min)));
+        (self.min, self.max) = limits(&days);
         self
     }
 
@@ -816,6 +819,109 @@ impl<Event> From<DatePicker<Event>> for Node<Event> {
             error: picker.error,
         });
         node.handler = Some(Handler::Date(picker.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// The first and the last day in `days`. The last one is never before the first.
+fn limits(days: &impl RangeBounds<Date>) -> (Option<Date>, Option<Date>) {
+    let min = match days.start_bound() {
+        Bound::Included(day) => Some(*day),
+        Bound::Excluded(day) => Some(day.add_days(1)),
+        Bound::Unbounded => None,
+    };
+    let max = match days.end_bound() {
+        Bound::Included(day) => Some(*day),
+        Bound::Excluded(day) => Some(day.add_days(-1)),
+        Bound::Unbounded => None,
+    };
+    (min, max.map(|max| min.map_or(max, |min| max.max(min))))
+}
+
+/// A first and a last day, such as for a journey.
+///
+/// Material has a calendar for this. iOS and browsers have none, so there it is two of their
+/// date pickers, and the last day can't be before the first.
+///
+/// ```
+/// # use std::ops::RangeInclusive;
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { StayChosen(RangeInclusive<Date>) }
+/// # let today = Date::new(2026, 12, 24).unwrap();
+/// # let stay = None;
+/// # let picker: Node<Event> =
+/// DateRangePicker::new("Your stay", stay, Event::StayChosen)
+///     .names("Arrival", "Departure")
+///     .range(today..)
+/// # .into();
+/// ```
+pub struct DateRangePicker<Event> {
+    label: String,
+    names: [String; 2],
+    value: Option<Days>,
+    min: Option<Date>,
+    max: Option<Date>,
+    error: Option<String>,
+    on_change: With<RangeInclusive<Date>, Event>,
+}
+
+impl<Event> DateRangePicker<Event> {
+    /// Always shows `value`, or that nothing is chosen yet. Both days can be the same. With
+    /// two date pickers, they are until the user has chosen the other one too.
+    pub fn new(
+        label: impl Into<String>,
+        value: Option<RangeInclusive<Date>>,
+        on_change: impl Fn(RangeInclusive<Date>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            names: ["First day".into(), "Last day".into()],
+            value: value.map(|days| Days {
+                first: *days.start(),
+                last: *days.end().max(days.start()),
+            }),
+            min: None,
+            max: None,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// What the two days are called, if not "First day" and "Last day". Material's calendar
+    /// has its own words.
+    #[must_use]
+    pub fn names(mut self, first: impl Into<String>, last: impl Into<String>) -> Self {
+        self.names = [first.into(), last.into()];
+        self
+    }
+
+    /// The days that the user can choose, as in a [`DatePicker`].
+    #[must_use]
+    pub fn range(mut self, days: impl RangeBounds<Date>) -> Self {
+        (self.min, self.max) = limits(&days);
+        self
+    }
+
+    /// Says below the picker what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<DateRangePicker<Event>> for Node<Event> {
+    fn from(picker: DateRangePicker<Event>) -> Self {
+        let mut node = Self::new(Widget::DateRangePicker {
+            label: picker.label,
+            names: picker.names,
+            value: picker.value,
+            min: picker.min,
+            max: picker.max,
+            error: picker.error,
+        });
+        node.handler = Some(Handler::Dates(picker.on_change));
         node.fill = true;
         node
     }

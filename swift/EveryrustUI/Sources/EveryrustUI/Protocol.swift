@@ -26,6 +26,7 @@ enum Widget: Equatable {
     case checkbox(label: String, on: Bool)
     case stepper(Stepper)
     case datePicker(DatePicker)
+    case dateRangePicker(DateRangePicker)
     case timePicker(TimePicker)
     case select(Select)
     case multiSelect(MultiSelect)
@@ -65,6 +66,22 @@ enum Widget: Equatable {
     struct DatePicker: Decodable, Equatable {
         let label: String
         var value: LocalDate?
+        /// The first and the last day that the user can choose.
+        let min: LocalDate?
+        let max: LocalDate?
+        let error: String?
+    }
+
+    struct DateRangePicker: Decodable, Equatable {
+        struct Days: Decodable, Equatable {
+            var first: LocalDate
+            var last: LocalDate
+        }
+
+        let label: String
+        /// What the first and the last day are called.
+        let names: [String]
+        var value: Days?
         /// The first and the last day that the user can choose.
         let min: LocalDate?
         let max: LocalDate?
@@ -176,6 +193,8 @@ extension Widget: Decodable {
                 on: c.decode(Bool.self, forKey: .on))
         case "stepper": self = try .stepper(Stepper(from: decoder))
         case "datePicker": self = try .datePicker(DatePicker(from: decoder))
+        case "dateRangePicker":
+            self = try .dateRangePicker(DateRangePicker(from: decoder))
         case "timePicker": self = try .timePicker(TimePicker(from: decoder))
         case "select": self = try .select(Select(from: decoder))
         case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
@@ -376,11 +395,12 @@ struct UIEvent: Encodable {
         case toggle(on: Bool)
         case step(value: Int)
         case pickDate(date: LocalDate)
+        case pickDates(first: LocalDate, last: LocalDate)
         case pickTime(time: LocalTime)
         case close
 
         private enum Keys: String, CodingKey {
-            case type, text, index, depth, row, width, on, value, date, time
+            case type, text, index, depth, row, width, on, value, date, first, last, time
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -416,6 +436,10 @@ struct UIEvent: Encodable {
             case .pickDate(let date):
                 try c.encode("pickDate", forKey: .type)
                 try c.encode(date, forKey: .date)
+            case .pickDates(let first, let last):
+                try c.encode("pickDates", forKey: .type)
+                try c.encode(first, forKey: .first)
+                try c.encode(last, forKey: .last)
             case .pickTime(let time):
                 try c.encode("pickTime", forKey: .type)
                 try c.encode(time, forKey: .time)

@@ -123,6 +123,10 @@ class EngineTest {
         fun picker(value: LocalDate?, error: String?) =
             Widget.DatePicker("Day", value, day(2), day(30), error)
         assertTrue(has(picker(null, "Choose a day")))
+        val names = listOf("Arrival", "Departure")
+        fun stay(value: Days?, error: String?) =
+            Widget.DateRangePicker("Stay", names, value, day(2), day(30), error)
+        assertTrue(has(stay(null, "Choose your days")))
         assertTrue(has(Widget.DatePicker("Birthday", day(1), null, null, null)))
         assertTrue(has(Widget.TimePicker("Time", null, "Choose a time")))
         assertTrue(has(Widget.DateText(day(1), TextStyle.Caption)))
@@ -134,6 +138,7 @@ class EngineTest {
         assertTrue(has(Widget.Tab("Icons", IconName.Settings, 3)))
         assertTrue(has(Widget.Search("Find", "b")))
         assertTrue(has(picker(day(24), null)))
+        assertTrue(has(stay(Days(day(24), day(26)), null)))
         assertTrue(has(Widget.TimePicker("Time", LocalTime.of(9, 5), null)))
         assertTrue(has(Widget.DateText(day(24), TextStyle.Caption)))
         assertTrue(has(Widget.Toggle("Gift", true)))
@@ -177,6 +182,7 @@ class EngineTest {
                 Action.Step(3),
                 Action.PickDate(LocalDate.of(2026, 12, 24)),
                 Action.PickTime(LocalTime.of(9, 5)),
+                Action.PickDates(LocalDate.of(2026, 12, 24), LocalDate.of(2026, 12, 26)),
                 Action.Close,
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })

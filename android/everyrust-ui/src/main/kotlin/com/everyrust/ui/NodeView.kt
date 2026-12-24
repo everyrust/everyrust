@@ -222,6 +222,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
         is Widget.Stepper -> StepperView(node, widget, modifier)
         is Widget.DatePicker -> DatePickerView(node, widget, modifier)
+        is Widget.DateRangePicker -> DateRangePickerView(node, widget, modifier)
         is Widget.TimePicker -> TimePickerView(node, widget, modifier)
         is Widget.Select -> SelectView(node, widget, modifier)
         is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)

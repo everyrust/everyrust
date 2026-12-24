@@ -1,5 +1,7 @@
 //! A notes app with all of its UI in Rust.
 
+use std::ops::RangeInclusive;
+
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
     Now,
@@ -37,6 +39,7 @@ pub enum Event {
     GuestsChanged(i32),
     ClockRead(Now),
     DayChosen(Date),
+    TripChosen(RangeInclusive<Date>),
     TimeChosen(Time),
     ColorsChosen(Vec<usize>),
     TownChanged(String),
@@ -92,6 +95,7 @@ struct Demo {
     agrees: bool,
     guests: i32,
     day: Option<Date>,
+    trip: Option<RangeInclusive<Date>>,
     time: Option<Time>,
     colors: Vec<usize>,
     town: String,
@@ -287,6 +291,7 @@ impl App for Notes {
             Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
             Event::GuestsChanged(guests) => model.demo.guests = guests,
             Event::DayChosen(day) => model.demo.day = Some(day),
+            Event::TripChosen(days) => model.demo.trip = Some(days),
             Event::TimeChosen(time) => model.demo.time = Some(time),
             Event::ColorsChosen(colors) => model.demo.colors = colors,
             Event::TownChanged(town) => model.demo.town = town,
@@ -485,9 +490,11 @@ fn widgets(demo: &Demo, now: Option<Now>, width: Width) -> Screen<Event> {
             Card::new(content).on_press(name, Event::SeasonChosen(index))
         });
     let mut day = DatePicker::new("Day", demo.day, Event::DayChosen);
+    let mut trip = DateRangePicker::new("Trip", demo.trip.clone(), Event::TripChosen);
     let mut started = Row::new();
     if let Some(now) = now {
         day = day.range(now.date..=now.date.add_days(60));
+        trip = trip.range(now.date..=now.date.add_days(60));
         started = started
             .child(Text::new("Started:").caption())
             .child(Text::date(now.date).caption())
@@ -513,6 +520,7 @@ fn widgets(demo: &Demo, now: Option<Now>, width: Width) -> Screen<Event> {
             Event::GuestsChanged,
         ))
         .child(day)
+        .child(trip)
         .child(TimePicker::new("Time", demo.time, Event::TimeChosen))
         .child(started)
         .child(MultiSelect::new(

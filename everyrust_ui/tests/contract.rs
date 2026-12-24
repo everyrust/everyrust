@@ -114,6 +114,12 @@ impl App for Gallery {
             )
             .child(DatePicker::new("Birthday", Some(day(1)), |_| Change))
             .child(
+                DateRangePicker::new("Stay", model.changed.then(|| day(24)..=day(26)), |_| Change)
+                    .names("Arrival", "Departure")
+                    .range(day(2)..=day(30))
+                    .error((!model.changed).then_some("Choose your days")),
+            )
+            .child(
                 TimePicker::new("Time", model.changed.then(|| time(9, 5)), |_| Change)
                     .error((!model.changed).then_some("Choose a time")),
             )
@@ -241,6 +247,10 @@ fn events_from_the_renderer_can_be_read() {
             Action::Step { value: 3 },
             Action::PickDate { date: day(24) },
             Action::PickTime { time: time(9, 5) },
+            Action::PickDates {
+                first: day(24),
+                last: day(26),
+            },
             Action::Close,
         ]
     );
@@ -412,6 +422,26 @@ fn a_day_outside_of_the_range_is_refused() {
     }
     assert!(pick("2026-02-30")["error"].is_string());
     assert_eq!(pick("2026-12-30")["error"], Value::Null);
+}
+
+#[test]
+fn days_outside_of_the_range_or_in_the_wrong_order_are_refused() {
+    let mut host = Host::<Gallery>::default();
+    let start: Value = serde_json::from_slice(&host.start()).unwrap();
+    let id = find(&start["patches"][0]["node"], "Stay").unwrap();
+    let mut pick = |first: u8, last: u8| -> Value {
+        let action =
+            serde_json::json!({ "type": "pickDates", "first": day(first), "last": day(last) });
+        let event = serde_json::json!({ "node": id, "action": action }).to_string();
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    for (first, last) in [(1, 5), (5, 31), (6, 5)] {
+        let error = format!("node {id} does not support the action");
+        assert_eq!(pick(first, last)["error"], error, "{first} {last}");
+    }
+    for (first, last) in [(2, 30), (5, 5)] {
+        assert_eq!(pick(first, last)["error"], Value::Null);
+    }
 }
 
 /// The id of the node with this label.

@@ -149,6 +149,20 @@ internal sealed interface Widget {
     ) : Widget
 
     @Serializable
+    @SerialName("dateRangePicker")
+    data class DateRangePicker(
+        val label: String,
+        /** What the two days are called. Not used, because Material's calendar has its own words. */
+        val names: kotlin.collections.List<String>,
+        val value: Days?,
+        /** The first day that the user can choose. */
+        val min: Day?,
+        /** The last one. */
+        val max: Day?,
+        val error: String?,
+    ) : Widget
+
+    @Serializable
     @SerialName("timePicker")
     data class TimePicker(val label: String, val value: Minute?, val error: String?) : Widget
 
@@ -189,6 +203,8 @@ internal sealed interface Widget {
     @SerialName("alert")
     data class Alert(val title: String, val message: String, val close: String) : Widget
 }
+
+@Serializable internal data class Days(val first: Day, val last: Day)
 
 /** A button for each row of a list. */
 @Serializable internal data class RowAction(val label: String, val icon: IconName)
@@ -418,6 +434,10 @@ internal sealed interface Action {
     @Serializable @SerialName("step") data class Step(val value: Int) : Action
 
     @Serializable @SerialName("pickDate") data class PickDate(val date: Day) : Action
+
+    @Serializable
+    @SerialName("pickDates")
+    data class PickDates(val first: Day, val last: Day) : Action
 
     @Serializable @SerialName("pickTime") data class PickTime(val time: Minute) : Action
 

@@ -224,7 +224,7 @@ where
         else {
             return;
         };
-        let action = self.dom.borrow_mut().pick(id, &input.value(), is_left);
+        let action = self.dom.borrow_mut().pick(id, input, is_left);
         if let Some(action) = action {
             self.send(id, action);
         }

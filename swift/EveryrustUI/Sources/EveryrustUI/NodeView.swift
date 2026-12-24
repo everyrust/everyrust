@@ -152,6 +152,8 @@ struct NodeView: View {
             StepperNodeView(node: node, stepper: stepper)
         case .datePicker(let picker):
             DatePickerNodeView(node: node, picker: picker)
+        case .dateRangePicker(let picker):
+            DateRangePickerNodeView(node: node, picker: picker)
         case .timePicker(let picker):
             TimePickerNodeView(node: node, picker: picker)
         case .select(let select):
@@ -446,7 +448,8 @@ private struct DatePickerNodeView: View {
     var body: some View {
         PickerNodeView(
             label: picker.label, error: picker.error, symbol: "calendar",
-            components: .date, range: range, value: picker.value?.date
+            components: .date, range: dates(from: picker.min, to: picker.max),
+            value: picker.value?.date
         ) { date in
             let day = LocalDate(date)
             guard day != picker.value else { return }
@@ -457,10 +460,74 @@ private struct DatePickerNodeView: View {
             engine.send(node, .pickDate(date: day))
         }
     }
+}
 
-    private var range: ClosedRange<Date> {
-        let min = picker.min?.date ?? .distantPast
-        return min...max(min, picker.max?.date ?? .distantFuture)
+private func dates(from first: LocalDate?, to last: LocalDate?) -> ClosedRange<Date> {
+    let first = first?.date ?? .distantPast
+    return first...max(first, last?.date ?? .distantFuture)
+}
+
+/// iOS has no picker for a first and a last day. These are two date pickers, as for the start
+/// and the end of an event in Calendar.
+private struct DateRangePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.DateRangePicker
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let days = picker.value {
+                Text(picker.label).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    day(
+                        picker.names[0], days.first.date,
+                        in: dates(from: picker.min, to: picker.max)
+                    ) { first in
+                        // The last day moves too, if it would be before the first.
+                        let last = max(first, days.last.date)
+                        choose(.init(first: LocalDate(first), last: LocalDate(last)))
+                    }
+                    day(
+                        picker.names[1], days.last.date,
+                        in: dates(from: days.first, to: picker.max)
+                    ) { last in
+                        choose(.init(first: days.first, last: LocalDate(last)))
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(picker.label)
+            } else {
+                AddDateView(
+                    label: picker.label, symbol: "calendar",
+                    range: dates(from: picker.min, to: picker.max)
+                ) { date in
+                    choose(.init(first: LocalDate(date), last: LocalDate(date)))
+                }
+            }
+            if let error = picker.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private func day(
+        _ name: String, _ date: Date, in range: ClosedRange<Date>,
+        set: @escaping (Date) -> Void
+    ) -> some View {
+        DatePicker(
+            name, selection: Binding(get: { date }, set: set), in: range,
+            displayedComponents: .date)
+    }
+
+    private func choose(_ days: Widget.DateRangePicker.Days) {
+        guard days != picker.value else { return }
+        // Rust assumes that the pickers show this until it says otherwise.
+        var shown = picker
+        shown.value = days
+        node.widget = .dateRangePicker(shown)
+        engine.send(node, .pickDates(first: days.first, last: days.last))
     }
 }
 
@@ -486,8 +553,27 @@ private struct TimePickerNodeView: View {
     }
 }
 
-/// The platform's date picker always has a date. Before the user has chosen one there is a
+/// The platform's date picker always has a date. Before the user has chosen one there is this
 /// button, which starts with today or now, as when Contacts adds a birthday.
+private struct AddDateView: View {
+    let label: String
+    let symbol: String
+    let range: ClosedRange<Date>
+    let choose: (Date) -> Void
+
+    var body: some View {
+        HStack {
+            Text(label).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Button(label, systemImage: symbol) {
+                choose(min(max(.now, range.lowerBound), range.upperBound))
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
 private struct PickerNodeView: View {
     let label: String
     let error: String?
@@ -504,15 +590,7 @@ private struct PickerNodeView: View {
                     label, selection: Binding(get: { value }, set: choose), in: range,
                     displayedComponents: components)
             } else {
-                HStack {
-                    Text(label).frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityHidden(true)
-                    Button(label, systemImage: symbol) {
-                        choose(min(max(.now, range.lowerBound), range.upperBound))
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.bordered)
-                }
+                AddDateView(label: label, symbol: symbol, range: range, choose: choose)
             }
             if let error {
                 Text(error).font(.footnote).foregroundStyle(.red)
