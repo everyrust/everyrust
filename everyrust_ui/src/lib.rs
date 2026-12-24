@@ -49,10 +49,16 @@ mod effects;
 mod ffi;
 mod node;
 mod runtime;
+#[cfg(target_arch = "wasm32")]
+#[doc(hidden)]
+pub mod web;
 
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub use jni;
+#[cfg(target_arch = "wasm32")]
+#[doc(hidden)]
+pub use wasm_bindgen;
 
 pub use everyrust_http as http;
 pub use everyrust_kv as storage;
@@ -68,7 +74,7 @@ pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 /// Calls APIs: `Http::get(url).expect_json::<T>().build().then_send(Event::Loaded)`.
 ///
 /// iOS and Android allow only `https` URLs, unless the app's own settings say
-/// otherwise.
+/// otherwise. In a browser, the server has to allow the request with CORS headers.
 pub type Http<Event> = everyrust_http::Http<UiEffect, Event>;
 
 /// Keeps bytes on the device: `Storage::set(key, bytes).then_send(Event::Saved)`.

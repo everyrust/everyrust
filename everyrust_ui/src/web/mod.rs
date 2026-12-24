@@ -1,0 +1,239 @@
+//! Draws the UI as HTML, in Rust. `export_app!` calls [`run`] in a browser.
+
+mod dom;
+mod effects;
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use everyrust_core::App;
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use web_sys::{Element, Event, HtmlInputElement, HtmlTextAreaElement, PopStateEvent, Window};
+
+use crate::effects::{EffectRequest, EffectResponse};
+use crate::ffi::Reply;
+use crate::{Action, Host, Node, NodeId, UiEffect, UiEvent};
+use dom::Dom;
+use effects::Effects;
+
+fn window() -> Window {
+    web_sys::window().expect("the UI runs in a page, not in a worker")
+}
+
+/// Start the app and draw it in the page's body. `name` separates its storage
+/// from that of other apps on the same origin.
+pub fn run<A>(host: Host<A>, name: &str)
+where
+    A: App<ViewModel = Node<<A as App>::Event>, Effect = UiEffect> + 'static,
+{
+    std::panic::set_hook(Box::new(|info| {
+        web_sys::console::error_1(&info.to_string().into());
+        dom::show_failure();
+    }));
+    let runner = Rc::new(Runner {
+        host: RefCell::new(host),
+        dom: RefCell::new(Dom::new()),
+        effects: Effects::new(name),
+        history: PageHistory::new(),
+    });
+    runner.listen();
+    let reply = runner.host.borrow_mut().begin();
+    runner.receive(reply);
+}
+
+struct Runner<A: App> {
+    host: RefCell<Host<A>>,
+    dom: RefCell<Dom>,
+    effects: Effects,
+    history: PageHistory,
+}
+
+impl<A> Runner<A>
+where
+    A: App<ViewModel = Node<<A as App>::Event>, Effect = UiEffect> + 'static,
+{
+    /// Listen on the page instead of on each element, so that long lists stay cheap.
+    fn listen(self: &Rc<Self>) {
+        let runner = Rc::clone(self);
+        listen("click", move |event| runner.clicked(&event));
+        let runner = Rc::clone(self);
+        listen("input", move |event| runner.typed(&event));
+        let runner = Rc::clone(self);
+        listen("popstate", move |event| {
+            runner.travelled(event.unchecked_ref());
+        });
+    }
+
+    fn clicked(self: &Rc<Self>, event: &Event) {
+        let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
+            return;
+        };
+        if button.matches(".er-back").is_ok_and(|yes| yes) {
+            let screens = self.dom.borrow().screens_above_root();
+            if let Some((navigation, depth @ 1..)) = screens {
+                self.send(navigation, Action::Back { depth: depth - 1 });
+            }
+        } else if button.matches(".er-delete").is_ok_and(|yes| yes) {
+            self.delete(&button);
+        } else if let Some(index) = button
+            .get_attribute("data-tab")
+            .and_then(|i| i.parse().ok())
+        {
+            if let Some(tabs) = dom::owner(&button) {
+                if self.dom.borrow_mut().select_tab(tabs, index) {
+                    self.send(tabs, Action::Select { index });
+                }
+            }
+        } else if let Some(id) = dom::id(&button) {
+            self.send(id, Action::Press);
+        }
+    }
+
+    fn delete(self: &Rc<Self>, button: &Element) {
+        let row = button.parent_element().expect("the button is in a row");
+        let (Some(list), Some(id)) = (
+            dom::owner(&row),
+            row.first_element_child().as_ref().and_then(dom::id),
+        ) else {
+            return;
+        };
+        let neighbour = row
+            .next_element_sibling()
+            .or_else(|| row.previous_element_sibling());
+        self.send(list, Action::Delete { row: id });
+        // Keep the place of someone who uses the keyboard.
+        if !row.is_connected() {
+            let next = neighbour.and_then(|row| row.query_selector(".er-delete").ok().flatten());
+            dom::focus(next.as_ref());
+        }
+    }
+
+    fn typed(self: &Rc<Self>, event: &Event) {
+        let Some(field) = target(event) else { return };
+        let text = if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
+            input.value()
+        } else if let Some(area) = field.dyn_ref::<HtmlTextAreaElement>() {
+            area.value()
+        } else {
+            return;
+        };
+        if let Some(id) = dom::owner(&field) {
+            self.send(id, Action::Change { text });
+        }
+    }
+
+    /// The user pressed the browser's back or forward button, or we did it.
+    fn travelled(self: &Rc<Self>, event: &PopStateEvent) {
+        let by_user = self.history.arrived(&event.state());
+        let screens = self.dom.borrow().screens_above_root();
+        if let (true, Some((navigation, depth))) = (by_user, screens) {
+            let wanted = self.history.depth.get();
+            if wanted < depth {
+                // Also updates the history, if the app stays where it is.
+                self.send(navigation, Action::Back { depth: wanted });
+                return;
+            }
+        }
+        self.update_history();
+    }
+
+    fn send(self: &Rc<Self>, node: NodeId, action: Action) {
+        let reply = self.host.borrow_mut().handle(UiEvent { node, action });
+        self.receive(reply);
+    }
+
+    fn receive(self: &Rc<Self>, reply: Reply) {
+        if let Some(error) = reply.error {
+            // For example a click on a row that is being removed.
+            web_sys::console::warn_1(&format!("The app rejected an event: {error}").into());
+        }
+        self.dom.borrow_mut().apply(reply.patches);
+        self.update_history();
+        for EffectRequest { id, effect } in reply.effects {
+            let runner = Rc::clone(self);
+            let work = self.effects.begin(effect);
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = runner.effects.finish(work).await;
+                let reply = runner
+                    .host
+                    .borrow_mut()
+                    .respond(EffectResponse { id, result });
+                runner.receive(reply);
+            });
+        }
+    }
+
+    fn update_history(&self) {
+        let depth = self.dom.borrow().screens_above_root();
+        self.history.go_to(depth.map_or(0, |(_, depth)| depth));
+    }
+}
+
+fn target(event: &Event) -> Option<Element> {
+    event.target()?.dyn_into().ok()
+}
+
+fn listen(name: &str, handler: impl FnMut(Event) + 'static) {
+    let closure = Closure::<dyn FnMut(Event)>::new(handler);
+    window()
+        .add_event_listener_with_callback(name, closure.as_ref().unchecked_ref())
+        .expect("the window accepts listeners");
+    // The app lives as long as the page.
+    closure.forget();
+}
+
+/// Gives each screen above the root an entry in the browser's history, so that the
+/// back button closes the screen and does not leave the app.
+struct PageHistory {
+    /// The number of screens above the root in the current entry.
+    depth: Cell<usize>,
+    /// We asked the browser to go back, and it has not done it yet.
+    travelling: Cell<bool>,
+}
+
+impl PageHistory {
+    fn new() -> Self {
+        let state = Self::browser().state().unwrap_or_default();
+        Self {
+            // Not 0 if the page was reloaded on such a screen.
+            depth: Cell::new(depth(&state)),
+            travelling: Cell::new(false),
+        }
+    }
+
+    fn browser() -> web_sys::History {
+        window().history().expect("a page has a history")
+    }
+
+    fn go_to(&self, wanted: usize) {
+        if self.travelling.get() {
+            // Called again when we arrive.
+            return;
+        }
+        let current = self.depth.get();
+        if wanted < current {
+            let delta = i32::try_from(current - wanted).unwrap_or(i32::MAX);
+            self.travelling
+                .set(Self::browser().go_with_delta(-delta).is_ok());
+        }
+        for depth in current + 1..=wanted {
+            #[allow(clippy::cast_precision_loss)]
+            let state = JsValue::from_f64(depth as f64);
+            // The browser refuses this if it happens too often. The app still works.
+            if Self::browser().push_state(&state, "").is_ok() {
+                self.depth.set(depth);
+            }
+        }
+    }
+
+    /// Returns whether the user did it.
+    fn arrived(&self, state: &JsValue) -> bool {
+        self.depth.set(depth(state));
+        !self.travelling.replace(false)
+    }
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn depth(state: &JsValue) -> usize {
+    state.as_f64().map_or(0, |depth| depth as usize)
+}

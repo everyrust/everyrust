@@ -3,9 +3,9 @@
 Write your app's UI in Rust, and have it drawn by the platform's own components.
 
 ```text
-view() → tree of nodes → diff → patches (JSON) → SwiftUI or Compose
+view() → tree of nodes → diff → patches → SwiftUI, Compose or HTML
                                         events ←
-update() → effects (JSON) → URLSession or OkHttp, and files
+update() → effects → HTTP and storage of the platform
                   results ←
 ```
 
@@ -13,13 +13,27 @@ update() → effects (JSON) → URLSession or OkHttp, and files
   `Tabs`, `Navigation`, `Screen`.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
-  A `primary()` button in a toolbar is a floating action button on Android.
+  A `primary()` button in a toolbar is a floating action button on Android. In a
+  browser, tabs are at the bottom of a phone and at the side of a wide window.
 - **Keys:** give items that move or disappear a key that is unique in their
   parent. The native control then follows the item.
 
 The renderers are in [`swift/EveryrustUI`](../swift/EveryrustUI) and
-[`android/everyrust-ui`](../android/everyrust-ui).
-[`examples/notes-native`](../examples/notes-native) is an app that uses both.
+[`android/everyrust-ui`](../android/everyrust-ui), and get JSON. The one for browsers
+is in Rust, in [`src/web`](./src/web), and is a part of the app's WebAssembly module.
+[`examples/notes-native`](../examples/notes-native) is an app that uses all three.
+
+## In the browser
+
+- `export_app!` starts the app in the page's `<body>` when the module is loaded.
+- Each `Navigation` screen has an entry in the browser's history, so the back button
+  closes the screen. The address doesn't change, and there are no links to screens.
+- Set `--er-accent` and the other colours in [`style.css`](./src/web/style.css) from
+  your own style sheet. They follow the light or dark mode.
+- A server that you call has to allow it with CORS headers.
+- Storage is IndexedDB, for each address and app. A browser can delete it, for example
+  if space is short. Two open tabs don't know about each other's changes, so the last
+  write of a key wins.
 
 ## HTTP and storage
 
@@ -42,16 +56,18 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 ```
 
 - **HTTP:** a 4xx or 5xx status is an `Err`. There are no cookies and no cache. A
-  request stops after 60 seconds without data. Only `https` works, unless the app
-  allows more in its `Info.plist` or its network security configuration.
-- **Storage:** bytes under a key, in files that are private to the app. Operations
-  run in the order in which you ask for them, and a crash never leaves half a value.
-  The files are not encrypted by Everyrust and can be part of the device's backup, so
-  **don't keep passwords or tokens in them**.
+  request stops after 60 seconds without data. On iOS and Android only `https` works,
+  unless the app allows more in its `Info.plist` or its network security configuration.
+- **Storage:** bytes under a key, private to the app. Operations run in the order in
+  which you ask for them, and a crash never leaves half a value. The data is not
+  encrypted by Everyrust and can be part of the device's backup, so
+  **don't keep passwords or tokens in it**.
 
 ## Limits
 
-- There is no renderer for the web. The SwiftUI one has been tried only on iOS.
+- The SwiftUI renderer has been tried only on iOS, and the HTML one only in Chromium.
+- In a browser, a list creates elements for all of its rows. There is no rendering on
+  the server, so the page is empty without WebAssembly.
 - `export_app!` supports apps that use `UiEffect`: UI updates, HTTP and storage. For
   other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
@@ -71,3 +87,6 @@ update the renderers until these pass:
 swift test --package-path swift/EveryrustUI
 cd examples/notes-native/android && ./gradlew :everyrust-ui:testDebugUnitTest
 ```
+
+For the HTML renderer, run `cargo run -p notes_web` in `examples/notes-native`, and open
+`http://127.0.0.1:8080/test.html`. The title says "All passed".

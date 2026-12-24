@@ -1,7 +1,7 @@
 # Notes (native UI from Rust)
 
 A notes app whose whole UI is in [`shared/src/lib.rs`](./shared/src/lib.rs). The
-Swift and Kotlin code only opens a window. Notes are
+Swift, Kotlin and HTML files only open a window. Notes are
 saved on the device after each change. "Get an idea" adds a sentence from
 `https://api.github.com/zen` to a note.
 
@@ -18,5 +18,14 @@ phone, and then:
 ```sh
 cd android && ./gradlew :app:installDebug
 ```
+
+**Browsers** need only the Rust target `wasm32-unknown-unknown`:
+
+```sh
+cargo run -p notes_web
+```
+
+Then open `http://localhost:8080`. `cargo run -p notes_web -- build` writes the files for
+a web server to `target/web/site`; leave out `test.html`, which has the browser tests.
 
 The "10,000 rows" tab is there to try a long list.

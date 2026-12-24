@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Running…</title>
+    <style>
+      body { font: 1rem/1.5 system-ui; margin: 1rem; }
+      iframe { width: 100%; height: 40rem; border: 1px solid gray; }
+    </style>
+  </head>
+  <body>
+    <h1>Browser tests</h1>
+    <ol id="results"></ol>
+    <iframe></iframe>
+    <script type="module">
+      // Uses the app as a person does. A browser keeps data for each address, so the
+      // tests run on 127.0.0.1 and never touch the notes that you made on localhost.
+      if (location.hostname === "localhost") location.hostname = "127.0.0.1";
+      else await run();
+
+      async function run() {
+        const frame = document.querySelector("iframe");
+        const page = () => frame.contentDocument;
+        const all = (selector) =>
+          [...page().querySelectorAll(selector)].filter((e) => !e.closest("[hidden]"));
+        const texts = (selector) => all(selector).map((e) => e.textContent);
+        const button = (name) =>
+          all("button").find((e) => (e.ariaLabel ?? e.textContent) === name);
+        const fields = () => all("input, textarea");
+        const titles = () => texts(".er-list .er-text-headline");
+
+        async function until(check) {
+          const end = performance.now() + 5000;
+          for (;;) {
+            const value = check();
+            if (value) return value;
+            if (performance.now() > end) throw Error(`never true: ${check}`);
+            await new Promise((done) => setTimeout(done, 10));
+          }
+        }
+        function same(actual, expected) {
+          const [a, b] = [actual, expected].map((v) => JSON.stringify(v));
+          if (a !== b) throw Error(`${a} is not ${b}`);
+        }
+        const click = async (name) => (await until(() => button(name))).click();
+        const deleteRow = (title) =>
+          all(".er-row").find((row) => row.textContent.includes(title))
+            .querySelector(".er-delete").click();
+        function type(field, text) {
+          field.focus();
+          field.value = text;
+          field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        }
+        async function load() {
+          await new Promise((done) => {
+            frame.addEventListener("load", done, { once: true });
+            frame.src = "/";
+          });
+          await until(() => button("Add note"));
+        }
+        async function reload() {
+          await new Promise((done) => {
+            frame.addEventListener("load", done, { once: true });
+            frame.contentWindow.location.reload();
+          });
+          await until(() => button("Add note"));
+        }
+        let failed = 0;
+        async function test(name, body) {
+          const item = document.createElement("li");
+          try {
+            await body();
+            item.textContent = `ok: ${name}`;
+          } catch (error) {
+            failed += 1;
+            item.textContent = `FAILED: ${name}: ${error.message}`;
+          }
+          document.querySelector("#results").append(item);
+        }
+
+        const database = "everyrust-storage/notes_native";
+        await new Promise((done, fail) => {
+          const request = indexedDB.deleteDatabase(database);
+          request.onsuccess = done;
+          request.onerror = request.onblocked = fail;
+        });
+        await load();
+
+        await test("shows the first screen", () => {
+          same(titles(), ["Welcome", "Shopping"]);
+          same(page().title, "Notes");
+          same(texts("h1"), ["Notes"]);
+          same(all(".er-back").length, 0);
+        });
+
+        await test("adds a note, and shows the title and word count while typing", async () => {
+          await click("Add note");
+          same(page().activeElement.textContent, "New note");
+          const [title, body] = fields();
+          type(title, "<b>Hi</b> ཀ");
+          type(body, "one two\nthree");
+          same(texts("h1"), ["<b>Hi</b> ཀ"]);
+          same(page().title, "<b>Hi</b> ཀ");
+          same(texts(".er-text-caption"), ["3 words"]);
+          // The same elements, so the cursor and the keyboard stay.
+          same(fields()[0] === title && fields()[1] === body, true);
+          same(page().activeElement === body, true);
+        });
+
+        await test("the browser's back button closes the note", async () => {
+          frame.contentWindow.history.back();
+          await until(() => titles().length === 3);
+          same(titles(), ["<b>Hi</b> ཀ", "Welcome", "Shopping"]);
+        });
+
+        await test("a note can be opened right after another one is closed", async () => {
+          button("Welcome").click();
+          button("Done").click();
+          button("Shopping").click();
+          await new Promise((done) => setTimeout(done, 300));
+          same(texts("h1"), ["Shopping"]);
+          frame.contentWindow.history.back();
+          await until(() => titles().length === 3);
+        });
+
+        await test("the focus returns to the row", async () => {
+          button("Welcome").focus();
+          button("Welcome").click();
+          same(page().activeElement.textContent, "Welcome");
+          button("Back").click();
+          same(page().activeElement === button("Welcome"), true);
+          await new Promise((done) => setTimeout(done, 200));
+        });
+
+        await test("gets an idea, and says why when it can't", async () => {
+          const requests = [];
+          // The app's own classes, and not those of this page.
+          const { Response, TypeError } = frame.contentWindow;
+          let reply = () => Promise.reject(new TypeError("no network"));
+          frame.contentWindow.fetch = (request) => {
+            requests.push(`${request.method} ${request.url} ${request.credentials}`);
+            return reply();
+          };
+          button("Shopping").click();
+          await click("Get an idea");
+          await until(() => texts(".er-text-caption")[0].includes("no network"));
+          reply = async () => new Response("slow down", { status: 429 });
+          await click("Get an idea");
+          await until(() => texts(".er-text-caption")[0].includes("429"));
+          reply = async () => new Response("Keep it simple.");
+          await click("Get an idea");
+          await until(() => fields()[1].value.endsWith("\nKeep it simple."));
+          same(new Set(requests).size, 1);
+          same(requests[0], "GET https://api.github.com/zen omit");
+          await click("Done");
+          await new Promise((done) => setTimeout(done, 200));
+        });
+
+        await test("deletes a row and focuses the next one", () => {
+          deleteRow("Welcome");
+          same(titles(), ["<b>Hi</b> ཀ", "Shopping"]);
+          same(page().activeElement.closest(".er-row").textContent.includes("Shopping"), true);
+        });
+
+        await test("keeps the notes after a reload, even from an open note", async () => {
+          button("Shopping").click();
+          type(fields()[0], "Groceries");
+          await reload();
+          same(titles(), ["<b>Hi</b> ཀ", "Groceries"]);
+          same(all(".er-row")[1].textContent.includes("Keep it simple."), true);
+          await new Promise((done) => setTimeout(done, 200));
+          same(frame.contentWindow.history.state ?? 0, 0);
+        });
+
+        await test("filters 10,000 rows", async () => {
+          await click("10,000 rows");
+          same(all(".er-row").length, 10000);
+          const rows = all(".er-row");
+          const times = [];
+          for (const text of ["7", "77", "777", ""]) {
+            const start = performance.now();
+            type(fields()[0], text);
+            page().body.offsetHeight; // Includes the layout.
+            times.push(`"${text}" ${Math.round(performance.now() - start)} ms`);
+            if (text === "777") {
+              same(texts(".er-row").slice(0, 3), ["Row 777", "Row 1777", "Row 2777"]);
+              same(all(".er-row")[0] === rows[776], true);
+            }
+          }
+          same(all(".er-row").length, 10000);
+          same(texts(".er-row").slice(0, 2), ["Row 1", "Row 2"]);
+          console.log("TIMING", times.join(", "));
+          document.body.append(times.join(", "));
+        });
+
+        await test("keeps the scroll position of a tab", async () => {
+          all(".er-screen")[0].scrollTop = 5000;
+          await click("Notes");
+          await click("10,000 rows");
+          same(Math.round(all(".er-screen")[0].scrollTop), 5000);
+          await click("Notes");
+        });
+
+        await test("never replaces notes that it can't read", async () => {
+          const open = () =>
+            new Promise((done, fail) => {
+              const request = indexedDB.open(database);
+              request.onsuccess = () => done(request.result);
+              request.onerror = fail;
+            });
+          const transact = async (mode, action) => {
+            const db = await open();
+            const transaction = db.transaction("values", mode);
+            const request = action(transaction.objectStore("values"));
+            await new Promise((done) => (transaction.oncomplete = done));
+            db.close();
+            return request.result;
+          };
+          await transact("readwrite", (s) => s.put(new TextEncoder().encode("damaged"), "notes"));
+          frame.contentWindow.location.reload();
+          await until(() => page()?.body?.textContent.includes("Could not read your notes"));
+          same(button("Add note"), undefined);
+          const kept = await transact("readonly", (s) => s.get("notes"));
+          same(new TextDecoder().decode(kept), "damaged");
+          await transact("readwrite", (s) => s.delete("notes"));
+        });
+
+        document.title = failed ? `${failed} FAILED` : "All passed";
+        document.querySelector("h1").textContent = document.title;
+      }
+    </script>
+  </body>
+</html>

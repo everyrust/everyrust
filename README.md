@@ -8,9 +8,9 @@ rendered with each platform's own native components: SwiftUI on Apple platforms,
 Jetpack Compose on Android, and HTML on the web.
 
 > [!NOTE]
-> The Rust UI layer is a prototype. It has a SwiftUI and a Jetpack Compose
-> renderer, tried on the iOS Simulator and the Android Emulator. There is no
-> renderer for the web yet. The rest of the repository is a renamed copy of [Crux](https://github.com/redbadger/crux)
+> The Rust UI layer is a prototype. It draws with SwiftUI, Jetpack
+> Compose and HTML, and was tried on the iOS Simulator, the Android Emulator and in
+> a Chromium browser. The rest of the repository is a renamed copy of [Crux](https://github.com/redbadger/crux)
 > 0.20.0. Nothing is published to crates.io.
 
 ## Crates

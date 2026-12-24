@@ -1,0 +1,601 @@
+//! Turns nodes into HTML elements.
+
+use std::collections::{BTreeSet, HashMap};
+
+use wasm_bindgen::JsCast;
+use web_sys::{
+    Document, Element, FocusOptions, HtmlElement, HtmlInputElement, HtmlTextAreaElement,
+};
+
+use super::window;
+use crate::{ButtonStyle, IconName, NodeId, Patch, TextStyle, Widget, WireNode};
+
+const ID: &str = "data-id";
+
+/// A node on screen.
+struct View {
+    widget: Widget,
+    /// The element that the parent contains. It is a wrapper for the row of a list.
+    outer: Element,
+    element: Element,
+}
+
+/// What to bring back when the user returns to a screen.
+#[derive(Default)]
+struct Place {
+    focus: Option<Element>,
+    scroll: i32,
+}
+
+pub struct Dom {
+    document: Document,
+    views: HashMap<NodeId, View>,
+    tabs: BTreeSet<NodeId>,
+    navigations: BTreeSet<NodeId>,
+    places: HashMap<NodeId, Place>,
+}
+
+/// The node that `element` draws.
+pub fn id(element: &Element) -> Option<NodeId> {
+    element.get_attribute(ID)?.parse().ok()
+}
+
+/// The node that `element` is a part of.
+pub fn owner(element: &Element) -> Option<NodeId> {
+    id(&element.closest("[data-id]").ok()??)
+}
+
+pub fn focus(element: Option<&Element>) {
+    if let Some(element) = element.and_then(|e| e.dyn_ref::<HtmlElement>()) {
+        let options = FocusOptions::new();
+        options.set_prevent_scroll(true);
+        let _ = element.focus_with_options(&options);
+    }
+}
+
+pub fn show_failure() {
+    if let Some(body) = window().document().and_then(|d| d.body()) {
+        body.set_inner_html("<p class=\"er-failure\" role=\"alert\">The app stopped. Reload the page to start it again.</p>");
+    }
+}
+
+fn set(element: &Element, name: &str, value: &str) {
+    element
+        .set_attribute(name, value)
+        .expect("the attribute name is valid");
+}
+
+fn set_hidden(element: &Element, hidden: bool) {
+    element
+        .toggle_attribute_with_force("hidden", hidden)
+        .expect("the attribute name is valid");
+}
+
+fn append(parent: &Element, child: &Element) {
+    parent.append_child(child).expect("elements can be nested");
+}
+
+fn children(element: &Element) -> impl Iterator<Item = Element> {
+    let children = element.children();
+    (0..children.length()).filter_map(move |i| children.item(i))
+}
+
+fn part(element: &Element, class: &str) -> Element {
+    children(element)
+        .find(|child| child.class_name() == class)
+        .expect("the element was made with this part")
+}
+
+impl Dom {
+    pub fn new() -> Self {
+        let document = window().document().expect("a window has a document");
+        let dom = Self {
+            document,
+            views: HashMap::new(),
+            tabs: BTreeSet::new(),
+            navigations: BTreeSet::new(),
+            places: HashMap::new(),
+        };
+        let style = dom.create("style", "");
+        style.set_text_content(Some(include_str!("style.css")));
+        // First, so that the page's own styles win.
+        let head = dom.document.head().expect("the document has a head");
+        head.prepend_with_node_1(&style)
+            .expect("the head accepts a style");
+        dom
+    }
+
+    fn create(&self, tag: &str, class: &str) -> Element {
+        let element = self.document.create_element(tag).expect("the tag is valid");
+        if !class.is_empty() {
+            element.set_class_name(class);
+        }
+        element
+    }
+
+    fn view(&self, id: NodeId) -> &View {
+        // Patches come from the same process, so this would be a bug in Rust.
+        self.views.get(&id).expect("the node is on screen")
+    }
+
+    pub fn apply(&mut self, patches: Vec<Patch>) {
+        let before = self.visible_screen();
+        if let Some(screen) = before {
+            let element = &self.view(screen).element;
+            let focus = self
+                .document
+                .active_element()
+                .filter(|active| element.contains(Some(active)));
+            let scroll = element.scroll_top();
+            self.places.insert(screen, Place { focus, scroll });
+        }
+        for patch in patches {
+            self.patch(patch);
+        }
+        self.show_tabs();
+        self.show_navigations();
+        self.arrive(before);
+    }
+
+    fn patch(&mut self, patch: Patch) {
+        match patch {
+            Patch::Root { node } => {
+                self.views.clear();
+                self.tabs.clear();
+                self.navigations.clear();
+                self.places.clear();
+                let root = self.mount(node, None);
+                let body = self.document.body().expect("the document has a body");
+                body.replace_children_with_node_1(&root);
+            }
+            Patch::Update { id, widget } => {
+                let view = self.view(id);
+                self.paint(&view.element, &widget, Some(&view.widget));
+                self.views.get_mut(&id).expect("found above").widget = widget;
+            }
+            Patch::Insert {
+                parent,
+                before,
+                node,
+            } => {
+                let id = node.id;
+                let list = match self.view(parent).widget {
+                    Widget::List { deletable } => Some(deletable),
+                    _ => None,
+                };
+                self.mount(node, list);
+                self.place(parent, id, before);
+            }
+            Patch::Move { parent, id, before } => self.place(parent, id, before),
+            Patch::Remove { id, .. } => self.remove(id),
+        }
+    }
+
+    /// Where the parent keeps a child like this.
+    fn container(&self, parent: NodeId, child: &Widget) -> Element {
+        let view = self.view(parent);
+        match (&view.widget, child) {
+            (Widget::Screen { .. }, Widget::Toolbar) => part(&view.element, "er-header"),
+            (Widget::Screen { .. }, _) => part(&view.element, "er-body"),
+            (Widget::Tabs { .. }, _) => part(&view.element, "er-panels"),
+            _ => view.element.clone(),
+        }
+    }
+
+    fn place(&self, parent: NodeId, child: NodeId, before: Option<NodeId>) {
+        let child = self.view(child);
+        let container = self.container(parent, &child.widget);
+        let before = before
+            .map(|id| &self.view(id).outer)
+            // A toolbar is not next to the content.
+            .filter(|e| e.parent_element().as_ref() == Some(&container));
+        container
+            .insert_before(&child.outer, before.map(AsRef::as_ref))
+            .expect("`before` is in the container");
+    }
+
+    /// Make the elements for a node. `list` says if it is the row of a list, and if
+    /// the user can delete it.
+    fn mount(&mut self, node: WireNode, list: Option<bool>) -> Element {
+        let WireNode {
+            id,
+            widget,
+            children,
+        } = node;
+        let element = self.make(&widget);
+        set(&element, ID, &id.to_string());
+        self.paint(&element, &widget, None);
+
+        let outer = if let Some(deletable) = list {
+            let row = self.create("li", "er-row");
+            append(&row, &element);
+            if deletable {
+                self.add_delete_button(&row);
+            }
+            row
+        } else {
+            element.clone()
+        };
+        match widget {
+            Widget::Tabs { .. } => {
+                self.tabs.insert(id);
+            }
+            Widget::Navigation => {
+                self.navigations.insert(id);
+            }
+            _ => {}
+        }
+        let rows = match widget {
+            Widget::List { deletable } => Some(deletable),
+            _ => None,
+        };
+        self.views.insert(
+            id,
+            View {
+                widget,
+                outer: outer.clone(),
+                element: element.clone(),
+            },
+        );
+        for child in children {
+            let container = self.container(id, &child.widget);
+            let child = self.mount(child, rows);
+            append(&container, &child);
+        }
+        outer
+    }
+
+    fn remove(&mut self, id: NodeId) {
+        self.view(id).outer.remove();
+        self.forget(id);
+    }
+
+    fn forget(&mut self, id: NodeId) {
+        let Some(view) = self.views.remove(&id) else {
+            return;
+        };
+        self.tabs.remove(&id);
+        self.navigations.remove(&id);
+        self.places.remove(&id);
+        if view.element.child_element_count() > 0 {
+            let inside = view
+                .element
+                .query_selector_all("[data-id]")
+                .expect("the selector is valid");
+            for i in 0..inside.length() {
+                let element = inside.item(i).and_then(|node| node.dyn_into().ok());
+                if let Some(id) = element.as_ref().and_then(self::id) {
+                    self.forget(id);
+                }
+            }
+        }
+    }
+
+    /// The element for a widget, with its fixed parts.
+    fn make(&self, widget: &Widget) -> Element {
+        match widget {
+            Widget::Text { .. } => self.create("div", ""),
+            Widget::Button { .. } => {
+                let button = self.create("button", "");
+                set(&button, "type", "button");
+                append(&button, &self.create("span", "er-label"));
+                button
+            }
+            Widget::TextField { multiline, .. } => {
+                let label = self.create("label", "er-field");
+                append(&label, &self.create("span", "er-field-label"));
+                append(&label, &self.field(*multiline));
+                label
+            }
+            Widget::Icon { .. } => self.create("span", "er-icon"),
+            Widget::Row => self.create("div", "er-line"),
+            Widget::Column => self.create("div", "er-column"),
+            Widget::List { .. } => {
+                let list = self.create("ul", "er-list");
+                // Safari drops the meaning of a list without bullets.
+                set(&list, "role", "list");
+                list
+            }
+            Widget::Tabs { .. } => {
+                let tabs = self.create("div", "er-tabs");
+                append(&tabs, &self.create("nav", "er-bar"));
+                append(&tabs, &self.create("div", "er-panels"));
+                tabs
+            }
+            Widget::Tab { .. } => self.create("div", "er-panel"),
+            Widget::Navigation => self.create("div", "er-navigation"),
+            Widget::Screen { .. } => {
+                let screen = self.create("section", "er-screen");
+                let header = self.create("header", "er-header");
+                let back = self.icon_button("er-back", "Back", BACK);
+                append(&header, &back);
+                let title = self.create("h1", "er-title");
+                // Lets us move the focus here when the screen opens.
+                set(&title, "tabindex", "-1");
+                append(&header, &title);
+                append(&screen, &header);
+                append(&screen, &self.create("div", "er-body"));
+                screen
+            }
+            Widget::Toolbar => self.create("div", "er-toolbar"),
+        }
+    }
+
+    fn field(&self, multiline: bool) -> Element {
+        if multiline {
+            let area = self.create("textarea", "er-input");
+            set(&area, "rows", "3");
+            area
+        } else {
+            let input = self.create("input", "er-input");
+            set(&input, "type", "text");
+            input
+        }
+    }
+
+    fn icon_button(&self, class: &str, label: &str, icon: &str) -> Element {
+        let button = self.create("button", class);
+        set(&button, "type", "button");
+        set(&button, "aria-label", label);
+        button.set_inner_html(&svg(icon));
+        button
+    }
+
+    fn add_delete_button(&self, row: &Element) {
+        let button = self.icon_button("er-delete", "Delete", icon(IconName::Delete));
+        if let Some(content) = row.first_element_child() {
+            // Reads as "Delete", and then the row.
+            if let Some(id) = content.get_attribute(ID) {
+                button.set_id(&format!("er-delete-{id}"));
+                content.set_id(&format!("er-row-{id}"));
+                set(
+                    &button,
+                    "aria-labelledby",
+                    &format!("er-delete-{id} er-row-{id}"),
+                );
+            }
+        }
+        append(row, &button);
+    }
+
+    /// Show what the widget says. `old` is what the element shows now.
+    fn paint(&self, element: &Element, widget: &Widget, old: Option<&Widget>) {
+        match widget {
+            // Text goes in as text and never as HTML.
+            Widget::Text { value, style } => {
+                element.set_text_content(Some(value));
+                element.set_class_name(match style {
+                    TextStyle::Title => "er-text er-text-title",
+                    TextStyle::Headline => "er-text er-text-headline",
+                    TextStyle::Body => "er-text",
+                    TextStyle::Caption => "er-text er-text-caption",
+                });
+                if *style == TextStyle::Title {
+                    set(element, "role", "heading");
+                    set(element, "aria-level", "2");
+                } else if old.is_some() {
+                    let _ = element.remove_attribute("role");
+                    let _ = element.remove_attribute("aria-level");
+                }
+            }
+            Widget::Button { label, icon, style } => {
+                element.set_class_name(match style {
+                    ButtonStyle::Standard => "er-button",
+                    ButtonStyle::Primary => "er-button er-primary",
+                    ButtonStyle::Destructive => "er-button er-destructive",
+                });
+                set(element, "aria-label", label);
+                self.paint_label(&part(element, "er-label"), label, *icon);
+            }
+            Widget::TextField {
+                label,
+                value,
+                multiline,
+            } => {
+                part(element, "er-field-label").set_text_content(Some(label));
+                let mut input = part(element, "er-input");
+                if matches!(old, Some(Widget::TextField { multiline: old, .. }) if old != multiline)
+                {
+                    let new = self.field(*multiline);
+                    input
+                        .replace_with_with_node_1(&new)
+                        .expect("the field is on screen");
+                    input = new;
+                }
+                set_value(&input, value);
+            }
+            Widget::Icon { name, label } => {
+                element.set_inner_html(&svg(icon(*name)));
+                if label.is_empty() {
+                    set(element, "aria-hidden", "true");
+                } else {
+                    let _ = element.remove_attribute("aria-hidden");
+                    set(element, "role", "img");
+                    set(element, "aria-label", label);
+                }
+            }
+            Widget::List { deletable } => {
+                // New rows get their button in `mount`.
+                for row in children(element) {
+                    match (deletable, row.query_selector(".er-delete").ok().flatten()) {
+                        (true, None) => self.add_delete_button(&row),
+                        (false, Some(button)) => button.remove(),
+                        _ => {}
+                    }
+                }
+            }
+            Widget::Screen { title } => {
+                part(&part(element, "er-header"), "er-title").set_text_content(Some(title));
+            }
+            // `show_tabs` and `show_navigations` do the rest.
+            Widget::Row
+            | Widget::Column
+            | Widget::Tabs { .. }
+            | Widget::Tab { .. }
+            | Widget::Navigation
+            | Widget::Toolbar => {}
+        }
+    }
+
+    fn paint_label(&self, element: &Element, label: &str, name: Option<IconName>) {
+        element.set_text_content(None);
+        if let Some(name) = name {
+            let symbol = self.create("span", "er-icon");
+            symbol.set_inner_html(&svg(icon(name)));
+            append(element, &symbol);
+        }
+        let text = self.create("span", "");
+        text.set_text_content(Some(label));
+        append(element, &text);
+    }
+
+    /// Returns whether this is another tab than before.
+    pub fn select_tab(&mut self, tabs: NodeId, index: usize) -> bool {
+        match self.views.get_mut(&tabs).map(|view| &mut view.widget) {
+            // Rust assumes that the tab is selected until it says otherwise.
+            Some(Widget::Tabs { selected }) => std::mem::replace(selected, index) != index,
+            _ => false,
+        }
+    }
+
+    fn show_tabs(&self) {
+        for &id in &self.tabs {
+            let view = self.view(id);
+            let Widget::Tabs { selected } = view.widget else {
+                continue;
+            };
+            let bar = part(&view.element, "er-bar");
+            let mut count = 0;
+            for (index, panel) in children(&part(&view.element, "er-panels")).enumerate() {
+                set_hidden(&panel, index != selected);
+                let Some(Widget::Tab { title, icon }) =
+                    self::id(&panel).map(|id| &self.view(id).widget)
+                else {
+                    continue;
+                };
+                // Keep the buttons, because one of them may have the focus.
+                let button = bar.children().item(count).unwrap_or_else(|| {
+                    let button = self.create("button", "er-tab");
+                    set(&button, "type", "button");
+                    append(&bar, &button);
+                    button
+                });
+                count += 1;
+                if button.text_content().as_deref() != Some(title) {
+                    self.paint_label(&button, title, Some(*icon));
+                }
+                set(&button, "data-tab", &index.to_string());
+                if index == selected {
+                    set(&button, "aria-current", "page");
+                } else {
+                    let _ = button.remove_attribute("aria-current");
+                }
+            }
+            while let Some(extra) = bar.children().item(count) {
+                extra.remove();
+            }
+        }
+    }
+
+    fn show_navigations(&self) {
+        for &id in &self.navigations {
+            let element = &self.view(id).element;
+            let count = element.child_element_count() as usize;
+            for (index, screen) in children(element).enumerate() {
+                set_hidden(&screen, index + 1 != count);
+                let back = part(&part(&screen, "er-header"), "er-back");
+                set_hidden(&back, index == 0);
+            }
+        }
+    }
+
+    fn visible_navigation(&self) -> Option<(NodeId, &Element)> {
+        self.navigations
+            .iter()
+            .map(|&id| (id, &self.view(id).element))
+            .rfind(|(_, element)| matches!(element.closest("[hidden]"), Ok(None)))
+    }
+
+    fn visible_screen(&self) -> Option<NodeId> {
+        let (_, navigation) = self.visible_navigation()?;
+        id(&navigation.last_element_child()?)
+    }
+
+    /// The navigation that the user sees, and how many screens can be closed.
+    pub fn screens_above_root(&self) -> Option<(NodeId, usize)> {
+        let (id, navigation) = self.visible_navigation()?;
+        let screens = navigation.child_element_count() as usize;
+        Some((id, screens.saturating_sub(1)))
+    }
+
+    /// If the user sees another screen now, set the title, the scroll position and the
+    /// focus.
+    fn arrive(&self, before: Option<NodeId>) {
+        let Some(id) = self.visible_screen() else {
+            return;
+        };
+        let View {
+            widget, element, ..
+        } = self.view(id);
+        if let Widget::Screen { title } = widget {
+            self.document.set_title(title);
+        }
+        if before == Some(id) {
+            return;
+        }
+        let place = self.places.get(&id);
+        element.set_scroll_top(place.map_or(0, |place| place.scroll));
+
+        // Don't take the focus on the first screen, or from the tab bar.
+        let is_lost = self.document.active_element().is_none_or(|active| {
+            active.tag_name() == "BODY" || !matches!(active.closest("[hidden]"), Ok(None))
+        });
+        if before.is_some() && is_lost {
+            let last = place
+                .and_then(|place| place.focus.clone())
+                .filter(|element| element.is_connected());
+            let title = part(&part(element, "er-header"), "er-title");
+            focus(Some(&last.unwrap_or(title)));
+        }
+    }
+}
+
+/// Change the text of a field only if it is different, and keep the cursor.
+fn set_value(field: &Element, value: &str) {
+    if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
+        if input.value() != value {
+            let cursor = input.selection_end().ok().flatten();
+            input.set_value(value);
+            if let Some(cursor) = cursor {
+                let _ = input.set_selection_range(cursor, cursor);
+            }
+        }
+    } else if let Some(area) = field.dyn_ref::<HtmlTextAreaElement>() {
+        if area.value() != value {
+            let cursor = area.selection_end().ok().flatten();
+            area.set_value(value);
+            if let Some(cursor) = cursor {
+                let _ = area.set_selection_range(cursor, cursor);
+            }
+        }
+    }
+}
+
+const BACK: &str = "M15 5l-7 7 7 7";
+
+/// The lines of an icon, in a square of 24.
+const fn icon(name: IconName) -> &'static str {
+    match name {
+        IconName::Add => "M12 5v14M5 12h14",
+        IconName::Delete => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+        IconName::Edit => "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+        IconName::List => "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+        IconName::Note => "M5 4h14v16H5zM9 9h6M9 13h6",
+        IconName::Search => "M11 5a6 6 0 100 12 6 6 0 000-12zM15.5 15.5L20 20",
+        IconName::Settings => "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
+    }
+}
+
+fn svg(path: &str) -> String {
+    format!(r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{path}"/></svg>"#)
+}

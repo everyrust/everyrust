@@ -1,0 +1,372 @@
+/* A page can change these colours in its own style sheet. */
+:root {
+  color-scheme: light dark;
+  --er-accent: light-dark(#3a56c5, #a9b8ff);
+  --er-on-accent: light-dark(#fff, #14204f);
+  --er-background: light-dark(#f5f5f7, #131316);
+  --er-surface: light-dark(#fff, #1e1e22);
+  --er-text: light-dark(#1b1b1f, #ececf1);
+  --er-muted: light-dark(#5f6068, #a3a4ad);
+  --er-line: light-dark(#dcdce2, #34343b);
+  --er-hover: light-dark(#ececf0, #2a2a30);
+  --er-danger: light-dark(#b3261e, #ffb4ab);
+}
+
+body {
+  margin: 0;
+  background: var(--er-background);
+  color: var(--er-text);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+[class^="er-"],
+[class^="er-"] * {
+  box-sizing: border-box;
+}
+
+[class^="er-"][hidden] {
+  display: none;
+}
+
+/* Structure */
+
+body > .er-tabs,
+body > .er-navigation,
+body > .er-screen {
+  height: 100dvh;
+}
+
+.er-tabs {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.er-panels {
+  flex: 1;
+  min-height: 0;
+}
+
+.er-panel,
+.er-navigation {
+  height: 100%;
+}
+
+.er-screen {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0 max(1rem, calc(50% - 22rem)) 2rem;
+}
+
+.er-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 4.5rem;
+  background: var(--er-background);
+}
+
+.er-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  outline: none;
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-toolbar,
+.er-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.er-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.er-column > .er-list,
+.er-column > .er-field {
+  align-self: stretch;
+}
+
+.er-button .er-column {
+  gap: 0.125rem;
+}
+
+/* Text and icons */
+
+.er-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.er-text-title {
+  font-size: 1.375rem;
+  font-weight: 650;
+}
+
+.er-text-headline {
+  font-weight: 600;
+}
+
+.er-text-caption {
+  color: var(--er-muted);
+  font-size: 0.875rem;
+}
+
+.er-icon {
+  display: inline-flex;
+}
+
+[class^="er-"] svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+/* Buttons */
+
+.er-button,
+.er-back,
+.er-delete,
+.er-tab {
+  border: 0;
+  border-radius: 0.625rem;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.er-button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  background: var(--er-surface);
+  box-shadow: inset 0 0 0 1px var(--er-line);
+  color: var(--er-accent);
+  font-weight: 550;
+}
+
+.er-primary {
+  background: var(--er-accent);
+  box-shadow: none;
+  color: var(--er-on-accent);
+}
+
+.er-destructive {
+  color: var(--er-danger);
+}
+
+.er-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A button with its own content */
+.er-button:has(> [data-id]) {
+  width: 100%;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+}
+
+.er-button:has(> [data-id]) > .er-label {
+  display: none;
+}
+
+.er-back,
+.er-delete {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.er-back {
+  margin-inline-start: -0.75rem;
+}
+
+.er-back:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+
+@media (hover: hover) {
+  .er-back:hover,
+  .er-tab:hover,
+  .er-row:has(> .er-button:hover),
+  .er-delete:hover,
+  .er-button:not(.er-primary, :has(> [data-id])):hover {
+    background: var(--er-hover);
+  }
+
+  .er-primary:hover {
+    filter: brightness(1.08);
+  }
+}
+
+:is(.er-button, .er-back, .er-delete, .er-tab, .er-input):focus-visible {
+  outline: 2px solid var(--er-accent);
+  outline-offset: 2px;
+}
+
+/* Lists */
+
+.er-list {
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border-radius: 0.875rem;
+  background: var(--er-surface);
+  list-style: none;
+}
+
+.er-row {
+  display: flex;
+  align-items: center;
+  /* The browser skips rows that are not on screen. */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 3rem;
+}
+
+.er-row + .er-row {
+  border-block-start: 1px solid var(--er-line);
+}
+
+.er-row > [data-id] {
+  flex: 1;
+  min-width: 0;
+}
+
+.er-row > :not(.er-button, .er-delete) {
+  padding: 0.75rem 1rem;
+}
+
+.er-row > .er-button {
+  padding-block: 0.75rem;
+  border-radius: 0;
+}
+
+.er-row > .er-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.er-delete {
+  margin-inline-end: 0.5rem;
+  color: var(--er-muted);
+}
+
+.er-delete:hover {
+  color: var(--er-danger);
+}
+
+/* Fields */
+
+.er-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.er-field-label {
+  color: var(--er-muted);
+  font-size: 0.875rem;
+}
+
+.er-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--er-line);
+  border-radius: 0.625rem;
+  background: var(--er-surface);
+  color: inherit;
+  font: inherit;
+}
+
+textarea.er-input {
+  /* Grows with the text, where the browser can do it. */
+  field-sizing: content;
+  min-height: 6rem;
+  resize: vertical;
+}
+
+/* Tabs: a bar at the bottom of a phone, and at the side of a wide window. */
+
+.er-bar {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom));
+  border-block-start: 1px solid var(--er-line);
+  background: var(--er-surface);
+}
+
+.er-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.375rem 0.75rem;
+  color: var(--er-muted);
+  font-size: 0.8125rem;
+}
+
+.er-tab[aria-current] {
+  color: var(--er-accent);
+  font-weight: 600;
+}
+
+@media (min-width: 48rem) {
+  .er-tabs {
+    flex-direction: row;
+  }
+
+  .er-bar {
+    flex-direction: column;
+    width: 14rem;
+    padding: 1rem 0.75rem;
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--er-line);
+  }
+
+  .er-tab {
+    flex: none;
+    flex-direction: row;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .er-tab[aria-current] {
+    background: var(--er-hover);
+  }
+
+  .er-panels {
+    min-width: 0;
+  }
+}
+
+.er-failure {
+  margin: 2rem;
+}

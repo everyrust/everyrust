@@ -18,7 +18,7 @@ use crate::UiEffect;
 
 /// Bytes that are a base64 string in JSON.
 #[derive(Debug)]
-struct Bytes(Vec<u8>);
+pub struct Bytes(pub Vec<u8>);
 
 impl Serialize for Bytes {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -39,13 +39,13 @@ impl<'de> Deserialize<'de> for Bytes {
 /// Work for the native side.
 #[derive(Serialize)]
 pub struct EffectRequest {
-    id: u64,
-    effect: Effect,
+    pub id: u64,
+    pub effect: Effect,
 }
 
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-enum Effect {
+pub enum Effect {
     Http {
         method: String,
         url: String,
@@ -66,12 +66,12 @@ enum Effect {
 #[derive(Deserialize)]
 pub struct EffectResponse {
     pub id: u64,
-    result: EffectResult,
+    pub result: EffectResult,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-enum EffectResult {
+pub enum EffectResult {
     Response {
         status: u16,
         headers: Vec<HttpHeader>,
@@ -91,7 +91,7 @@ enum EffectResult {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-enum Reason {
+pub enum Reason {
     Io,
     Timeout,
     Url,

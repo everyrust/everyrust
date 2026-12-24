@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["shared"]
+members = ["shared", "web"]
 
 [workspace.package]
 authors = ["Everyrust contributors"]
@@ -13,3 +13,12 @@ everyrust_core = { path = "../../everyrust_core" }
 everyrust_ui = { path = "../../everyrust_ui" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+
+# For the browser, where the size of the file matters most.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

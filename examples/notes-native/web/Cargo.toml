@@ -1,0 +1,19 @@
+[package]
+name = "notes_web"
+description = "Builds the notes app for browsers, and serves it"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1.0"
+# Has to be the same version as `wasm-bindgen` in the app. One `Cargo.lock` for both
+# makes sure of that.
+wasm-bindgen-cli-support = "0.2"
+
+[lints.clippy]
+pedantic = "warn"
+nursery = "warn"

@@ -23,5 +23,44 @@ thiserror.workspace = true
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { version = "0.21", default-features = false }
 
+# The renderer for browsers.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "AbortSignal",
+    "Document",
+    "DomException",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "Headers",
+    "History",
+    "HtmlCollection",
+    "HtmlElement",
+    "HtmlHeadElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "IdbDatabase",
+    "IdbFactory",
+    "IdbObjectStore",
+    "IdbOpenDbRequest",
+    "IdbRequest",
+    "IdbTransaction",
+    "IdbTransactionMode",
+    "Node",
+    "NodeList",
+    "PopStateEvent",
+    "Request",
+    "RequestCache",
+    "RequestCredentials",
+    "RequestInit",
+    "Response",
+    "Window",
+    "console",
+] }
+
 [lints]
 workspace = true
