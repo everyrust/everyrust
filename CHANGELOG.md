@@ -16,7 +16,7 @@
   a list that floats below a field, and the icon `Star` to `everyrust_ui`. In JSON, a list
   now has `actions` and a text field has `suggestions`.
 - Added the command `everyrust add`, which copies a widget into the `ui` folder of an app:
-  `accordion` or `bento`.
+  `accordion`, `autocomplete` or `bento`.
 - Added `Grid::wide`, for a child that takes several columns, and the icons `Expand` and
   `Collapse`.
 - Added `Select`, `Checkbox`, `Card` and `Grid` to `everyrust_ui`.

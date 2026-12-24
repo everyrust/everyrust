@@ -24,10 +24,11 @@ everyrust add            # says which widgets there are
 everyrust add accordion  # creates shared/src/ui/accordion.rs
 ```
 
-| Widget      | What it is                                                        |
-| ----------- | ----------------------------------------------------------------- |
-| `accordion` | Sections with a title that open and close, one at a time          |
-| `bento`     | Cards of different widths that fill every row, for phone and wide |
+| Widget         | What it is                                                        |
+| -------------- | ----------------------------------------------------------------- |
+| `accordion`    | Sections with a title that open and close, one at a time          |
+| `autocomplete` | A text field that suggests options from a list that you give it   |
+| `bento`        | Cards of different widths that fill every row, for phone and wide |
 
 The file is Rust code made of the widgets in `everyrust_ui`. It is yours: change it as you
 like. The comment in it says what to add to your model and events. The command never replaces

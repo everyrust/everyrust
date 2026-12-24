@@ -17,12 +17,18 @@ pub struct Widget {
     code: &'static str,
 }
 
-const WIDGETS: [Widget; 2] = [
+const WIDGETS: [Widget; 3] = [
     Widget {
         name: "accordion",
         about: "Sections with a title that open and close",
         items: "app_accordion",
         code: include_str!("../kit/accordion.rs"),
+    },
+    Widget {
+        name: "autocomplete",
+        about: "A text field that suggests options from a list",
+        items: "app_autocomplete",
+        code: include_str!("../kit/autocomplete.rs"),
     },
     Widget {
         name: "bento",
@@ -34,7 +40,7 @@ const WIDGETS: [Widget; 2] = [
 
 pub fn list() -> String {
     WIDGETS.iter().fold(String::new(), |mut text, widget| {
-        let _ = writeln!(text, "  {:<10} {}", widget.name, widget.about);
+        let _ = writeln!(text, "  {:<13} {}", widget.name, widget.about);
         text
     })
 }
@@ -100,7 +106,7 @@ mod tests {
 
     #[test]
     fn modules_stay_in_order() {
-        let [accordion, bento] = &WIDGETS;
+        let [accordion, _, bento] = &WIDGETS;
         let before =
             "//! Mine.\n\nmod button;\nmod text;\n\npub use button::{a, b};\npub use text::c;\n";
         let after = "//! Mine.\n\nmod accordion;\nmod bento;\nmod button;\nmod text;\n\n\
