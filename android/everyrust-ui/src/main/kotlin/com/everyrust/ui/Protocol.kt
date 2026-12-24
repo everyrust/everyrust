@@ -76,6 +76,23 @@ internal sealed interface Widget {
     @SerialName("toggle")
     data class Toggle(val label: String, val on: Boolean) : Widget
 
+    @Serializable
+    @SerialName("checkbox")
+    data class Checkbox(val label: String, val on: Boolean) : Widget
+
+    @Serializable
+    @SerialName("select")
+    data class Select(
+        val label: String,
+        val options: kotlin.collections.List<String>,
+        val selected: Int?,
+        val error: String?,
+    ) : Widget
+
+    @Serializable @SerialName("card") data class Card(val press: String?) : Widget
+
+    @Serializable @SerialName("grid") data class Grid(val columns: Int, val gap: Gap) : Widget
+
     @Serializable @SerialName("sheet") data object Sheet : Widget
 
     @Serializable

@@ -10,7 +10,8 @@ update() → effects → HTTP and storage of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Alert`.
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Select`, `Card`,
+  `Grid`, `Alert`.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
@@ -106,6 +107,23 @@ if model.is_asking {
 - Put an alert on the screen that is in front: on the sheet's screen while a sheet is
   open.
 
+## Cards and grids
+
+```rust
+let cards = teas.iter().map(|tea| {
+    let content = Column::new()
+        .child(Image::new(&tea.photo_url, "").ratio(3, 2))
+        .child(Text::new(&tea.name).headline());
+    Card::new(content).on_press(&tea.name, Event::TeaOpened(tea.id))
+});
+Grid::new(if model.width.is_wide() { 4 } else { 2 }).children(cards)
+```
+
+- **A card** is a surface around one thing. With `on_press`, all of it is a button, so put
+  no other buttons or fields in it. Assistive technology reads the label.
+- **A grid** has columns of the same width. Cards in a row are equally high. It draws all
+  its children at once, so use a `List` for hundreds of things.
+
 ## Forms
 
 ```rust
@@ -128,6 +146,17 @@ Column::new()
 - **`disabled`** makes a button gray. Pressing it sends no event. For a form that isn't
   complete, errors are better, because a gray button doesn't say what is missing.
 - The label is always visible, also when the field has text.
+
+```rust
+Column::new()
+    .child(Select::new("Size", ["Small", "Large"], model.size, Event::SizeChosen).error(problem))
+    .child(Checkbox::new("I agree", model.agrees, Event::AgreeChanged))
+```
+
+- **`Select`** is a menu with one choice. The app gives and gets the index of the option,
+  and `None` means that nothing is chosen yet.
+- **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
+  something at once, use `Toggle`.
 
 ## Theme
 

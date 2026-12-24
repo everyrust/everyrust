@@ -75,6 +75,26 @@ pub enum Widget {
         label: String,
         on: bool,
     },
+    Checkbox {
+        label: String,
+        on: bool,
+    },
+    Select {
+        label: String,
+        options: Vec<String>,
+        selected: Option<usize>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    /// Its child is the content.
+    Card {
+        /// What a press does, if the user can press the card.
+        press: Option<String>,
+    },
+    Grid {
+        columns: u8,
+        gap: Gap,
+    },
     /// In front of the [`Widget::Screen`] that contains it. Its child is a screen.
     Sheet,
     /// In front of the [`Widget::Screen`] that contains it. Its children are buttons.
@@ -322,7 +342,8 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`Toggle`], a wide [`Image`], a [`List`] and a button with content always do.
+    /// fills. A [`TextField`], a [`Select`], a [`Toggle`], a [`Checkbox`], a
+    /// [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with content always do.
     fn fill(self) -> Node<Event> {
         let mut node = self.into();
         node.fill = true;
@@ -495,6 +516,197 @@ impl<Event> From<Toggle<Event>> for Node<Event> {
         });
         node.handler = Some(Handler::Toggle(toggle.on_change));
         node.fill = true;
+        node
+    }
+}
+
+/// A box that the user can check, such as to agree, or to choose several things.
+///
+/// Use a [`Toggle`] for a setting that changes something at once.
+pub struct Checkbox<Event> {
+    label: String,
+    on: bool,
+    on_change: With<bool, Event>,
+}
+
+impl<Event> Checkbox<Event> {
+    /// A box that always shows `on`. `on_change` receives what the user wants.
+    pub fn new(
+        label: impl Into<String>,
+        on: bool,
+        on_change: impl Fn(bool) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            on,
+            on_change: Box::new(on_change),
+        }
+    }
+}
+
+impl<Event> From<Checkbox<Event>> for Node<Event> {
+    fn from(checkbox: Checkbox<Event>) -> Self {
+        let mut node = Self::new(Widget::Checkbox {
+            label: checkbox.label,
+            on: checkbox.on,
+        });
+        node.handler = Some(Handler::Toggle(checkbox.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// A menu to choose one of a few options.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { SizeChosen(usize) }
+/// # let size = None;
+/// # let select: Node<Event> =
+/// Select::new("Size", ["Small", "Large"], size, Event::SizeChosen)
+/// # .into();
+/// ```
+pub struct Select<Event> {
+    label: String,
+    options: Vec<String>,
+    selected: Option<usize>,
+    error: Option<String>,
+    on_select: With<usize, Event>,
+}
+
+impl<Event> Select<Event> {
+    /// A menu that always shows the option with the index `selected`, or nothing.
+    /// `on_select` receives the index of what the user wants.
+    pub fn new(
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        selected: Option<usize>,
+        on_select: impl Fn(usize) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options: Vec<_> = options.into_iter().map(Into::into).collect();
+        Self {
+            label: label.into(),
+            selected: selected.filter(|index| *index < options.len()),
+            options,
+            error: None,
+            on_select: Box::new(on_select),
+        }
+    }
+
+    /// Says below the menu what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<Select<Event>> for Node<Event> {
+    fn from(select: Select<Event>) -> Self {
+        let mut node = Self::new(Widget::Select {
+            label: select.label,
+            options: select.options,
+            selected: select.selected,
+            error: select.error,
+        });
+        node.handler = Some(Handler::Select(select.on_select));
+        node.fill = true;
+        node
+    }
+}
+
+/// A surface around things that belong together.
+pub struct Card<Event> {
+    content: Node<Event>,
+    press: Option<(String, Event)>,
+}
+
+impl<Event> Card<Event> {
+    pub fn new(content: impl View<Event>) -> Self {
+        Self {
+            content: content.into(),
+            press: None,
+        }
+    }
+
+    /// Sends `event` when the user presses the card. Assistive technology reads `label`.
+    /// Put no buttons or fields in such a card.
+    #[must_use]
+    pub fn on_press(mut self, label: impl Into<String>, event: Event) -> Self {
+        self.press = Some((label.into(), event));
+        self
+    }
+}
+
+impl<Event: Clone + Send + Sync + 'static> From<Card<Event>> for Node<Event> {
+    fn from(card: Card<Event>) -> Self {
+        let (label, event) = card.press.unzip();
+        let mut node = Self::new(Widget::Card { press: label });
+        node.handler = event.map(|event| Handler::Press(Box::new(move || event.clone()) as Box<_>));
+        node.fill = true;
+        node.children.push(card.content);
+        node
+    }
+}
+
+/// Children in columns of the same width, row by row. [`Card`]s in a row have the same
+/// height.
+///
+/// All of it is drawn at once, so use a [`List`] for hundreds of things.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # let (width, teas) = (Width::Narrow, ["Green", "Black"]);
+/// # let grid: Node<()> =
+/// Grid::new(if width.is_wide() { 4 } else { 2 })
+///     .children(teas.map(|tea| Card::new(Text::new(tea))))
+/// # .into();
+/// ```
+pub struct Grid<Event> {
+    columns: u8,
+    gap: Gap,
+    children: Vec<Node<Event>>,
+}
+
+impl<Event> Grid<Event> {
+    /// A grid with this many columns, and at least one.
+    #[must_use]
+    pub const fn new(columns: u8) -> Self {
+        Self {
+            columns: if columns == 0 { 1 } else { columns },
+            gap: Gap::Standard,
+            children: Vec::new(),
+        }
+    }
+
+    /// The space between the children, in both directions.
+    #[must_use]
+    pub const fn gap(mut self, gap: Gap) -> Self {
+        self.gap = gap;
+        self
+    }
+
+    #[must_use]
+    pub fn child(mut self, child: impl View<Event>) -> Self {
+        self.children.push(child.into());
+        self
+    }
+
+    #[must_use]
+    pub fn children<V: View<Event>>(mut self, children: impl IntoIterator<Item = V>) -> Self {
+        self.children.extend(children.into_iter().map(Into::into));
+        self
+    }
+}
+
+impl<Event> From<Grid<Event>> for Node<Event> {
+    fn from(grid: Grid<Event>) -> Self {
+        let mut node = Self::new(Widget::Grid {
+            columns: grid.columns,
+            gap: grid.gap,
+        });
+        node.fill = true;
+        node.children = grid.children;
         node
     }
 }

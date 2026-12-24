@@ -85,7 +85,18 @@ impl App for Gallery {
             .child(price)
             .child(Image::new("https://example.com/a.png", "Apples").ratio(16, 9))
             .child(Image::new(b"GIF", "").small())
-            .child(Toggle::new("Gift", model.changed, |_| Change));
+            .child(Toggle::new("Gift", model.changed, |_| Change))
+            .child(Checkbox::new("Agree", model.changed, |_| Change))
+            .child(
+                Select::new("Size", ["S", "L"], model.changed.then_some(1), |_| Change)
+                    .error((!model.changed).then_some("Choose a size")),
+            )
+            .child(
+                Grid::new(if model.changed { 3 } else { 2 })
+                    .gap(Gap::Small)
+                    .child(Card::new(Text::new("Plain")))
+                    .child(Card::new(Text::new("Tea")).on_press("Open tea", Change)),
+            );
         Tabs::new(0, |_| Change)
             .tab(
                 "List",

@@ -53,6 +53,7 @@ extension Theme.Corners {
 extension EnvironmentValues {
     @Entry fileprivate var isInRow = false
     @Entry fileprivate var isInToolbar = false
+    @Entry fileprivate var isInGrid = false
 }
 
 struct NodeView: View {
@@ -136,19 +137,37 @@ struct NodeView: View {
         case .image(let source, let label, let size):
             ImageNodeView(source: source, label: label, size: size)
         case .toggle(let label, let on):
-            Toggle(
-                label,
-                isOn: Binding {
-                    on
-                } set: { value in
-                    guard value != on else { return }
-                    // Rust assumes that the switch shows this until it says otherwise.
-                    node.widget = .toggle(label: label, on: value)
-                    engine.send(node, .toggle(on: value))
-                })
+            Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
+        case .checkbox(let label, let on):
+            Toggle(label, isOn: toggled(on) { .checkbox(label: label, on: $0) })
+                #if os(macOS)
+                    .toggleStyle(.checkbox)
+                #else
+                    .toggleStyle(CheckboxStyle())
+                #endif
+        case .select(let select):
+            SelectNodeView(node: node, select: select)
+        case .card(let press):
+            CardNodeView(node: node, press: press)
+        case .grid(let columns, let gap):
+            GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
+                ChildrenView(node: node)
+            }
+            .environment(\.isInGrid, true)
         case .tab, .toolbar, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
+        }
+    }
+
+    private func toggled(_ on: Bool, _ widget: @escaping (Bool) -> Widget) -> Binding<Bool> {
+        Binding {
+            on
+        } set: { value in
+            guard value != on else { return }
+            // Rust assumes that the control shows this until it says otherwise.
+            node.widget = widget(value)
+            engine.send(node, .toggle(on: value))
         }
     }
 
@@ -311,6 +330,165 @@ private struct TextFieldNodeView: View {
     }
 }
 
+#if !os(macOS)
+    /// iOS has no checkbox of its own. This one looks like those in Apple's apps.
+    private struct CheckboxStyle: ToggleStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            Button {
+                configuration.isOn.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                        .font(.title3)
+                        .foregroundStyle(
+                            configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                    configuration.label.multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityRepresentation {
+                Toggle(isOn: configuration.$isOn) { configuration.label }
+            }
+        }
+    }
+#endif
+
+private struct SelectNodeView: View {
+    let node: UINode
+    let select: Widget.Select
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                Picker(select.label, selection: selected) {
+                    if select.selected == nil {
+                        // Something to press before the user has chosen.
+                        Text(verbatim: "–").tag(Int?.none)
+                    }
+                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                        Text(option).tag(Int?.some(index))
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+            }
+            if let error = select.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var selected: Binding<Int?> {
+        Binding {
+            select.selected
+        } set: { index in
+            guard let index, index != select.selected else { return }
+            // Rust assumes that the menu shows this until it says otherwise.
+            var shown = select
+            shown.selected = index
+            node.widget = .select(shown)
+            engine.send(node, .select(index: index))
+        }
+    }
+}
+
+private struct CardNodeView: View {
+    let node: UINode
+    let press: String?
+    @Environment(Engine.self) private var engine
+    @Environment(\.isInGrid) private var isInGrid
+    @Environment(\.sheet) private var sheet
+
+    var body: some View {
+        if let press {
+            Button {
+                engine.send(node, .press)
+            } label: {
+                card
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(press)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
+        ChildrenView(node: node)
+            .environment(\.isInGrid, false)
+            .multilineTextAlignment(.leading)
+            .padding()
+            // As high as the other cards in the row.
+            .frame(
+                maxWidth: .infinity, maxHeight: isInGrid ? .infinity : nil, alignment: .topLeading
+            )
+            .background(color, in: .rect(cornerRadius: 16))
+            .contentShape(.rect(cornerRadius: 16))
+    }
+
+    private var color: AnyShapeStyle {
+        #if os(iOS)
+            if sheet == nil {
+                return AnyShapeStyle(Color(uiColor: .secondarySystemGroupedBackground))
+            }
+        #endif
+        return AnyShapeStyle(.fill.tertiary)
+    }
+}
+
+/// Columns of the same width, and rows as high as their highest child. The children stay
+/// the same views when the number of columns changes.
+private struct GridLayout: Layout {
+    let columns: Int
+    let spacing: CGFloat
+
+    private func cellWidth(_ width: CGFloat) -> CGFloat {
+        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    private func rows(_ subviews: Subviews) -> [Subviews.SubSequence] {
+        stride(from: 0, to: subviews.count, by: columns).map {
+            subviews[$0..<min($0 + columns, subviews.count)]
+        }
+    }
+
+    private func height(_ row: Subviews.SubSequence, _ width: CGFloat) -> CGFloat {
+        row.map { $0.sizeThatFits(.init(width: width, height: nil)).height }.max() ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        var width = proposal.width ?? .infinity
+        if !width.isFinite {
+            let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+            width = widest * CGFloat(columns) + spacing * CGFloat(columns - 1)
+        }
+        let rows = rows(subviews)
+        let heights = rows.map { height($0, cellWidth(width)) }.reduce(0, +)
+        return CGSize(width: width, height: heights + spacing * CGFloat(max(0, rows.count - 1)))
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        let width = cellWidth(bounds.width)
+        var y = bounds.minY
+        for row in rows(subviews) {
+            let height = height(row, width)
+            for (column, cell) in row.enumerated() {
+                let x = bounds.minX + CGFloat(column) * (width + spacing)
+                cell.place(at: CGPoint(x: x, y: y), proposal: .init(width: width, height: height))
+            }
+            y += height + spacing
+        }
+    }
+}
+
 #if os(iOS)
     extension Widget.FieldKind {
         fileprivate var keyboard: UIKeyboardType {
@@ -452,10 +630,10 @@ private struct ScreenNodeView: View {
         Group {
             if let content {
                 #if os(iOS)
-                    // What is around a list has the same background as the list.
+                    // What is around a list or a card has a background that they stand out from.
                     PaneView(node: content)
                         .background(
-                            content.scrollsItself && sheet == nil
+                            (content.scrollsItself || content.hasCards) && sheet == nil
                                 ? Color(uiColor: .systemGroupedBackground) : .clear)
                 #else
                     PaneView(node: content)
@@ -580,6 +758,14 @@ private struct PaneView: View {
 }
 
 extension UINode {
+    fileprivate var hasCards: Bool {
+        switch widget {
+        case .card: true
+        case .column, .row, .grid: children.contains(where: \.hasCards)
+        default: false
+        }
+    }
+
     /// A list has no size of its own inside a scroll view.
     fileprivate var scrollsItself: Bool {
         switch widget {

@@ -167,13 +167,24 @@ where
                 event(text)
             }
             (Some(Handler::Select(event)), Action::Select { index }) => {
-                if let Widget::Tabs { selected } = &mut node.widget {
-                    *selected = index;
+                match &mut node.widget {
+                    Widget::Tabs { selected } => *selected = index,
+                    Widget::Select {
+                        selected, options, ..
+                    } => {
+                        if index >= options.len() {
+                            return Err(UiError::UnsupportedAction(id));
+                        }
+                        *selected = Some(index);
+                    }
+                    _ => {}
                 }
                 event(index)
             }
             (Some(Handler::Toggle(event)), Action::Toggle { on }) => {
-                if let Widget::Toggle { on: shown, .. } = &mut node.widget {
+                if let Widget::Toggle { on: shown, .. } | Widget::Checkbox { on: shown, .. } =
+                    &mut node.widget
+                {
                     *shown = on;
                 }
                 event(on)
@@ -323,6 +334,44 @@ mod tests {
                 widget: Widget::Toggle { on: false, .. },
                 ..
             }]
+        ));
+    }
+
+    #[test]
+    fn a_choice_the_app_refuses_is_chosen_back() {
+        #[derive(Default)]
+        struct OnlyFirst;
+        impl App for OnlyFirst {
+            type Event = usize;
+            type Model = ();
+            type ViewModel = Node<usize>;
+            type Effect = UiEffect;
+            fn update(&self, _: usize, (): &mut ()) -> Command<UiEffect, usize> {
+                render()
+            }
+            fn view(&self, (): &()) -> Node<usize> {
+                crate::Select::new("Size", ["S", "L"], Some(0), |index| index).into()
+            }
+        }
+        let mut ui = UiRuntime::<OnlyFirst>::default();
+        ui.start();
+        let select = |index| UiEvent {
+            node: 1,
+            action: Action::Select { index },
+        };
+        assert!(matches!(
+            &ui.dispatch(select(1)).unwrap().patches[..],
+            [Patch::Update {
+                widget: Widget::Select {
+                    selected: Some(0),
+                    ..
+                },
+                ..
+            }]
+        ));
+        assert!(matches!(
+            ui.dispatch(select(2)),
+            Err(UiError::UnsupportedAction(1))
         ));
     }
 

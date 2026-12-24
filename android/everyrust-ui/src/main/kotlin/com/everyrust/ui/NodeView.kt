@@ -40,6 +40,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,19 +93,23 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -164,6 +174,10 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Screen -> ScreenView(node, widget.title, modifier)
         is Widget.Image -> ImageView(widget, modifier)
         is Widget.Toggle -> ToggleView(node, widget, modifier)
+        is Widget.Checkbox -> CheckboxView(node, widget, modifier)
+        is Widget.Select -> SelectView(node, widget, modifier)
+        is Widget.Card -> CardView(node, widget, modifier)
+        is Widget.Grid -> GridView(node, widget, modifier)
         // Their parents draw these.
         is Widget.Sheet,
         is Widget.Alert,
@@ -320,6 +334,123 @@ private fun ToggleView(node: UiNode, widget: Widget.Toggle, modifier: Modifier) 
     ) {
         Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Switch(widget.on, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun CheckboxView(node: UiNode, widget: Widget.Checkbox, modifier: Modifier) {
+    val engine = LocalEngine.current
+    Row(
+        modifier.heightIn(min = 48.dp).toggleable(widget.on, role = Role.Checkbox) { on ->
+            // Rust assumes that the box shows this until it says otherwise.
+            node.widget = widget.copy(on = on)
+            engine.send(node, Action.Toggle(on))
+        },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(widget.on, onCheckedChange = null)
+        Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun SelectView(node: UiNode, widget: Widget.Select, modifier: Modifier) {
+    val engine = LocalEngine.current
+    var isOpen by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(isOpen, { isOpen = it }, modifier) {
+        OutlinedTextField(
+            value = widget.selected?.let(widget.options::getOrNull).orEmpty(),
+            onValueChange = {},
+            modifier =
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+                    .semantics { widget.error?.let { error(it) } },
+            readOnly = true,
+            label = { Text(widget.label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(isOpen) },
+            supportingText = widget.error?.let { { Text(it) } },
+            isError = widget.error != null,
+            singleLine = true,
+        )
+        ExposedDropdownMenu(isOpen, { isOpen = false }) {
+            widget.options.forEachIndexed { index, option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        isOpen = false
+                        if (index != widget.selected) {
+                            // Rust assumes that the menu shows this until it says otherwise.
+                            node.widget = widget.copy(selected = index)
+                            engine.send(node, Action.Select(index))
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardView(node: UiNode, widget: Widget.Card, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val content: @Composable ColumnScope.() -> Unit = {
+        Box(Modifier.padding(Margin)) {
+            AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
+        }
+    }
+    if (widget.press == null) {
+        Card(modifier, content = content)
+    } else {
+        Card(
+            { engine.send(node, Action.Press) },
+            modifier.semantics {
+                contentDescription = widget.press
+                role = Role.Button
+            },
+            content = content,
+        )
+    }
+}
+
+/** Columns of the same width, and rows as high as their highest child. */
+@Composable
+private fun GridView(node: UiNode, widget: Widget.Grid, modifier: Modifier) {
+    val columns = widget.columns
+    Layout(
+        content = {
+            node.children.forEach { child ->
+                key(child.id) { Box(propagateMinConstraints = true) { NodeView(child) } }
+            }
+        },
+        modifier = modifier,
+    ) { cells, constraints ->
+        val gap = widget.gap.size(12.dp).roundToPx()
+        val full =
+            if (constraints.hasBoundedWidth) constraints.maxWidth
+            else cells.maxOfOrNull { it.maxIntrinsicWidth(Constraints.Infinity) }.let {
+                (it ?: 0) * columns + gap * (columns - 1)
+            }
+        val width = ((full - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val rows =
+            cells.indices.chunked(columns).map { row ->
+                val height = row.maxOf { cells[it].maxIntrinsicHeight(width) }
+                row.map { index ->
+                    // The cards of a row are equally high. Other things keep their height.
+                    val isCard = node.children[index].widget is Widget.Card
+                    cells[index].measure(
+                        Constraints(maxWidth = width, minHeight = if (isCard) height else 0)
+                    )
+                }
+            }
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        layout(full, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                row.forEachIndexed { column, cell -> cell.placeRelative(column * (width + gap), y) }
+                y += heights[index] + gap
+            }
+        }
     }
 }
 

@@ -240,6 +240,24 @@
           same([toggle.checked, all(".er-image").length], [false, 2]);
         });
 
+        await test("cards in a grid, a menu and a checkbox", async () => {
+          const cards = all(".er-card").map((card) => card.getBoundingClientRect());
+          same(cards.map((card) => card.width === cards[0].width), [true, true, true, true]);
+          // Two columns, and the cards in a row are equally high.
+          same([cards[0].top === cards[1].top, cards[2].top > cards[1].top], [true, true]);
+          same(cards[2].height === cards[3].height, true);
+          const menu = all("select")[0];
+          same([menu.labels[0].textContent, menu.selectedIndex], ["Season", -1]);
+          button("Autumn").click();
+          same(menu.value, "Autumn");
+          menu.value = "Winter";
+          menu.dispatchEvent(new (frame.contentWindow.Event)("input", { bubbles: true }));
+          same([menu.value, menu === all("select")[0]], ["Winter", true]);
+          const box = all(".er-checkbox")[0];
+          box.labels[0].click();
+          same([box.checked, box.labels[0].textContent], [true, "I like this season"]);
+        });
+
         await test("opens a sheet, and closes it in every way", async () => {
           const dialogs = () => all("dialog");
           const cancel = () =>

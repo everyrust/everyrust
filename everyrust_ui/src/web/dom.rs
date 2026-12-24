@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use wasm_bindgen::JsCast;
 use web_sys::{
     Document, Element, FocusOptions, HtmlDialogElement, HtmlElement, HtmlInputElement,
-    HtmlTextAreaElement,
+    HtmlSelectElement, HtmlTextAreaElement,
 };
 
 use super::window;
@@ -334,16 +334,8 @@ impl Dom {
                 append(&button, &self.create("span", "er-label"));
                 button
             }
-            Widget::TextField { multiline, .. } => {
-                let field = self.create("div", "er-field");
-                append(&field, &self.create("label", "er-field-label"));
-                append(&field, &self.field(*multiline));
-                let error = self.create("div", "er-error");
-                // Read when it appears, after what the user is typing.
-                set(&error, "aria-live", "polite");
-                append(&field, &error);
-                field
-            }
+            Widget::TextField { multiline, .. } => self.labelled(&self.field(*multiline)),
+            Widget::Select { .. } => self.labelled(&self.create("select", "er-input")),
             Widget::Icon { .. } => self.create("span", "er-icon"),
             Widget::Row { .. } => self.create("div", "er-line"),
             Widget::Column { .. } => self.create("div", "er-column"),
@@ -393,6 +385,23 @@ impl Dom {
                 append(&label, &switch);
                 label
             }
+            Widget::Checkbox { .. } => {
+                let label = self.create("label", "er-check");
+                let checkbox = self.create("input", "er-checkbox");
+                set(&checkbox, "type", "checkbox");
+                append(&label, &checkbox);
+                append(&label, &self.create("span", "er-toggle-label"));
+                label
+            }
+            Widget::Card { .. } => {
+                let card = self.create("div", "er-card");
+                // Above the content, because a button can't have every kind of content.
+                let press = self.create("button", "er-card-press");
+                set(&press, "type", "button");
+                append(&card, &press);
+                card
+            }
+            Widget::Grid { .. } => self.create("div", "er-grid"),
             Widget::Sheet => {
                 let sheet = self.create("dialog", "er-sheet");
                 // A click outside of it is a "cancel" event too.
@@ -413,6 +422,18 @@ impl Dom {
                 alert
             }
         }
+    }
+
+    /// A label above the input, and a place for an error below it.
+    fn labelled(&self, input: &Element) -> Element {
+        let field = self.create("div", "er-field");
+        append(&field, &self.create("label", "er-field-label"));
+        append(&field, input);
+        let error = self.create("div", "er-error");
+        // Read when it appears, after what the user is typing.
+        set(&error, "aria-live", "polite");
+        append(&field, &error);
+        field
     }
 
     fn field(&self, multiline: bool) -> Element {
@@ -496,8 +517,6 @@ impl Dom {
                 kind,
                 error,
             } => {
-                let title = part(element, "er-field-label");
-                title.set_text_content(Some(label));
                 let mut input = part(element, "er-input");
                 if matches!(old, Some(Widget::TextField { multiline: old, .. }) if old != multiline)
                 {
@@ -507,24 +526,8 @@ impl Dom {
                         .expect("the field is on screen");
                     input = new;
                 }
-                let id = element.get_attribute(ID).expect("every node has an id");
-                input.set_id(&format!("er-input-{id}"));
-                set(&title, "for", &input.id());
                 set_kind(&input, *kind, *multiline);
-
-                let problem = part(element, "er-error");
-                problem.set_id(&format!("er-error-{id}"));
-                let text = error.as_deref().unwrap_or("");
-                if problem.text_content().as_deref() != Some(text) {
-                    problem.set_text_content(Some(text));
-                }
-                if error.is_some() {
-                    set(&input, "aria-invalid", "true");
-                    set(&input, "aria-describedby", &problem.id());
-                } else {
-                    let _ = input.remove_attribute("aria-invalid");
-                    let _ = input.remove_attribute("aria-describedby");
-                }
+                paint_labelled(element, &input, label, error.as_deref());
                 set_value(&input, value);
             }
             Widget::Icon { name, label } => {
@@ -551,16 +554,7 @@ impl Dom {
                 part(&part(element, "er-header"), "er-title").set_text_content(Some(title));
             }
             Widget::Row { gap, align } | Widget::Column { gap, align } => {
-                set(
-                    element,
-                    "data-gap",
-                    match gap {
-                        Gap::None => "none",
-                        Gap::Small => "small",
-                        Gap::Standard => "standard",
-                        Gap::Large => "large",
-                    },
-                );
+                set(element, "data-gap", gap_name(*gap));
                 set(
                     element,
                     "data-align",
@@ -596,6 +590,44 @@ impl Dom {
                 part(element, "er-toggle-label").set_text_content(Some(label));
                 let switch = part(element, "er-switch");
                 switch.unchecked_ref::<HtmlInputElement>().set_checked(*on);
+            }
+            Widget::Checkbox { label, on } => {
+                part(element, "er-toggle-label").set_text_content(Some(label));
+                let checkbox = part(element, "er-checkbox");
+                checkbox
+                    .unchecked_ref::<HtmlInputElement>()
+                    .set_checked(*on);
+            }
+            Widget::Select {
+                label,
+                options,
+                selected,
+                error,
+            } => {
+                let select = part(element, "er-input");
+                // New options would close the menu while it is open.
+                if !matches!(old, Some(Widget::Select { options: old, .. }) if old == options) {
+                    select.set_text_content(None);
+                    for option in options {
+                        let item = self.create("option", "");
+                        item.set_text_content(Some(option));
+                        append(&select, &item);
+                    }
+                }
+                let index = selected.and_then(|index| i32::try_from(index).ok());
+                select
+                    .unchecked_ref::<HtmlSelectElement>()
+                    .set_selected_index(index.unwrap_or(-1));
+                paint_labelled(element, &select, label, error.as_deref());
+            }
+            Widget::Card { press } => {
+                let button = part(element, "er-card-press");
+                set_hidden(&button, press.is_none());
+                set(&button, "aria-label", press.as_deref().unwrap_or(""));
+            }
+            Widget::Grid { columns, gap } => {
+                set(element, "data-gap", gap_name(*gap));
+                set(element, "style", &format!("--er-columns: {columns}"));
             }
             Widget::Alert {
                 title,
@@ -769,6 +801,37 @@ impl Dom {
 }
 
 /// Change the text of a field only if it is different, and keep the cursor.
+const fn gap_name(gap: Gap) -> &'static str {
+    match gap {
+        Gap::None => "none",
+        Gap::Small => "small",
+        Gap::Standard => "standard",
+        Gap::Large => "large",
+    }
+}
+
+fn paint_labelled(field: &Element, input: &Element, label: &str, error: Option<&str>) {
+    let id = field.get_attribute(ID).expect("every node has an id");
+    input.set_id(&format!("er-input-{id}"));
+    let title = part(field, "er-field-label");
+    title.set_text_content(Some(label));
+    set(&title, "for", &input.id());
+
+    let problem = part(field, "er-error");
+    problem.set_id(&format!("er-error-{id}"));
+    let text = error.unwrap_or("");
+    if problem.text_content().as_deref() != Some(text) {
+        problem.set_text_content(Some(text));
+    }
+    if error.is_some() {
+        set(input, "aria-invalid", "true");
+        set(input, "aria-describedby", &problem.id());
+    } else {
+        let _ = input.remove_attribute("aria-invalid");
+        let _ = input.remove_attribute("aria-describedby");
+    }
+}
+
 /// The keyboard of a phone, and what the browser can fill in. The type of the input stays
 /// "text", because an "email" input hides spaces from the app and has no cursor position.
 fn set_kind(input: &Element, kind: FieldKind, multiline: bool) {

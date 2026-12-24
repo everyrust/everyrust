@@ -110,11 +110,25 @@ struct EngineTests {
                     size: .wide(width: 16, height: 9))))
         #expect(has(.image(source: "data:image/gif;base64,R0lG", label: "", size: .small)))
         #expect(has(.toggle(label: "Gift", on: false)))
+        #expect(has(.checkbox(label: "Agree", on: false)))
+        #expect(
+            has(
+                .select(
+                    .init(
+                        label: "Size", options: ["S", "L"], selected: nil, error: "Choose a size")))
+        )
+        #expect(has(.grid(columns: 2, gap: .small)))
+        #expect(has(.card(press: nil)))
+        #expect(has(.card(press: "Open tea")))
         #expect(!has(.sheet))
 
         engine.send(engine.root!, .press)
 
         #expect(has(.toggle(label: "Gift", on: true)))
+        #expect(has(.checkbox(label: "Agree", on: true)))
+        #expect(
+            has(.select(.init(label: "Size", options: ["S", "L"], selected: 1, error: nil))))
+        #expect(has(.grid(columns: 3, gap: .small)))
         #expect(has(.sheet))
         #expect(has(.alert(title: "Delete it?", message: "For ever.", close: "Keep")))
     }

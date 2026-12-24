@@ -30,6 +30,8 @@ pub enum Event {
     IdeaReceived(u32, http::Result<Response<String>>),
     FilterChanged(String),
     InternetToggled(bool),
+    SeasonChosen(usize),
+    AgreeChanged(bool),
     GreetPressed,
     NameChanged(String),
     GreetClosed,
@@ -71,6 +73,8 @@ pub struct Model {
 #[derive(Default)]
 struct Demo {
     internet: bool,
+    season: Option<usize>,
+    agrees: bool,
     name: String,
     is_greeting: bool,
     alert: Option<DemoAlert>,
@@ -245,6 +249,8 @@ impl App for Notes {
             }
             Event::FilterChanged(filter) => model.filter = filter,
             Event::InternetToggled(on) => model.demo.internet = on,
+            Event::SeasonChosen(season) => model.demo.season = Some(season),
+            Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
             Event::GreetPressed => model.demo.is_greeting = true,
             Event::NameChanged(name) => model.demo.name = name,
             Event::GreetClosed => model.demo.is_greeting = false,
@@ -263,7 +269,11 @@ impl App for Notes {
         Tabs::new(model.tab, Event::TabSelected)
             .tab("Notes", IconName::Note, notes(model))
             .tab("10,000 rows", IconName::List, long_list(model))
-            .tab("Widgets", IconName::Settings, widgets(&model.demo))
+            .tab(
+                "Widgets",
+                IconName::Settings,
+                widgets(&model.demo, model.width),
+            )
             .into()
     }
 }
@@ -373,7 +383,14 @@ fn long_list(model: &Model) -> Navigation<Event> {
 /// Loaded only when the user asks for it.
 const INTERNET_IMAGE: &str = "https://avatars.githubusercontent.com/u/9919?s=200";
 
-fn widgets(demo: &Demo) -> Screen<Event> {
+const SEASONS: [(&str, &str); 4] = [
+    ("Spring", "Everything starts to grow"),
+    ("Summer", "Long days"),
+    ("Autumn", "Leaves fall, and the air is clear after the rain"),
+    ("Winter", "Snow"),
+];
+
+fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
     let mountains = include_bytes!("../assets/mountains.png");
     let mut content = Column::new()
         .child(Image::new(mountains, "Mountains at sunset").ratio(2, 1))
@@ -390,7 +407,29 @@ fn widgets(demo: &Demo) -> Screen<Event> {
     if demo.internet {
         content = content.child(Image::new(INTERNET_IMAGE, "The GitHub logo").medium());
     }
+    let cards = SEASONS
+        .into_iter()
+        .enumerate()
+        .map(|(index, (name, text))| {
+            let content = Column::new()
+                .gap(Gap::Small)
+                .child(Text::new(name).headline())
+                .child(Text::new(text).caption());
+            Card::new(content).on_press(name, Event::SeasonChosen(index))
+        });
     let content = content
+        .child(Grid::new(if width.is_wide() { 4 } else { 2 }).children(cards))
+        .child(Select::new(
+            "Season",
+            SEASONS.map(|(name, _)| name),
+            demo.season,
+            Event::SeasonChosen,
+        ))
+        .child(Checkbox::new(
+            "I like this season",
+            demo.agrees,
+            Event::AgreeChanged,
+        ))
         .child(Button::new("Say hello", Event::GreetPressed).primary())
         .child(Button::new("Reset", Event::ResetPressed).destructive());
 

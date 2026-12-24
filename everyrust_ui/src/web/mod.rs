@@ -8,7 +8,9 @@ use std::rc::Rc;
 
 use everyrust_core::App;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-use web_sys::{Element, Event, HtmlInputElement, HtmlTextAreaElement, PopStateEvent, Window};
+use web_sys::{
+    Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement, PopStateEvent, Window,
+};
 
 use crate::effects::{EffectRequest, EffectResponse};
 use crate::ffi::Reply;
@@ -115,6 +117,10 @@ where
                     self.send(tabs, Action::Select { index });
                 }
             }
+        } else if button.matches(".er-card-press").is_ok_and(|yes| yes) {
+            if let Some(id) = dom::owner(&button) {
+                self.send(id, Action::Press);
+            }
         } else if let Some(id) = dom::id(&button) {
             self.send(id, Action::Press);
         }
@@ -148,6 +154,13 @@ where
             if let Some(id) = dom::owner(&field) {
                 let on = switch.checked();
                 self.send(id, Action::Toggle { on });
+            }
+            return;
+        }
+        if let Some(select) = field.dyn_ref::<HtmlSelectElement>() {
+            let index = usize::try_from(select.selected_index());
+            if let (Some(id), Ok(index)) = (dom::owner(&field), index) {
+                self.send(id, Action::Select { index });
             }
             return;
         }

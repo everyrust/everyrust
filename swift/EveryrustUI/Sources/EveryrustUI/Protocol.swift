@@ -20,6 +20,10 @@ enum Widget: Equatable {
     case toolbar
     case image(source: String, label: String, size: ImageSize)
     case toggle(label: String, on: Bool)
+    case checkbox(label: String, on: Bool)
+    case select(Select)
+    case card(press: String?)
+    case grid(columns: Int, gap: Gap)
     case sheet
     case alert(title: String, message: String, close: String)
 
@@ -28,6 +32,13 @@ enum Widget: Equatable {
         var value: String
         let multiline: Bool
         let kind: FieldKind
+        let error: String?
+    }
+
+    struct Select: Decodable, Equatable {
+        let label: String
+        let options: [String]
+        var selected: Int?
         let error: String?
     }
 
@@ -43,7 +54,7 @@ enum Widget: Equatable {
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
-        case gap, align, source, size, on, message, close
+        case gap, align, source, size, on, message, close, press, columns
     }
 
     init(from decoder: any Decoder) throws {
@@ -91,6 +102,16 @@ extension Widget: Decodable {
             self = try .toggle(
                 label: c.decode(String.self, forKey: .label),
                 on: c.decode(Bool.self, forKey: .on))
+        case "checkbox":
+            self = try .checkbox(
+                label: c.decode(String.self, forKey: .label),
+                on: c.decode(Bool.self, forKey: .on))
+        case "select": self = try .select(Select(from: decoder))
+        case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
+        case "grid":
+            self = try .grid(
+                columns: c.decode(Int.self, forKey: .columns),
+                gap: c.decode(Gap.self, forKey: .gap))
         case "sheet": self = .sheet
         case "alert":
             self = try .alert(

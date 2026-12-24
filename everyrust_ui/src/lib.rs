@@ -68,9 +68,9 @@ pub use everyrust_kv as storage;
 pub use diff::{NodeId, Patch, WireNode};
 pub use ffi::Host;
 pub use node::{
-    Alert, Align, Button, ButtonStyle, Column, FieldKind, Gap, Icon, IconName, Image, ImageSize,
-    ImageSource, List, Navigation, Node, Row, Screen, Tabs, Text, TextField, TextStyle, Toggle,
-    View, Widget,
+    Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, FieldKind, Gap, Grid, Icon,
+    IconName, Image, ImageSize, ImageSource, List, Navigation, Node, Row, Screen, Select, Tabs,
+    Text, TextField, TextStyle, Toggle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 pub use theme::{Color, Corners, Theme};
@@ -92,8 +92,8 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 /// Everything an app needs to describe its UI, and to use HTTP and storage.
 pub mod prelude {
     pub use crate::{
-        Alert, Align, Button, Color, Column, Corners, FieldKind, Gap, Http, Icon, IconName, Image,
-        List, Navigation, Node, Row, Screen, Storage, Tabs, Text, TextField, Theme, Toggle,
-        UiEffect, UiRuntime, View, Width,
+        Alert, Align, Button, Card, Checkbox, Color, Column, Corners, FieldKind, Gap, Grid, Http,
+        Icon, IconName, Image, List, Navigation, Node, Row, Screen, Select, Storage, Tabs, Text,
+        TextField, Theme, Toggle, UiEffect, UiRuntime, View, Width,
     };
 }

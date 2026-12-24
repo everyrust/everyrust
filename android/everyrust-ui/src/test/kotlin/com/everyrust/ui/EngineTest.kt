@@ -97,11 +97,19 @@ class EngineTest {
         )
         assertTrue(has(Widget.Image("data:image/gif;base64,R0lG", "", ImageSize.Small)))
         assertTrue(has(Widget.Toggle("Gift", false)))
+        assertTrue(has(Widget.Checkbox("Agree", false)))
+        assertTrue(has(Widget.Select("Size", listOf("S", "L"), null, "Choose a size")))
+        assertTrue(has(Widget.Grid(2, Gap.Small)))
+        assertTrue(has(Widget.Card(null)))
+        assertTrue(has(Widget.Card("Open tea")))
         assertFalse(has(Widget.Sheet))
 
         engine.send(engine.root!!, Action.Press)
 
         assertTrue(has(Widget.Toggle("Gift", true)))
+        assertTrue(has(Widget.Checkbox("Agree", true)))
+        assertTrue(has(Widget.Select("Size", listOf("S", "L"), 1, null)))
+        assertTrue(has(Widget.Grid(3, Gap.Small)))
         assertTrue(has(Widget.Sheet))
         assertTrue(has(Widget.Alert("Delete it?", "For ever.", "Keep")))
     }
