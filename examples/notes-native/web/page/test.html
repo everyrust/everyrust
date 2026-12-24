@@ -534,8 +534,14 @@
           const undo = button("Undo");
           const { x, y, width, height } = undo.getBoundingClientRect();
           same(page().elementFromPoint(x + width / 2, y + height / 2) === undo, true);
+          // The page ends above it.
+          const bottom = () => all(".er-panels")[0].getBoundingClientRect().bottom;
+          const top = all(".er-message")[0].getBoundingClientRect().top;
+          const end = bottom();
+          same(end < top, true);
           undo.click();
           same([texts(".er-message"), status()], [[], [""]]);
+          same(bottom() > end, true);
           same(all(".er-switch")[0].checked, true);
 
           const reset = () => {

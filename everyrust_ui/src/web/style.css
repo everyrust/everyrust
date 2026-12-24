@@ -1064,7 +1064,26 @@ summary.er-input::-webkit-details-marker {
   max-width: calc(100% - 2rem);
 }
 
+/* The page ends above it, with the same space on both sides. */
+body:has(> .er-message) {
+  --er-message-room: calc(var(--er-message-height) + 2rem + env(safe-area-inset-bottom));
+
+  > .er-tabs > .er-panels {
+    margin-block-end: var(--er-message-room);
+  }
+
+  > .er-navigation,
+  > .er-screen {
+    height: calc(100dvh - var(--er-message-room));
+  }
+}
+
 @media (max-width: 47.99rem) {
+  body:has(> .er-tabs):has(> .er-message) {
+    /* The bar with the tabs has the safe area in it. */
+    --er-message-room: calc(var(--er-message-height) + 2rem);
+  }
+
   body:has(> .er-tabs) > .er-message {
     inset-block-end: calc(5rem + env(safe-area-inset-bottom));
   }

@@ -375,7 +375,8 @@ Event::NoteDeleted(id) => {
 - With an older iOS or without tabs, an iPhone only vibrates and a screen reader says the
   text, but **there is no button**.
 - Browsers have no control for it either. It is a popover, which looks as the browser draws
-  it, and it waits while the pointer or the focus is on it. Your page can style `.er-message`.
+  it, and it waits while the pointer or the focus is on it. The screen ends above it there
+  too. Your page can style `.er-message`.
 - A sheet hides it or blocks its button, so close the sheet first.
 
 So a message is never the only sign of what happened, or the only way to do something. For
