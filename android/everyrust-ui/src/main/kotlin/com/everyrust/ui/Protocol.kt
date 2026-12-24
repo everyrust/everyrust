@@ -47,6 +47,11 @@ internal typealias Minute = @Serializable(MinuteSerializer::class) LocalTime
 
 @Serializable
 internal sealed interface Widget {
+    /** The input is JSON for the [com.everyrust.ui.Plugin] that draws it. */
+    @Serializable
+    @SerialName("plugin")
+    data class Plugin(val name: String, val input: String) : Widget
+
     @Serializable
     @SerialName("text")
     data class Text(val value: String, val style: TextStyle) : Widget
@@ -368,6 +373,12 @@ internal sealed interface Effect {
     @Serializable
     @SerialName("message")
     class Message(val text: String, val action: String?) : Effect
+
+    /**
+     * Work of a [com.everyrust.ui.Plugin]. The input and the result are JSON. The [Engine] runs
+     * it itself too.
+     */
+    @Serializable @SerialName("plugin") class Plugin(val name: String, val input: String) : Effect
 }
 
 @Serializable internal data class HttpHeader(val name: String, val value: String)
@@ -387,6 +398,8 @@ internal sealed interface EffectResult {
 
     @Serializable @SerialName("message") class Message(val pressed: Boolean) : EffectResult
 
+    @Serializable @SerialName("plugin") class Plugin(val output: String) : EffectResult
+
     @Serializable
     @SerialName("failed")
     class Failed(val reason: FailureReason, val message: String) : EffectResult
@@ -397,6 +410,7 @@ internal enum class FailureReason {
     @SerialName("io") Io,
     @SerialName("timeout") Timeout,
     @SerialName("url") Url,
+    @SerialName("unavailable") Unavailable,
 }
 
 @Serializable internal class EffectRequest(val id: Long, val effect: Effect)
@@ -467,4 +481,6 @@ internal sealed interface Action {
     @Serializable @SerialName("pickTime") data class PickTime(val time: Minute) : Action
 
     @Serializable @SerialName("close") data object Close : Action
+
+    @Serializable @SerialName("plugin") data class Plugin(val output: String) : Action
 }

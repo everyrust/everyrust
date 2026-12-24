@@ -15,6 +15,7 @@ use crate::{
 };
 
 const ID: &str = "data-id";
+const PLUGIN: &str = "data-plugin";
 
 /// A node on screen.
 struct View {
@@ -65,6 +66,12 @@ pub struct Dom {
 /// The node that `element` draws.
 pub fn id(element: &Element) -> Option<NodeId> {
     element.get_attribute(ID)?.parse().ok()
+}
+
+/// Whether a plugin drew the node that `element` is a part of.
+pub fn is_of_plugin(element: &Element) -> bool {
+    let node = element.closest("[data-id]").ok().flatten();
+    node.is_some_and(|node| node.has_attribute(PLUGIN))
 }
 
 /// The node that `element` is a part of.
@@ -360,6 +367,14 @@ impl Dom {
     /// The element for a widget, with its fixed parts.
     fn make(&self, widget: &Widget) -> Element {
         match widget {
+            Widget::Plugin { name, web, .. } => {
+                let element = (web.create)(&self.document).unwrap_or_else(|error| {
+                    web_sys::console::error_2(&format!("{name} can't be drawn").into(), &error);
+                    self.create("div", "")
+                });
+                set(&element, PLUGIN, name);
+                element
+            }
             Widget::Text { .. } => self.create("div", ""),
             Widget::DateText { .. } | Widget::TimeText { .. } => self.create("time", ""),
             Widget::Button { .. } => {
@@ -606,6 +621,7 @@ impl Dom {
     /// Show what the widget says. `old` is what the element shows now.
     fn paint(&self, element: &Element, widget: &Widget, old: Option<&Widget>) {
         match widget {
+            Widget::Plugin { input, web, .. } => (web.update)(input, element),
             // Text goes in as text and never as HTML.
             Widget::Text { value, style } => {
                 paint_text(element, value, *style);

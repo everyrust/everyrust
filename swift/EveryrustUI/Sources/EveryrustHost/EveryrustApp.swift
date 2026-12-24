@@ -5,7 +5,7 @@ import SwiftUI
 
 // Rust has one instance of the app in each process, so there is one engine too. A
 // second one would take the UI and the effects away from the first.
-@MainActor private let engine = Engine(transport: transport())
+@MainActor private var engine: Engine?
 
 /// The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there.
 @MainActor private func transport() -> any Transport {
@@ -18,10 +18,22 @@ import SwiftUI
 
 /// The whole UI of the Rust app that is linked into this process.
 public struct EveryrustApp: View {
-    public init() {}
+    private let plugins: [any Plugin]
+
+    /// `plugins` are the Swift parts of the plugins that the Rust code uses.
+    public init(plugins: [any Plugin] = []) {
+        self.plugins = plugins
+    }
 
     public var body: some View {
-        EngineView(engine: engine)
+        EngineView(engine: start())
+    }
+
+    private func start() -> Engine {
+        if let engine { return engine }
+        let new = Engine(transport: transport(), plugins: plugins)
+        engine = new
+        return new
     }
 }
 

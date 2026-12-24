@@ -1,3 +1,4 @@
+use everyrust_share::PasteButton;
 use everyrust_ui::prelude::*;
 
 use crate::{
@@ -43,11 +44,13 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
         .child(delivery)
         .child(Toggle::new("It's a gift", form.is_gift, Event::GiftChanged));
     if form.is_gift {
-        content = content.child(TextField::new(
-            "Message on the card",
-            &form.message,
-            Event::MessageChanged,
-        ));
+        content = content
+            .child(TextField::new(
+                "Message on the card",
+                &form.message,
+                Event::MessageChanged,
+            ))
+            .child(PasteButton::node("Paste", Event::MessagePasted));
     }
     let content = content
         .child(Checkbox::new(

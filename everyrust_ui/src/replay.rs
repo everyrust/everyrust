@@ -209,6 +209,9 @@ fn kind_and_label(widget: &Widget) -> (String, Option<String>) {
         _ => None,
     };
     let kind = take("type").unwrap_or_default();
+    if kind == "plugin" {
+        return (kind, take("name"));
+    }
     (kind, take("label").or_else(|| take("title")))
 }
 

@@ -18,10 +18,10 @@ browsers have no control, so we look at the options first.
 
 ## The order
 
-1. **Plugins:** a way for an app to add its own native view and its own native call, in Swift and
-   Kotlin, without a change to Everyrust. `export_app!` can't take these today. Each native feature
-   is then a library of its own, and anybody can write one. The first plugin is share, copy and
-   paste, and opening a link, because it is small and most apps need it.
+1. **Plugins (done):** an app can add its own native view and its own native call, in Swift and
+   Kotlin, without a change to Everyrust ([how](plugins.md)). Each native feature is then a library
+   of its own, and anybody can write one. The first is [`everyrust_share`](../everyrust_share):
+   share, copy and paste, and opening a link.
 2. **The life of the app and links into it:** the app goes to the background and comes back, and a
    link opens the right screen.
 3. **Photo picker,** then the camera. This brings permissions.
@@ -70,6 +70,9 @@ privacy forms short.
 | Secrets | Keychain | Keystore | None |
 | Images | ImageIO | Coil | `<img>` |
 | Video | AVKit | Media3 | `<video>` |
+| Share (plugin) | Share sheet | Sharesheet | Web Share |
+| Open a link, mail, phone or map app (plugin) | UIApplication | Intent | Link |
+| Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
 ### Must have
 
@@ -78,10 +81,7 @@ privacy forms short.
 | Camera, one photo | UIImagePickerController | System camera | File field | Built in |
 | Pick photos and videos | PhotosPicker | Photo Picker | File field | Built in |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
-| Share | ShareLink | Sharesheet | Web Share | Built in |
-| Open a link, mail, phone or map app | openURL | Intent | Link | Built in |
 | Links that open the app | Universal Links | App Links | Address of the page | Built in |
-| Copy and paste | UIPasteboard | ClipboardManager | Clipboard API | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility | Built in |
 | Version, language, online | Bundle, Locale, NWPathMonitor | PackageManager, Locale, ConnectivityManager | `navigator` | Plugin |

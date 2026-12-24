@@ -38,6 +38,8 @@ enum Widget: Equatable {
     case cell(columns: Int)
     case sheet
     case alert(title: String, message: String, close: String)
+    /// The input is JSON for the ``Plugin`` that draws it.
+    case plugin(name: String, input: String)
 
     struct TextField: Decodable, Equatable {
         let label: String
@@ -125,13 +127,17 @@ extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
         case gap, align, source, size, on, message, close, press, columns, actions, open, badge
-        case url, width, height
+        case url, width, height, input
     }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         let type = try c.decode(String.self, forKey: .type)
         switch type {
+        case "plugin":
+            self = try .plugin(
+                name: c.decode(String.self, forKey: .name),
+                input: c.decode(String.self, forKey: .input))
         case "text":
             self = try .text(
                 value: c.decode(String.self, forKey: .value),
@@ -298,7 +304,7 @@ enum Patch: Decodable {
 }
 
 extension Effect: Decodable {
-    private enum Keys: String, CodingKey { case type, key, value, text, action }
+    private enum Keys: String, CodingKey { case type, key, value, text, action, name, input }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -319,6 +325,10 @@ extension Effect: Decodable {
                 value: c.decode(Data.self, forKey: .value))
         case "secureDelete": self = try .secureDelete(key: c.decode(String.self, forKey: .key))
         case "now": self = .now
+        case "plugin":
+            self = try .plugin(
+                name: c.decode(String.self, forKey: .name),
+                input: c.decode(String.self, forKey: .input))
         case "message":
             self = try .message(
                 text: c.decode(String.self, forKey: .text),
@@ -342,7 +352,7 @@ struct EffectResponse: Encodable {
 
 extension EffectResult: Encodable {
     private enum Keys: String, CodingKey {
-        case type, status, headers, body, value, keys, date, time, pressed, reason, message
+        case type, status, headers, body, value, keys, date, time, pressed, reason, message, output
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -366,6 +376,9 @@ extension EffectResult: Encodable {
         case .message(let pressed):
             try c.encode("message", forKey: .type)
             try c.encode(pressed, forKey: .pressed)
+        case .plugin(let output):
+            try c.encode("plugin", forKey: .type)
+            try c.encode(output, forKey: .output)
         case .failed(let reason, let message):
             try c.encode("failed", forKey: .type)
             try c.encode(reason, forKey: .reason)
@@ -419,9 +432,10 @@ struct UIEvent: Encodable {
         case pickDates(first: LocalDate, last: LocalDate)
         case pickTime(time: LocalTime)
         case close
+        case plugin(output: String)
 
         private enum Keys: String, CodingKey {
-            case type, text, index, depth, row, width, on, value, date, first, last, time
+            case type, text, index, depth, row, width, on, value, date, first, last, time, output
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -466,6 +480,9 @@ struct UIEvent: Encodable {
                 try c.encode(time, forKey: .time)
             case .close:
                 try c.encode("close", forKey: .type)
+            case .plugin(let output):
+                try c.encode("plugin", forKey: .type)
+                try c.encode(output, forKey: .output)
             }
         }
     }

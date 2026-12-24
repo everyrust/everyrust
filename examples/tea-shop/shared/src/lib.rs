@@ -9,7 +9,8 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
-use everyrust_ui::{Now, prelude::*, storage::DataResult};
+use everyrust_share::{CopyText, OpenLink, Share};
+use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 
 use shop::{Filter, Kind, Line, Problems, Saved, Sort};
 
@@ -96,6 +97,12 @@ pub enum Event {
     TeaOpened(String),
     TeaClosed,
     SectionChanged(Option<usize>),
+    /// These have the id of the tea.
+    SharePressed(String),
+    RecipeCopied(String),
+    MorePressed,
+    /// With what the user sees if it worked.
+    Done(Option<&'static str>, Result<(), PluginError>),
     TeaAdded(String),
     TeaCounted(String, u32),
     TeaRemoved(String),
@@ -113,6 +120,7 @@ pub enum Event {
     TownChanged(String),
     GiftChanged(bool),
     MessageChanged(String),
+    MessagePasted(String),
     KeepChanged(bool),
     OrderSent,
     /// Has the number of the order.
@@ -122,6 +130,8 @@ pub enum Event {
 }
 
 const STORAGE_KEY: &str = "shop";
+const WEBSITE: &str = "https://github.com/everyrust/everyrust";
+const ABOUT_TEA: &str = "https://en.wikipedia.org/wiki/Tea";
 
 impl App for TeaShop {
     type Event = Event;
@@ -166,6 +176,36 @@ impl App for TeaShop {
             }
             Event::SectionChanged(section) => model.section = section,
             Event::TeaClosed => model.open = None,
+            Event::SharePressed(id) => {
+                let Some(tea) = shop::tea(&id) else {
+                    return Command::done();
+                };
+                return Share::text(format!("{}: {}", tea.name, tea.about))
+                    .link(WEBSITE)
+                    .request()
+                    .then_send(|result| Event::Done(None, result));
+            }
+            Event::RecipeCopied(id) => {
+                let Some(tea) = shop::tea(&id) else {
+                    return Command::done();
+                };
+                return CopyText::new(tea.brewing)
+                    .request()
+                    .then_send(|result| Event::Done(Some("Recipe copied"), result));
+            }
+            Event::MorePressed => {
+                return OpenLink::to(ABOUT_TEA)
+                    .request()
+                    .then_send(|result| Event::Done(None, result));
+            }
+            Event::Done(text, result) => {
+                let text = match result {
+                    Ok(()) => text.map(Into::into),
+                    Err(PluginError::Unavailable) => Some("This is not possible here".into()),
+                    Err(error) => Some(error.to_string()),
+                };
+                return text.map_or_else(Command::done, |text: String| Message::new(text).show());
+            }
             Event::TeaAdded(id) => return change(model, |saved| saved.cart.add(&id, 1)),
             Event::TeaCounted(id, count) => {
                 return change(model, |saved| saved.cart.set_count(&id, count));
@@ -216,6 +256,11 @@ impl App for TeaShop {
             Event::MessageChanged(message) => {
                 if let Some(form) = &mut model.form {
                     form.message = message;
+                }
+            }
+            Event::MessagePasted(text) => {
+                if let Some(form) = &mut model.form {
+                    form.message.push_str(&text);
                 }
             }
             Event::TownChanged(town) => {
@@ -326,6 +371,26 @@ mod tests {
         };
         let read = load(Ok(Some(value))).unwrap();
         assert_eq!(&read.cart, cart);
+    }
+
+    #[test]
+    fn a_tea_can_be_shared_and_its_recipe_copied() {
+        let mint = shop::tea("mint").unwrap();
+        let mut model = shop([]);
+        let mut ask = |event| {
+            let mut command = TeaShop.update(event, &mut model);
+            let request = command.effects().find_map(UiEffect::into_plugin);
+            request.unwrap().operation
+        };
+        let share = Share::text(format!("Garden mint: {}", mint.about)).link(WEBSITE);
+        assert_eq!(ask(Event::SharePressed("mint".into())).read(), Some(share));
+        let copy = CopyText::new(mint.brewing);
+        assert_eq!(ask(Event::RecipeCopied("mint".into())).read(), Some(copy));
+
+        let failed = Event::Done(None, Err(PluginError::Unavailable));
+        let mut command = TeaShop.update(failed, &mut model);
+        let message = command.effects().find_map(UiEffect::into_message);
+        assert_eq!(message.unwrap().operation.text, "This is not possible here");
     }
 
     #[test]

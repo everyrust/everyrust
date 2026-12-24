@@ -1,0 +1,37 @@
+[package]
+name = "everyrust_share"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Share, copy, paste and open links in an Everyrust app"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+everyrust_core = { path = "../everyrust_core" }
+everyrust_ui = { path = "../everyrust_ui" }
+serde = { workspace = true, features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Clipboard",
+    "Document",
+    "DomException",
+    "Element",
+    "Event",
+    "EventTarget",
+    "Location",
+    "Navigator",
+    "ShareData",
+    "Url",
+    "Window",
+] }
+
+[lints]
+workspace = true

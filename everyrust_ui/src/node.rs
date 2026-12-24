@@ -20,6 +20,14 @@ use serde::{Serialize, Serializer};
 )]
 #[non_exhaustive]
 pub enum Widget {
+    /// Drawn by a [`plugin`](crate::plugin). The input is JSON.
+    Plugin {
+        name: String,
+        input: String,
+        #[cfg(target_arch = "wasm32")]
+        #[serde(skip)]
+        web: crate::plugin::WebView,
+    },
     Text {
         value: String,
         style: TextStyle,
@@ -368,6 +376,9 @@ pub enum IconName {
 
 type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
 
+/// Makes an event of the JSON from the view of a plugin.
+type ReadOutput<Event> = Box<dyn Fn(&str) -> serde_json::Result<Event> + Send + Sync>;
+
 /// Turns what the user did into one of the app's events.
 pub enum Handler<Event> {
     Press(Box<dyn Fn() -> Event + Send + Sync>),
@@ -390,6 +401,8 @@ pub enum Handler<Event> {
     Dates(With<RangeInclusive<Date>, Event>),
     Time(With<Time, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
+    /// Receives JSON, which the plugin can have got wrong.
+    Plugin(ReadOutput<Event>),
 }
 
 /// One element of the UI tree.
@@ -402,7 +415,7 @@ pub struct Node<Event> {
 }
 
 impl<Event> Node<Event> {
-    const fn new(widget: Widget) -> Self {
+    pub(crate) const fn new(widget: Widget) -> Self {
         Self {
             key: None,
             widget,

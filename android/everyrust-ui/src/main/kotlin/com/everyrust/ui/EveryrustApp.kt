@@ -21,6 +21,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import java.lang.ref.WeakReference
 
 // Rust has one instance of the app in each process, so the engine is kept for as
 // long. It then survives when Android recreates the activity, for example on rotation.
@@ -39,12 +41,21 @@ private var engine: Engine? = null
  * The whole UI of a Rust app.
  *
  * @param library the name of the Rust library, without `lib` and `.so`.
+ * @param plugins the Kotlin parts of the plugins that the Rust code uses.
  */
 @Composable
-fun EveryrustApp(library: String) {
-    val context = LocalContext.current.applicationContext
+fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
+    val screen = LocalContext.current
+    val context = screen.applicationContext
     val engine =
-        engine ?: Engine(transport(context, library), NativeEffects(context)).also { engine = it }
+        engine
+            ?: Engine(
+                    transport(context, library),
+                    PluginRegistry(plugins, context),
+                    NativeEffects(context),
+                )
+                .also { engine = it }
+    SideEffect { engine.plugins.activity = WeakReference(screen) }
     val density = LocalDensity.current
     FastestScreen()
     EveryrustTheme(engine.theme) {

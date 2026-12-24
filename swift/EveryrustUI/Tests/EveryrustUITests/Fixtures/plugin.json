@@ -1,0 +1,73 @@
+{
+  "effects": [
+    {
+      "effect": {
+        "input": "{\"number\":21}",
+        "name": "test.double",
+        "type": "plugin"
+      },
+      "id": 1
+    },
+    {
+      "effect": {
+        "input": "{\"number\":1}",
+        "name": "test.double",
+        "type": "plugin"
+      },
+      "id": 2
+    },
+    {
+      "effect": {
+        "input": "{\"number\":2}",
+        "name": "test.double",
+        "type": "plugin"
+      },
+      "id": 3
+    },
+    {
+      "effect": {
+        "input": "{\"number\":3}",
+        "name": "test.double",
+        "type": "plugin"
+      },
+      "id": 4
+    }
+  ],
+  "error": null,
+  "patches": [
+    {
+      "node": {
+        "children": [
+          {
+            "children": [],
+            "fill": false,
+            "id": 5,
+            "widget": {
+              "input": "{\"label\":\"Volume\"}",
+              "name": "test.dial",
+              "type": "plugin"
+            }
+          },
+          {
+            "children": [],
+            "fill": false,
+            "id": 6,
+            "widget": {
+              "style": "body",
+              "type": "text",
+              "value": ""
+            }
+          }
+        ],
+        "fill": false,
+        "id": 4,
+        "widget": {
+          "align": "start",
+          "gap": "standard",
+          "type": "column"
+        }
+      },
+      "op": "root"
+    }
+  ]
+}

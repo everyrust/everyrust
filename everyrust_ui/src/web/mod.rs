@@ -12,8 +12,8 @@ use std::rc::Rc;
 use everyrust_core::App;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{
-    Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement, KeyboardEvent,
-    PopStateEvent, Window,
+    CustomEvent, Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement,
+    KeyboardEvent, PopStateEvent, Window,
 };
 
 use crate::effects::{Effect, EffectRequest, EffectResponse, EffectResult};
@@ -22,6 +22,10 @@ use crate::replay::Entry;
 use crate::{Action, Host, Node, NodeId, UiEffect, UiEvent};
 use dom::Dom;
 use effects::Effects;
+pub(crate) use effects::text_of;
+
+/// The view of a plugin sends this, with JSON as the detail.
+pub(crate) const PLUGIN_EVENT: &str = "everyrust-plugin";
 
 fn window() -> Window {
     web_sys::window().expect("the UI runs in a page, not in a worker")
@@ -150,6 +154,15 @@ where
         });
         let runner = Rc::clone(self);
         listen("resize", move |_| runner.resized());
+        let runner = Rc::clone(self);
+        listen(PLUGIN_EVENT, move |event| {
+            let output = event.dyn_ref::<CustomEvent>().map(CustomEvent::detail);
+            let output = output.and_then(|output| output.as_string());
+            let id = target(&event).as_ref().and_then(dom::owner);
+            if let (Some(id), Some(output)) = (id, output) {
+                runner.send(id, Action::Plugin { output });
+            }
+        });
         for name in ["cancel", "close"] {
             let runner = Rc::clone(self);
             listen(name, move |event| runner.closing(&event));
@@ -210,7 +223,9 @@ where
         let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
             return;
         };
-        if message::has(&button) {
+        if dom::is_of_plugin(&button) {
+            // It listens itself.
+        } else if message::has(&button) {
             self.close_message(true);
         } else if button.matches(".er-back").is_ok_and(|yes| yes) {
             let screens = self.dom.borrow().screens_above_root();
@@ -314,7 +329,9 @@ where
     }
 
     fn typed(self: &Rc<Self>, event: &Event) {
-        let Some(field) = target(event) else { return };
+        let Some(field) = target(event).filter(|field| !dom::is_of_plugin(field)) else {
+            return;
+        };
         if let Some(switch) = field
             .dyn_ref::<HtmlInputElement>()
             .filter(|input| input.type_() == "checkbox")

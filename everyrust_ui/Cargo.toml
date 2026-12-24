@@ -31,6 +31,8 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "AbortSignal",
     "CssStyleDeclaration",
+    "CustomEvent",
+    "CustomEventInit",
     "Document",
     "DomException",
     "Element",

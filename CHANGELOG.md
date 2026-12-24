@@ -23,6 +23,9 @@
   browser. `UiEffect` has the new variant `Message`. In `tea-shop`, "Order again" shows one
   and no longer opens the cart, and a tea that was removed from the cart can come back.
 - Added `Video` to `everyrust_ui`, in the platform's own player.
+- Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
+  Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
+  `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
 - Added hot reload. `everyrust dev` gives the open app on iOS and Android the new Rust code after
   each change, and `cargo run -p <app>_web` does it for the open page. The app stays where it was.
 - On Android, an app now asks for the fastest rate of the screen, such as 120 Hz. Some phones

@@ -24,6 +24,8 @@ public enum Effect: Equatable, Sendable {
     /// user pressed that. An ``Engine`` shows it itself, and does not ask its
     /// ``EffectRunner``.
     case message(text: String, action: String?)
+    /// Work of a ``Plugin``. The input and the result are JSON. An ``Engine`` runs it itself too.
+    case plugin(name: String, input: String)
 }
 
 public struct HTTPRequest: Equatable, Sendable, Decodable {
@@ -50,9 +52,10 @@ public enum EffectResult: Equatable, Sendable {
     case keys([String])
     case now(date: LocalDate, time: LocalTime)
     case message(pressed: Bool)
+    case plugin(output: String)
     case failed(reason: FailureReason, message: String)
 
-    public enum FailureReason: String, Sendable, Encodable { case io, timeout, url }
+    public enum FailureReason: String, Sendable, Encodable { case io, timeout, url, unavailable }
 }
 
 /// Does the work that the Rust app asks for.
@@ -258,7 +261,7 @@ private struct Storage {
                 return .value(previous)
             case .storageKeys:
                 return try .keys(keys())
-            case .http, .secureRead, .secureWrite, .secureDelete, .now, .message:
+            case .http, .secureRead, .secureWrite, .secureDelete, .now, .message, .plugin:
                 return .failed(reason: .io, message: "not a storage effect")
             }
         } catch {

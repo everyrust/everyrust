@@ -7,9 +7,11 @@
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
     Action, Host, Now, SecureStorageError, UiEvent,
+    plugin::{self, Call, NativeView, PluginError},
     prelude::*,
     storage::{DataResult, ListResult, StatusResult},
 };
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Default)]
@@ -488,4 +490,98 @@ fn find(node: &Value, label: &str) -> Option<u64> {
     }
     let children = node["children"].as_array()?;
     children.iter().find_map(|child| find(child, label))
+}
+
+/// Asks a plugin for something, and shows its view.
+#[derive(Default)]
+struct WithPlugin;
+
+#[derive(Serialize, Deserialize)]
+struct Double {
+    number: i32,
+}
+
+impl Call for Double {
+    const NAME: &'static str = "test.double";
+    type Output = i32;
+}
+
+#[derive(Serialize, Deserialize)]
+struct Dial {
+    label: String,
+}
+
+impl NativeView for Dial {
+    const NAME: &'static str = "test.dial";
+    type Event = i32;
+}
+
+#[derive(Debug)]
+#[allow(dead_code)] // The test reads the fields as text.
+enum Turn {
+    Started,
+    Doubled(Result<i32, PluginError>),
+    Turned(i32),
+}
+
+impl App for WithPlugin {
+    type Event = Turn;
+    type Model = Vec<String>;
+    type ViewModel = Node<Turn>;
+    type Effect = UiEffect;
+
+    fn update(&self, event: Turn, model: &mut Vec<String>) -> Command<UiEffect, Turn> {
+        if matches!(event, Turn::Started) {
+            let double = |number| plugin::request(Double { number }).then_send(Turn::Doubled);
+            return Command::all([double(21), double(1), double(2), double(3)]);
+        }
+        model.push(format!("{event:?}"));
+        render()
+    }
+
+    fn view(&self, model: &Vec<String>) -> Node<Turn> {
+        let dial = Dial {
+            label: "Volume".into(),
+        };
+        Column::new()
+            .child(plugin::node(&dial, Turn::Turned))
+            .child(Text::new(model.join("\n")))
+            .into()
+    }
+}
+
+#[test]
+fn plugins_match_the_fixtures() {
+    let mut host = Host::<WithPlugin>::default().on_start(Turn::Started);
+    check("plugin", &host.start());
+
+    // What the plugins in the Swift and Kotlin tests make of it.
+    let replies = std::fs::read_to_string(fixture("pluginReplies")).unwrap();
+    let replies: Value = serde_json::from_str(&replies).unwrap();
+    let mut text = Value::Null;
+    let mut read = |reply: Vec<u8>| {
+        let reply: Value = serde_json::from_slice(&reply).unwrap();
+        assert_eq!(reply["error"], Value::Null);
+        text = reply["patches"][0]["widget"]["value"].clone();
+    };
+    for result in replies["results"].as_array().unwrap() {
+        read(host.resolve(result.to_string().as_bytes()));
+    }
+    read(host.dispatch(replies["event"].to_string().as_bytes()));
+    assert_eq!(
+        text.as_str().unwrap().lines().collect::<Vec<_>>(),
+        [
+            "Doubled(Ok(42))",
+            "Doubled(Err(Unavailable))",
+            "Doubled(Err(Failed(\"too small\")))",
+            "Turned(7)",
+        ]
+    );
+
+    let wrong = br#"{"id":4,"result":{"type":"plugin","output":"\"x\""}}"#;
+    let reply = String::from_utf8(host.resolve(wrong)).unwrap();
+    assert!(reply.contains("test.double gave a wrong answer"), "{reply}");
+    let wrong = br#"{"node":5,"action":{"type":"plugin","output":"{}"}}"#;
+    let reply: Value = serde_json::from_slice(&host.dispatch(wrong)).unwrap();
+    assert!(reply["error"].as_str().unwrap().contains("could not read"));
 }

@@ -14,6 +14,7 @@ use everyrust_http::{
 use everyrust_kv::{KeyValueError, KeyValueOperation, KeyValueResponse, KeyValueResult};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
+use crate::plugin::{PluginError, PluginOperation};
 use crate::{
     ClockOperation, Date, MessageOperation, Now, SecureStorageError, SecureStorageOperation, Time,
     UiEffect,
@@ -76,6 +77,14 @@ pub enum Effect {
         text: String,
         action: Option<String>,
     },
+    /// Answered with what the plugin says. Both are JSON.
+    Plugin {
+        name: String,
+        input: String,
+        #[cfg(target_arch = "wasm32")]
+        #[serde(skip)]
+        run: crate::plugin::Run,
+    },
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -120,6 +129,9 @@ pub enum EffectResult {
         /// The user pressed its button.
         pressed: bool,
     },
+    Plugin {
+        output: String,
+    },
     Failed {
         reason: Reason,
         message: String,
@@ -146,6 +158,7 @@ pub enum Answered {
     ),
     Clock(Request<ClockOperation>, Now),
     Message(Request<MessageOperation>, bool),
+    Plugin(Request<PluginOperation>, Result<String, PluginError>),
 }
 
 enum Waiting {
@@ -154,6 +167,7 @@ enum Waiting {
     SecureStorage(Request<SecureStorageOperation>),
     Clock(Request<ClockOperation>),
     Message(Request<MessageOperation>),
+    Plugin(Request<PluginOperation>),
 }
 
 /// The requests that the native side has not answered yet.
@@ -197,6 +211,9 @@ impl Outstanding {
                         let MessageOperation { text, action } = request.operation.clone();
                         (Effect::Message { text, action }, Waiting::Message(request))
                     }
+                    UiEffect::Plugin(request) => {
+                        (plugin_effect(&request.operation), Waiting::Plugin(request))
+                    }
                 };
                 self.last_id += 1;
                 self.requests.insert(self.last_id, waiting);
@@ -228,6 +245,7 @@ impl Outstanding {
                 EffectResult::Message { pressed } => Answered::Message(request, pressed),
                 _ => return None,
             },
+            Waiting::Plugin(request) => Answered::Plugin(request, plugin_result(response.result)),
         })
     }
 }
@@ -341,6 +359,27 @@ fn secure_result(result: EffectResult) -> Result<Option<Vec<u8>>, SecureStorageE
         } => Err(SecureStorageError::Unavailable),
         EffectResult::Failed { message, .. } => Err(SecureStorageError::Failed(message)),
         _ => Err(SecureStorageError::Failed(WRONG_ANSWER.into())),
+    }
+}
+
+fn plugin_effect(operation: &PluginOperation) -> Effect {
+    Effect::Plugin {
+        name: operation.name.clone(),
+        input: operation.input.clone(),
+        #[cfg(target_arch = "wasm32")]
+        run: operation.run,
+    }
+}
+
+fn plugin_result(result: EffectResult) -> Result<String, PluginError> {
+    match result {
+        EffectResult::Plugin { output } => Ok(output),
+        EffectResult::Failed {
+            reason: Reason::Unavailable,
+            ..
+        } => Err(PluginError::Unavailable),
+        EffectResult::Failed { message, .. } => Err(PluginError::Failed(message)),
+        _ => Err(PluginError::Failed(WRONG_ANSWER.into())),
     }
 }
 
