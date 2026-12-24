@@ -3,22 +3,18 @@
 package com.everyrust.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,11 +23,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -50,18 +47,19 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -79,10 +77,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
@@ -92,10 +90,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
@@ -106,7 +106,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,11 +118,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -150,17 +148,16 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import coil3.compose.AsyncImage
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine") }
+
+/** What each screen shows its short messages with. */
+internal val LocalMessages = staticCompositionLocalOf { SnackbarHostState() }
 
 internal val LocalTheme = staticCompositionLocalOf<Theme?> { null }
 
@@ -181,6 +178,8 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
     val modifier = if (node.fill) place.fillMaxWidth() else place
     when (val widget = node.widget) {
         is Widget.Text -> TextView(widget, modifier)
+        is Widget.DateText -> TextView(Widget.Text(widget.value.text(), widget.style), modifier)
+        is Widget.TimeText -> TextView(Widget.Text(widget.value.text(), widget.style), modifier)
         is Widget.Button -> ButtonView(node, widget, modifier)
         is Widget.TextField -> TextFieldView(node, widget, modifier)
         is Widget.Icon ->
@@ -219,6 +218,9 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Toggle -> ToggleView(node, widget, modifier)
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
         is Widget.Stepper -> StepperView(node, widget, modifier)
+        is Widget.DatePicker -> DatePickerView(node, widget, modifier)
+        is Widget.DateRangePicker -> DateRangePickerView(node, widget, modifier)
+        is Widget.TimePicker -> TimePickerView(node, widget, modifier)
         is Widget.Select -> SelectView(node, widget, modifier)
         is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)
         is Widget.Card -> CardView(node, widget, modifier)
@@ -247,7 +249,8 @@ private fun TextView(widget: Widget.Text, modifier: Modifier) {
                 textAlign = align,
                 style = type.headlineMedium,
             )
-        TextStyle.Headline -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
+        TextStyle.Headline ->
+            Text(widget.value, modifier, textAlign = align, style = type.titleMedium)
         TextStyle.Body -> Text(widget.value, modifier, textAlign = align, style = type.bodyLarge)
         TextStyle.Caption ->
             Text(
@@ -758,33 +761,37 @@ private fun AlignText(align: Align, content: @Composable () -> Unit) {
 @Composable
 private fun ListView(node: UiNode, widget: Widget.List, modifier: Modifier) {
     val state = rememberLazyListState()
-    // The row that shows its buttons.
-    var open by remember { mutableStateOf<UiNode?>(null) }
-    LaunchedEffect(state.isScrollInProgress) { if (state.isScrollInProgress) open = null }
     // Compose keeps the first visible row in place when rows are added above it. At
-    // the top that would hide the new rows, so stay at the top instead.
-    remember(node.children) {
-        Snapshot.withoutReadObservation {
-            if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
-                state.requestScrollToItem(0)
-            }
+    // the top that would hide the new rows, so stay at the top instead. This runs after the
+    // new rows are known, and before they are laid out.
+    DisposableEffect(node.children) {
+        if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
+            state.requestScrollToItem(0)
         }
+        onDispose {}
     }
     AlignText(Align.Start) {
         LazyColumn(modifier.fillMaxSize(), state) {
             items(node.children, key = { it.id }) { row ->
                 val item = Modifier.animateItem()
-                when {
-                    widget.actions.isNotEmpty() ->
-                        SwipeRow(node, widget, row, open == row, item) { isOpen ->
-                            if (isOpen) open = row else if (open == row) open = null
-                        }
-                    widget.deletable -> DeletableRow(node, row, item)
-                    else -> RowView(row, item)
+                if (widget.deletable) {
+                    DeletableRow(node, row, item) { ListRow(node, widget, row) }
+                } else {
+                    ListRow(node, widget, row, item)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ListRow(
+    list: UiNode,
+    widget: Widget.List,
+    row: UiNode,
+    modifier: Modifier = Modifier,
+) {
+    if (widget.actions.isEmpty()) RowView(row, modifier) else MenuRow(list, widget, row, modifier)
 }
 
 @Composable
@@ -799,7 +806,12 @@ private fun RowView(row: UiNode, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun DeletableRow(list: UiNode, row: UiNode, modifier: Modifier) {
+private fun DeletableRow(
+    list: UiNode,
+    row: UiNode,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
     val engine = LocalEngine.current
     val scope = rememberCoroutineScope()
     val state = rememberSwipeToDismissBoxState()
@@ -827,160 +839,84 @@ private fun DeletableRow(list: UiNode, row: UiNode, modifier: Modifier) {
             if (row in list.children) scope.launch { state.reset() }
         },
     ) {
-        Surface { RowView(row) }
+        Surface { content() }
     }
 }
 
-private class RowButton(
-    val label: String,
-    val icon: ImageVector,
-    val isDestructive: Boolean,
-    val press: () -> Unit,
-)
-
-private val RowButtonWidth = 72.dp
-
-/** A row with buttons behind it. Material has no component for this. */
+/** A row with a button at its end, which opens a menu with the actions. */
 @Composable
-private fun SwipeRow(
-    list: UiNode,
-    widget: Widget.List,
-    row: UiNode,
-    isOpen: Boolean,
-    modifier: Modifier,
-    setOpen: (Boolean) -> Unit,
-) {
+private fun MenuRow(list: UiNode, widget: Widget.List, row: UiNode, modifier: Modifier) {
     val engine = LocalEngine.current
-    val scope = rememberCoroutineScope()
-    val offset = remember { Animatable(0f) }
-    val deleteLabel = stringResource(R.string.everyrust_delete)
-    val buttons = buildList {
-        widget.actions.forEachIndexed { index, action ->
-            add(
-                RowButton(action.label, action.icon.vector(), false) {
-                    engine.send(list, Action.RowAction(row.id, index))
-                }
-            )
-        }
-        // At the edge, as on iOS.
-        if (widget.deletable) {
-            add(
-                RowButton(deleteLabel, Icons.Default.Delete, true) {
-                    engine.send(list, Action.Delete(row.id))
-                }
-            )
-        }
-    }
-    val width = with(LocalDensity.current) { (RowButtonWidth * buttons.size).toPx() }
-    LaunchedEffect(isOpen, width) { offset.animateTo(if (isOpen) -width else 0f) }
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var isOpen by remember { mutableStateOf(false) }
 
-    Box(
-        modifier.semantics {
-            // For people who can't swipe.
-            customActions = buttons.map { CustomAccessibilityAction(it.label) { it.press(); true } }
-        }
-    ) {
-        if (offset.value != 0f) {
-            Row(Modifier.matchParentSize(), Arrangement.End) {
-                buttons.forEach { button ->
-                    val colors = MaterialTheme.colorScheme
-                    Surface(
-                        onClick = {
-                            setOpen(false)
-                            button.press()
-                        },
-                        modifier = Modifier.width(RowButtonWidth).fillMaxHeight(),
-                        color =
-                            if (button.isDestructive) colors.errorContainer
-                            else colors.secondaryContainer,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(button.icon, button.label)
-                        }
-                    }
-                }
+    @Composable
+    fun item(label: String, icon: ImageVector, action: Action) {
+        DropdownMenuItem(
+            text = { Text(label) },
+            onClick = {
+                isOpen = false
+                engine.send(list, action)
+            },
+            leadingIcon = { Icon(icon, null) },
+        )
+    }
+
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        RowView(row, Modifier.weight(1f))
+        Box {
+            IconButton({ isOpen = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.everyrust_menu))
             }
-        }
-        Surface(
-            // The offset is to the other side in languages such as Arabic.
-            Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }
-                .draggable(
-                    rememberDraggableState { delta ->
-                        scope.launch { offset.snapTo((offset.value + delta).coerceIn(-width, 0f)) }
-                    },
-                    Orientation.Horizontal,
-                    reverseDirection = isRtl,
-                    onDragStopped = { velocity ->
-                        val opens =
-                            if (abs(velocity) > SwipeVelocity) velocity < 0
-                            else offset.value < -width / 2
-                        setOpen(opens)
-                        // Also if it was open before.
-                        scope.launch { offset.animateTo(if (opens) -width else 0f) }
-                    },
-                )
-        ) {
-            RowView(row)
-            if (isOpen) {
-                // A press on the row closes it, and does nothing else.
-                Box(
-                    Modifier.matchParentSize().pointerInput(Unit) {
-                        detectTapGestures { setOpen(false) }
-                    }
-                )
+            DropdownMenu(isOpen, { isOpen = false }) {
+                widget.actions.forEachIndexed { index, action ->
+                    item(action.label, action.icon.vector(), Action.RowAction(row.id, index))
+                }
+                if (widget.deletable) {
+                    // Also for those who don't know that they can swipe.
+                    item(
+                        stringResource(R.string.everyrust_delete),
+                        Icons.Default.Delete,
+                        Action.Delete(row.id),
+                    )
+                }
             }
         }
     }
 }
 
-/** In pixels per second. A faster swipe counts, however short it is. */
-private const val SwipeVelocity = 400f
-
+/** Material decides where the tabs are: in a bar at the bottom, or in a rail at the side. */
 @Composable
 private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
     val engine = LocalEngine.current
     val states = rememberSaveableStateHolder()
-    Scaffold(
-        modifier,
-        bottomBar = {
-            NavigationBar {
-                node.children.forEachIndexed { index, tab ->
-                    val widget = tab.widget as? Widget.Tab ?: return@forEachIndexed
-                    val badge = if (widget.badge > 999) "999+" else "${widget.badge}"
-                    NavigationBarItem(
-                        selected = index == selected,
-                        onClick = {
-                            if (index != selected) {
-                                node.widget = Widget.Tabs(index)
-                                engine.send(node, Action.Select(index))
-                            }
-                        },
-                        icon = {
-                            BadgedBox({ if (widget.badge > 0) Badge { Text(badge) } }) {
-                                Icon(widget.icon.vector(), null)
-                            }
-                        },
-                        label = {
-                            // A screen reader gets nothing from the icon if there is a label.
-                            val spoken =
-                                if (widget.badge > 0) "${widget.title}, $badge" else widget.title
-                            Text(
-                                widget.title,
-                                Modifier.semantics { contentDescription = spoken },
-                            )
-                        },
-                    )
-                }
+    NavigationSuiteScaffold(
+        navigationSuiteItems = {
+            node.children.forEachIndexed { index, tab ->
+                val widget = tab.widget as? Widget.Tab ?: return@forEachIndexed
+                val badge = if (widget.badge > 999) "999+" else "${widget.badge}"
+                item(
+                    selected = index == selected,
+                    onClick = {
+                        if (index != selected) {
+                            node.widget = Widget.Tabs(index)
+                            engine.send(node, Action.Select(index))
+                        }
+                    },
+                    icon = { Icon(widget.icon.vector(), null) },
+                    badge = if (widget.badge > 0) ({ Badge { Text(badge) } }) else null,
+                    label = {
+                        // A screen reader gets nothing from the icon if there is a label.
+                        val spoken =
+                            if (widget.badge > 0) "${widget.title}, $badge" else widget.title
+                        Text(widget.title, Modifier.semantics { contentDescription = spoken })
+                    },
+                )
             }
         },
-    ) { padding ->
-        // Only the bar at the bottom is drawn here. The screens draw their own top.
-        val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
+        modifier = modifier,
+    ) {
         node.children.getOrNull(selected)?.let { tab ->
-            states.SaveableStateProvider(tab.id) {
-                NodeView(tab, Modifier.padding(bottom).consumeWindowInsets(bottom))
-            }
+            states.SaveableStateProvider(tab.id) { NodeView(tab) }
         }
     }
 }
@@ -1019,6 +955,11 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     val (main, others) = actions.partition { it.isPrimaryButton }
     val back = LocalBack.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // Material's messages cover the content. They can stay for a while, and the button below
+    // them can be the most important one, so the content ends above them.
+    val density = LocalDensity.current
+    var messageHeight by remember { mutableStateOf(0.dp) }
+    val messageRoom by animateDpAsState(messageHeight)
 
     Scaffold(
         modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -1050,9 +991,20 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
                 )
             }
         },
+        snackbarHost = {
+            SnackbarHost(
+                LocalMessages.current,
+                Modifier.onSizeChanged { messageHeight = with(density) { it.height.toDp() } },
+            )
+        },
         floatingActionButton = { main.forEach { MainButton(it) } },
     ) { padding ->
-        val body = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()
+        val body =
+            Modifier.padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
+                .padding(bottom = messageRoom.coerceAtLeast(0.dp))
+                .fillMaxSize()
         when {
             content == null -> {}
             content.scrollsItself -> NodeView(content, body)
@@ -1136,7 +1088,16 @@ private fun AlertView(node: UiNode, widget: Widget.Alert) {
         title = { Text(widget.title) },
         text = if (widget.message.isEmpty()) null else ({ Text(widget.message) }),
         dismissButton = { TextButton(close) { Text(widget.close) } },
-        confirmButton = { node.children.forEach { NodeView(it) } },
+        confirmButton = {
+            node.children.forEach { child ->
+                val button = child.widget as? Widget.Button ?: return@forEach
+                // Every button of a dialog is a text button in Material. The place says which
+                // one is the main one.
+                val style =
+                    if (button.style == ButtonStyle.Primary) ButtonStyle.Standard else button.style
+                ButtonView(child, button.copy(style = style), Modifier)
+            }
+        },
     )
 }
 
@@ -1148,7 +1109,14 @@ private fun TopBar(search: UiNode?, title: @Composable () -> Unit) {
     } else {
         Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
             title()
-            SearchView(search, Modifier.padding(horizontal = Margin).padding(bottom = 8.dp))
+            // As far from the sides as the title, such as next to a camera.
+            val sides = TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
+            SearchView(
+                search,
+                Modifier.windowInsetsPadding(sides)
+                    .padding(horizontal = Margin)
+                    .padding(bottom = 8.dp),
+            )
         }
     }
 }

@@ -7,6 +7,8 @@ public typealias NodeID = UInt64
 
 enum Widget: Equatable {
     case text(value: String, style: TextStyle)
+    case dateText(value: LocalDate, style: TextStyle)
+    case timeText(value: LocalTime, style: TextStyle)
     case button(label: String, icon: IconName?, style: ButtonStyle, disabled: Bool)
     case textField(TextField)
     case icon(name: IconName, label: String)
@@ -23,6 +25,9 @@ enum Widget: Equatable {
     case toggle(label: String, on: Bool)
     case checkbox(label: String, on: Bool)
     case stepper(Stepper)
+    case datePicker(DatePicker)
+    case dateRangePicker(DateRangePicker)
+    case timePicker(TimePicker)
     case select(Select)
     case multiSelect(MultiSelect)
     case card(press: String?)
@@ -56,6 +61,37 @@ enum Widget: Equatable {
         let max: Int
         /// The label is only for assistive technology.
         let compact: Bool
+    }
+
+    struct DatePicker: Decodable, Equatable {
+        let label: String
+        var value: LocalDate?
+        /// The first and the last day that the user can choose.
+        let min: LocalDate?
+        let max: LocalDate?
+        let error: String?
+    }
+
+    struct DateRangePicker: Decodable, Equatable {
+        struct Days: Decodable, Equatable {
+            var first: LocalDate
+            var last: LocalDate
+        }
+
+        let label: String
+        /// What the first and the last day are called.
+        let names: [String]
+        var value: Days?
+        /// The first and the last day that the user can choose.
+        let min: LocalDate?
+        let max: LocalDate?
+        let error: String?
+    }
+
+    struct TimePicker: Decodable, Equatable {
+        let label: String
+        var value: LocalTime?
+        let error: String?
     }
 
     struct Select: Decodable, Equatable {
@@ -97,6 +133,14 @@ extension Widget: Decodable {
         case "text":
             self = try .text(
                 value: c.decode(String.self, forKey: .value),
+                style: c.decode(TextStyle.self, forKey: .style))
+        case "dateText":
+            self = try .dateText(
+                value: c.decode(LocalDate.self, forKey: .value),
+                style: c.decode(TextStyle.self, forKey: .style))
+        case "timeText":
+            self = try .timeText(
+                value: c.decode(LocalTime.self, forKey: .value),
                 style: c.decode(TextStyle.self, forKey: .style))
         case "button":
             self = try .button(
@@ -148,6 +192,10 @@ extension Widget: Decodable {
                 label: c.decode(String.self, forKey: .label),
                 on: c.decode(Bool.self, forKey: .on))
         case "stepper": self = try .stepper(Stepper(from: decoder))
+        case "datePicker": self = try .datePicker(DatePicker(from: decoder))
+        case "dateRangePicker":
+            self = try .dateRangePicker(DateRangePicker(from: decoder))
+        case "timePicker": self = try .timePicker(TimePicker(from: decoder))
         case "select": self = try .select(Select(from: decoder))
         case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
         case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
@@ -242,7 +290,7 @@ enum Patch: Decodable {
 }
 
 extension Effect: Decodable {
-    private enum Keys: String, CodingKey { case type, key, value }
+    private enum Keys: String, CodingKey { case type, key, value, text, action }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -256,6 +304,11 @@ extension Effect: Decodable {
                 value: c.decode(Data.self, forKey: .value))
         case "storageDelete": self = try .storageDelete(key: c.decode(String.self, forKey: .key))
         case "storageKeys": self = .storageKeys
+        case "now": self = .now
+        case "message":
+            self = try .message(
+                text: c.decode(String.self, forKey: .text),
+                action: c.decodeIfPresent(String.self, forKey: .action))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type, in: c, debugDescription: "unknown effect \(type)")
@@ -275,7 +328,7 @@ struct EffectResponse: Encodable {
 
 extension EffectResult: Encodable {
     private enum Keys: String, CodingKey {
-        case type, status, headers, body, value, keys, reason, message
+        case type, status, headers, body, value, keys, date, time, pressed, reason, message
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -292,6 +345,13 @@ extension EffectResult: Encodable {
         case .keys(let keys):
             try c.encode("keys", forKey: .type)
             try c.encode(keys, forKey: .keys)
+        case .now(let date, let time):
+            try c.encode("now", forKey: .type)
+            try c.encode(date, forKey: .date)
+            try c.encode(time, forKey: .time)
+        case .message(let pressed):
+            try c.encode("message", forKey: .type)
+            try c.encode(pressed, forKey: .pressed)
         case .failed(let reason, let message):
             try c.encode("failed", forKey: .type)
             try c.encode(reason, forKey: .reason)
@@ -341,9 +401,14 @@ struct UIEvent: Encodable {
         case resize(width: Int)
         case toggle(on: Bool)
         case step(value: Int)
+        case pickDate(date: LocalDate)
+        case pickDates(first: LocalDate, last: LocalDate)
+        case pickTime(time: LocalTime)
         case close
 
-        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on, value }
+        private enum Keys: String, CodingKey {
+            case type, text, index, depth, row, width, on, value, date, first, last, time
+        }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
@@ -375,6 +440,16 @@ struct UIEvent: Encodable {
             case .step(let value):
                 try c.encode("step", forKey: .type)
                 try c.encode(value, forKey: .value)
+            case .pickDate(let date):
+                try c.encode("pickDate", forKey: .type)
+                try c.encode(date, forKey: .date)
+            case .pickDates(let first, let last):
+                try c.encode("pickDates", forKey: .type)
+                try c.encode(first, forKey: .first)
+                try c.encode(last, forKey: .last)
+            case .pickTime(let time):
+                try c.encode("pickTime", forKey: .type)
+                try c.encode(time, forKey: .time)
             case .close:
                 try c.encode("close", forKey: .type)
             }

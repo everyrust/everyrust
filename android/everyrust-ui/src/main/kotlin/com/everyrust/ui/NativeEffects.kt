@@ -10,6 +10,8 @@ import java.net.URLDecoder
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -30,7 +32,7 @@ internal fun interface EffectRunner {
     fun run(effect: Effect, done: (EffectResult) -> Unit)
 }
 
-/** Uses OkHttp and files. */
+/** Uses OkHttp, files and the clock. */
 internal class NativeEffects(directory: File, private val mainThread: Executor) : EffectRunner {
     constructor(
         context: Context
@@ -51,10 +53,13 @@ internal class NativeEffects(directory: File, private val mainThread: Executor) 
 
     override fun run(effect: Effect, done: (EffectResult) -> Unit) {
         val finish = { result: EffectResult -> mainThread.execute { done(result) } }
-        if (effect is Effect.Http) {
-            send(effect, finish)
-        } else {
-            storageThread.execute { finish(storage.run(effect)) }
+        when (effect) {
+            is Effect.Http -> send(effect, finish)
+            is Effect.Now -> {
+                val now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+                finish(EffectResult.Now(now.toLocalDate(), now.toLocalTime()))
+            }
+            else -> storageThread.execute { finish(storage.run(effect)) }
         }
     }
 
@@ -138,7 +143,9 @@ private class Storage(private val directory: File) {
                     EffectResult.Value(previous)
                 }
                 is Effect.StorageKeys -> EffectResult.Keys(keys())
-                is Effect.Http -> error("not a storage effect")
+                is Effect.Http,
+                is Effect.Now,
+                is Effect.Message -> error("not a storage effect")
             }
         } catch (e: IOException) {
             failed(e)

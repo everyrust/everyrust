@@ -13,6 +13,10 @@ private let results: [EffectResult] = [
     .keys(["n2", "other", "n1"]),
     .failed(reason: .io, message: "disk full"),
     .failed(reason: .timeout, message: ""),
+    .now(date: .init(year: 2026, month: 12, day: 24), time: .init(hour: 14, minute: 30)),
+    .message(pressed: false),
+    .message(pressed: false),
+    .message(pressed: true),
 ]
 
 @MainActor
@@ -40,6 +44,15 @@ struct EffectProtocolTests {
         let fake = FakeEffects()
         let engine = Engine(transport: transport, effects: fake)
 
+        // Each one gives way to the next one.
+        let deleted = ShortMessage(id: 12, text: "Note deleted", action: "Undo")
+        let copied = ShortMessage(id: 11, text: "Copied", action: nil)
+        #expect(engine.message == deleted)
+        engine.close(copied, pressed: true)
+        #expect(engine.message == deleted)
+        engine.close(deleted, pressed: true)
+        #expect(engine.message == nil)
+
         #expect(engine.failure == nil)
         #expect(
             fake.effects == [
@@ -60,6 +73,7 @@ struct EffectProtocolTests {
                 .http(
                     HTTPRequest(
                         method: "GET", url: "https://example.com/", headers: [], body: Data())),
+                .now,
             ])
         let actual = try transport.responses.map { try JSONSerialization.jsonObject(with: $0) }
         let expected = try JSONSerialization.jsonObject(with: fixture("results")) as! NSArray

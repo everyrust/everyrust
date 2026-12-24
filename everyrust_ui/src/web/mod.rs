@@ -1,7 +1,9 @@
 //! Draws the UI as HTML, in Rust. `export_app!` calls [`run`] in a browser.
 
+mod dates;
 mod dom;
 mod effects;
+mod message;
 mod popup;
 
 use std::cell::{Cell, RefCell};
@@ -14,7 +16,7 @@ use web_sys::{
     PopStateEvent, Window,
 };
 
-use crate::effects::{EffectRequest, EffectResponse};
+use crate::effects::{Effect, EffectRequest, EffectResponse, EffectResult};
 use crate::ffi::Reply;
 use crate::{Action, Host, Node, NodeId, UiEffect, UiEvent};
 use dom::Dom;
@@ -38,6 +40,7 @@ where
         host: RefCell::new(host),
         dom: RefCell::new(Dom::new()),
         effects: Effects::new(name),
+        message: RefCell::new(None),
         history: PageHistory::new(),
     });
     runner.listen();
@@ -51,6 +54,8 @@ struct Runner<A: App> {
     host: RefCell<Host<A>>,
     dom: RefCell<Dom>,
     effects: Effects,
+    /// The short message that the user sees now.
+    message: RefCell<Option<message::Shown>>,
     history: PageHistory,
 }
 
@@ -69,6 +74,14 @@ where
             // The user leaves the field, so what is in it has to be a number.
             if let Some(field) = target(&event).filter(is_number) {
                 runner.step_to(&field, number_in(&field));
+            }
+        });
+        let runner = Rc::clone(self);
+        listen("focusout", move |event| {
+            // The same for a date or a time. A picker that belongs to the field has no focus
+            // of its own.
+            if let Some(field) = target(&event).filter(is_date_or_time) {
+                runner.pick(&field, true);
             }
         });
         let runner = Rc::clone(self);
@@ -162,7 +175,9 @@ where
         let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
             return;
         };
-        if button.matches(".er-back").is_ok_and(|yes| yes) {
+        if message::has(&button) {
+            self.close_message(true);
+        } else if button.matches(".er-back").is_ok_and(|yes| yes) {
             let screens = self.dom.borrow().screens_above_root();
             if let Some((navigation, depth @ 1..)) = screens {
                 self.send(navigation, Action::Back { depth: depth - 1 });
@@ -205,6 +220,19 @@ where
         let is_new = self.dom.borrow_mut().set_number(id, value);
         if let (true, Some(value)) = (is_new, value) {
             self.send(id, Action::Step { value });
+        }
+    }
+
+    /// Take over the day or time in a field, if the user can choose it. When the user leaves
+    /// the field and can't, it shows what it was.
+    fn pick(self: &Rc<Self>, field: &Element, is_left: bool) {
+        let (Some(id), Some(input)) = (dom::owner(field), field.dyn_ref::<HtmlInputElement>())
+        else {
+            return;
+        };
+        let action = self.dom.borrow_mut().pick(id, input, is_left);
+        if let Some(action) = action {
+            self.send(id, action);
         }
     }
 
@@ -276,6 +304,10 @@ where
             }
             return;
         }
+        if is_date_or_time(&field) {
+            self.pick(&field, false);
+            return;
+        }
         if let Some(select) = field.dyn_ref::<HtmlSelectElement>() {
             let index = usize::try_from(select.selected_index());
             if let (Some(id), Ok(index)) = (dom::owner(&field), index) {
@@ -337,16 +369,55 @@ where
         self.dom.borrow_mut().apply(reply.patches);
         self.update_history();
         for EffectRequest { id, effect } in reply.effects {
+            if let Effect::Message { text, action } = effect {
+                self.show_message(id, &text, action.as_deref());
+                continue;
+            }
             let runner = Rc::clone(self);
             let work = self.effects.begin(effect);
             wasm_bindgen_futures::spawn_local(async move {
                 let result = runner.effects.finish(work).await;
-                let reply = runner
-                    .host
-                    .borrow_mut()
-                    .respond(EffectResponse { id, result });
-                runner.receive(reply);
+                runner.respond(id, result);
             });
+        }
+    }
+
+    fn respond(self: &Rc<Self>, id: u64, result: EffectResult) {
+        let response = EffectResponse { id, result };
+        let reply = self.host.borrow_mut().respond(response);
+        self.receive(reply);
+    }
+
+    fn show_message(self: &Rc<Self>, id: u64, text: &str, action: Option<&str>) {
+        self.close_message(false);
+        let Some(message) = message::Shown::new(id, text, action) else {
+            self.respond(id, EffectResult::Message { pressed: false });
+            return;
+        };
+        let mut milliseconds = message.milliseconds;
+        self.message.replace(Some(message));
+        let runner = Rc::clone(self);
+        wasm_bindgen_futures::spawn_local(async move {
+            loop {
+                message::wait(milliseconds).await;
+                let is_in_use = match &*runner.message.borrow() {
+                    Some(message) if message.id == id => message.is_in_use(),
+                    _ => return,
+                };
+                if !is_in_use {
+                    break;
+                }
+                milliseconds = 1_000;
+            }
+            runner.close_message(false);
+        });
+    }
+
+    /// The time of the message is over, or the user pressed its button.
+    fn close_message(self: &Rc<Self>, pressed: bool) {
+        if let Some(message) = self.message.take() {
+            message.remove();
+            self.respond(message.id, EffectResult::Message { pressed });
         }
     }
 
@@ -358,6 +429,12 @@ where
 
 fn is_number(field: &Element) -> bool {
     field.matches(".er-number").is_ok_and(|yes| yes)
+}
+
+fn is_date_or_time(field: &Element) -> bool {
+    field
+        .matches("input:is([type=date], [type=time])")
+        .is_ok_and(|yes| yes)
 }
 
 fn number_in(field: &Element) -> Option<i32> {

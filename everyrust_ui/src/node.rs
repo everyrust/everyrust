@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 use std::fmt;
-use std::ops::RangeInclusive;
+use std::ops::{Bound, RangeBounds, RangeInclusive};
+
+use crate::date::{Date, Days, Time};
 use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -20,6 +22,16 @@ use serde::{Serialize, Serializer};
 pub enum Widget {
     Text {
         value: String,
+        style: TextStyle,
+    },
+    /// The platform writes the day as the user does.
+    DateText {
+        value: Date,
+        style: TextStyle,
+    },
+    /// The platform writes the time as the user does.
+    TimeText {
+        value: Time,
         style: TextStyle,
     },
     /// If the node has children they are the button's content, and `label` is
@@ -101,6 +113,34 @@ pub enum Widget {
         max: i32,
         /// The label is only for assistive technology.
         compact: bool,
+    },
+    DatePicker {
+        label: String,
+        value: Option<Date>,
+        /// The first day that the user can choose.
+        min: Option<Date>,
+        /// The last one. Never before `min`.
+        max: Option<Date>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    DateRangePicker {
+        label: String,
+        /// What the first and the last day are called, where each has its own field.
+        names: [String; 2],
+        value: Option<Days>,
+        /// The first day that the user can choose.
+        min: Option<Date>,
+        /// The last one. Never before `min`.
+        max: Option<Date>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
+    TimePicker {
+        label: String,
+        value: Option<Time>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
     },
     Select {
         label: String,
@@ -340,6 +380,9 @@ pub enum Handler<Event> {
     },
     Toggle(With<bool, Event>),
     Step(With<i32, Event>),
+    Date(With<Date, Event>),
+    Dates(With<RangeInclusive<Date>, Event>),
+    Time(With<Time, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
 
@@ -409,7 +452,8 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`Select`], a [`MultiSelect`], a [`Toggle`], a
+    /// fills. A [`TextField`], a [`DatePicker`], a [`DateRangePicker`], a [`TimePicker`], a [`Select`], a
+    /// [`MultiSelect`], a [`Toggle`], a
     /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with
     /// content always do.
     fn fill(self) -> Node<Event> {
@@ -423,14 +467,38 @@ impl<Event, T: Into<Node<Event>>> View<Event> for T {}
 
 #[derive(Debug, Clone)]
 pub struct Text {
-    value: String,
+    value: TextValue,
     style: TextStyle,
+}
+
+#[derive(Debug, Clone)]
+enum TextValue {
+    Text(String),
+    Date(Date),
+    Time(Time),
 }
 
 impl Text {
     pub fn new(value: impl Into<String>) -> Self {
+        Self::with(TextValue::Text(value.into()))
+    }
+
+    /// A day as the user writes it, such as "24 Dec 2026" or "Dec 24, 2026". The platform
+    /// knows the user's language and country.
+    #[must_use]
+    pub const fn date(date: Date) -> Self {
+        Self::with(TextValue::Date(date))
+    }
+
+    /// A time as the user writes it, such as "14:30" or "2:30 PM".
+    #[must_use]
+    pub const fn time(time: Time) -> Self {
+        Self::with(TextValue::Time(time))
+    }
+
+    const fn with(value: TextValue) -> Self {
         Self {
-            value: value.into(),
+            value,
             style: TextStyle::Body,
         }
     }
@@ -456,9 +524,11 @@ impl Text {
 
 impl<Event> From<Text> for Node<Event> {
     fn from(text: Text) -> Self {
-        Self::new(Widget::Text {
-            value: text.value,
-            style: text.style,
+        let style = text.style;
+        Self::new(match text.value {
+            TextValue::Text(value) => Widget::Text { value, style },
+            TextValue::Date(value) => Widget::DateText { value, style },
+            TextValue::Time(value) => Widget::TimeText { value, style },
         })
     }
 }
@@ -680,6 +750,232 @@ impl<Event> From<Stepper<Event>> for Node<Event> {
         });
         node.handler = Some(Handler::Step(stepper.on_change));
         node.fill = !stepper.is_compact;
+        node
+    }
+}
+
+/// The date picker of the platform.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { DayChosen(Date) }
+/// # let today = Date::new(2026, 12, 24).unwrap();
+/// # let day = None;
+/// # let picker: Node<Event> =
+/// DatePicker::new("Delivery day", day, Event::DayChosen)
+///     .range(today.add_days(1)..=today.add_days(30))
+/// # .into();
+/// ```
+pub struct DatePicker<Event> {
+    label: String,
+    value: Option<Date>,
+    min: Option<Date>,
+    max: Option<Date>,
+    error: Option<String>,
+    on_change: With<Date, Event>,
+}
+
+impl<Event> DatePicker<Event> {
+    /// Always shows `value`, or that nothing is chosen yet. The user can choose another day
+    /// but not go back to none.
+    pub fn new(
+        label: impl Into<String>,
+        value: Option<Date>,
+        on_change: impl Fn(Date) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value,
+            min: None,
+            max: None,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// The days that the user can choose: `today..`, `..=today` or `first..=last`. The
+    /// event never has another day, also if the value is not one of them.
+    #[must_use]
+    pub fn range(mut self, days: impl RangeBounds<Date>) -> Self {
+        (self.min, self.max) = limits(&days);
+        self
+    }
+
+    /// Says below the picker what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<DatePicker<Event>> for Node<Event> {
+    fn from(picker: DatePicker<Event>) -> Self {
+        let mut node = Self::new(Widget::DatePicker {
+            label: picker.label,
+            value: picker.value,
+            min: picker.min,
+            max: picker.max,
+            error: picker.error,
+        });
+        node.handler = Some(Handler::Date(picker.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// The first and the last day in `days`. The last one is never before the first.
+fn limits(days: &impl RangeBounds<Date>) -> (Option<Date>, Option<Date>) {
+    let min = match days.start_bound() {
+        Bound::Included(day) => Some(*day),
+        Bound::Excluded(day) => Some(day.add_days(1)),
+        Bound::Unbounded => None,
+    };
+    let max = match days.end_bound() {
+        Bound::Included(day) => Some(*day),
+        Bound::Excluded(day) => Some(day.add_days(-1)),
+        Bound::Unbounded => None,
+    };
+    (min, max.map(|max| min.map_or(max, |min| max.max(min))))
+}
+
+/// A first and a last day, such as for a journey.
+///
+/// Material has a calendar for this. iOS and browsers have none, so there it is two of their
+/// date pickers, and the last day can't be before the first.
+///
+/// ```
+/// # use std::ops::RangeInclusive;
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { StayChosen(RangeInclusive<Date>) }
+/// # let today = Date::new(2026, 12, 24).unwrap();
+/// # let stay = None;
+/// # let picker: Node<Event> =
+/// DateRangePicker::new("Your stay", stay, Event::StayChosen)
+///     .names("Arrival", "Departure")
+///     .range(today..)
+/// # .into();
+/// ```
+pub struct DateRangePicker<Event> {
+    label: String,
+    names: [String; 2],
+    value: Option<Days>,
+    min: Option<Date>,
+    max: Option<Date>,
+    error: Option<String>,
+    on_change: With<RangeInclusive<Date>, Event>,
+}
+
+impl<Event> DateRangePicker<Event> {
+    /// Always shows `value`, or that nothing is chosen yet. Both days can be the same. With
+    /// two date pickers, they are until the user has chosen the other one too.
+    pub fn new(
+        label: impl Into<String>,
+        value: Option<RangeInclusive<Date>>,
+        on_change: impl Fn(RangeInclusive<Date>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            names: ["First day".into(), "Last day".into()],
+            value: value.map(|days| Days {
+                first: *days.start(),
+                last: *days.end().max(days.start()),
+            }),
+            min: None,
+            max: None,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// What the two days are called, if not "First day" and "Last day". Material's calendar
+    /// has its own words.
+    #[must_use]
+    pub fn names(mut self, first: impl Into<String>, last: impl Into<String>) -> Self {
+        self.names = [first.into(), last.into()];
+        self
+    }
+
+    /// The days that the user can choose, as in a [`DatePicker`].
+    #[must_use]
+    pub fn range(mut self, days: impl RangeBounds<Date>) -> Self {
+        (self.min, self.max) = limits(&days);
+        self
+    }
+
+    /// Says below the picker what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<DateRangePicker<Event>> for Node<Event> {
+    fn from(picker: DateRangePicker<Event>) -> Self {
+        let mut node = Self::new(Widget::DateRangePicker {
+            label: picker.label,
+            names: picker.names,
+            value: picker.value,
+            min: picker.min,
+            max: picker.max,
+            error: picker.error,
+        });
+        node.handler = Some(Handler::Dates(picker.on_change));
+        node.fill = true;
+        node
+    }
+}
+
+/// The time picker of the platform. For a day and a time, put it next to a [`DatePicker`].
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { AlarmChanged(Time) }
+/// # let picker: Node<Event> =
+/// TimePicker::new("Alarm", Time::new(6, 30), Event::AlarmChanged)
+/// # .into();
+/// ```
+pub struct TimePicker<Event> {
+    label: String,
+    value: Option<Time>,
+    error: Option<String>,
+    on_change: With<Time, Event>,
+}
+
+impl<Event> TimePicker<Event> {
+    /// Always shows `value`, or that nothing is chosen yet. The user can choose another
+    /// time but not go back to none.
+    pub fn new(
+        label: impl Into<String>,
+        value: Option<Time>,
+        on_change: impl Fn(Time) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// Says below the picker what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<TimePicker<Event>> for Node<Event> {
+    fn from(picker: TimePicker<Event>) -> Self {
+        let mut node = Self::new(Widget::TimePicker {
+            label: picker.label,
+            value: picker.value,
+            error: picker.error,
+        });
+        node.handler = Some(Handler::Time(picker.on_change));
+        node.fill = true;
         node
     }
 }
@@ -1289,9 +1585,9 @@ impl<Event> List<Event> {
         self
     }
 
-    /// Add a button to each row. On a phone, it is behind the row until the user swipes
-    /// the row to the side. In a browser, it is always visible. The handler receives the
-    /// key of the row.
+    /// Add a button to each row. On iOS, it is behind the row until the user swipes the
+    /// row to the side. On Android, it is in a menu at the end of the row. In a browser, it
+    /// is always visible. The handler receives the key of the row.
     ///
     /// There is room for two or three, with the one from [`on_delete`](Self::on_delete).
     /// Many people never find them, so put the action in another place too.

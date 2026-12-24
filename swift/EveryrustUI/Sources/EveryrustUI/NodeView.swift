@@ -24,6 +24,7 @@ public struct EngineView: View {
                 } action: {
                     engine.resize(width: $0)
                 }
+                .modifier(MessageModifier(engine: engine))
         }
     }
 
@@ -60,6 +61,8 @@ struct NodeView: View {
     let node: UINode
     @Environment(Engine.self) private var engine
     @Environment(\.multilineTextAlignment) private var textAlignment
+    @Environment(\.isInForm) private var isInForm
+    @Environment(\.isInFooter) private var isInFooter
 
     var body: some View {
         content.frame(maxWidth: node.fill ? .infinity : nil, alignment: alignment)
@@ -83,7 +86,11 @@ struct NodeView: View {
     private var content: some View {
         switch node.widget {
         case .text(let value, let style):
-            styledText(value, style)
+            styledText(Text(value), style)
+        case .dateText(let value, let style):
+            styledText(Text(value.date, format: Date.FormatStyle(date: .abbreviated, time: .omitted)), style)
+        case .timeText(let value, let style):
+            styledText(Text(value.date, format: Date.FormatStyle(date: .omitted, time: .shortened)), style)
         case .button(let label, let icon, let style, let disabled):
             ButtonNodeView(node: node, label: label, icon: icon, style: style)
                 .disabled(disabled)
@@ -140,13 +147,18 @@ struct NodeView: View {
             Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
         case .checkbox(let label, let on):
             Toggle(label, isOn: toggled(on) { .checkbox(label: label, on: $0) })
+                // iOS has no checkbox. Its control for this is the switch.
                 #if os(macOS)
                     .toggleStyle(.checkbox)
-                #else
-                    .toggleStyle(CheckboxStyle())
                 #endif
         case .stepper(let stepper):
             StepperNodeView(node: node, stepper: stepper)
+        case .datePicker(let picker):
+            DatePickerNodeView(node: node, picker: picker)
+        case .dateRangePicker(let picker):
+            DateRangePickerNodeView(node: node, picker: picker)
+        case .timePicker(let picker):
+            TimePickerNodeView(node: node, picker: picker)
         case .select(let select):
             SelectNodeView(node: node, select: select)
         case .multiSelect(let select):
@@ -159,13 +171,13 @@ struct NodeView: View {
             DisclosureGroup(isExpanded: toggled(open) { .section(title: title, open: $0) }) {
                 ChildrenView(node: node)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom)
+                    .padding(.bottom, isInForm ? 0 : nil)
             } label: {
                 Text(title)
                     .font(.headline)
                     // As in a list. `.primary` alone would be a shade of the accent colour.
                     .foregroundStyle(Color.primary)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, isInForm ? 0 : 12)
             }
         case .grid(let columns, let gap):
             GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
@@ -192,12 +204,14 @@ struct NodeView: View {
     }
 
     @ViewBuilder
-    private func styledText(_ value: String, _ style: Widget.TextStyle) -> some View {
+    private func styledText(_ text: Text, _ style: Widget.TextStyle) -> some View {
         switch style {
-        case .title: Text(value).font(.title.bold()).accessibilityAddTraits(.isHeader)
-        case .headline: Text(value).font(.headline)
-        case .body: Text(value)
-        case .caption: Text(value).font(.caption).foregroundStyle(.secondary)
+        case .title: text.font(.title.bold()).accessibilityAddTraits(.isHeader)
+        case .headline: text.font(.headline)
+        case .body: text
+        // The footer has its own font.
+        case .caption where isInFooter: text
+        case .caption: text.font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -218,6 +232,7 @@ private struct ButtonNodeView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.isInRow) private var isInRow
     @Environment(\.isInToolbar) private var isInToolbar
+    @Environment(\.isInForm) private var isInForm
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -227,7 +242,7 @@ private struct ButtonNodeView: View {
 
     /// A finger needs this much room, also if the label is short.
     private var minSize: CGFloat? {
-        style == .primary || isInToolbar ? nil : 44
+        style == .primary || isInToolbar || isInForm ? nil : 44
     }
 
     @ViewBuilder
@@ -242,6 +257,9 @@ private struct ButtonNodeView: View {
                 }
             }
             .tint(engine.theme?.accent.map { Color(rgb: $0.fill) })
+        case .destructive where isInForm:
+            // The whole row is the button.
+            button(role: .destructive)
         case .destructive:
             button(role: .destructive).buttonStyle(.borderless)
         case .standard where isInRow:
@@ -273,8 +291,11 @@ private struct ButtonNodeView: View {
                     .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
             } else {
                 Group {
-                    if style == .primary, isEnabled, let accent = engine.theme?.accent {
-                        labelView.foregroundStyle(Color(rgb: accent.onFill))
+                    if style == .primary, isEnabled {
+                        // Without a theme it is what the platform has, but said here, because
+                        // text around the button can have another colour.
+                        labelView.foregroundStyle(
+                            engine.theme?.accent.map { Color(rgb: $0.onFill) } ?? .white)
                     } else {
                         // The button's style decides.
                         labelView
@@ -298,8 +319,60 @@ private struct TextFieldNodeView: View {
     @FocusState private var isFocused: Bool
     /// Whether the suggestions are shown, if there are any.
     @State private var isOpen = false
+    @Environment(\.isInForm) private var isInForm
+    @Environment(\.openField) private var openField
 
     var body: some View {
+        if isInForm {
+            // The form shows the suggestions.
+            row
+        } else {
+            standalone
+        }
+    }
+
+    /// The label is where those of menus and date pickers are, and the text where their values
+    /// are. Text with several lines needs the whole width.
+    private var row: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if field.multiline {
+                // Smaller than the text, because it is right above it.
+                Text(field.label)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                input.lineLimit(3...)
+                    .focused($isFocused)
+                    .accessibilityLabel(field.label)
+            } else {
+                LabeledContent {
+                    input
+                        .multilineTextAlignment(.trailing)
+                        .focused($isFocused)
+                        .accessibilityLabel(field.label)
+                } label: {
+                    Text(field.label).accessibilityHidden(true)
+                }
+            }
+            if let error = field.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture { isFocused = true }
+        .onChange(of: isFocused) { open(isFocused) }
+    }
+
+    private func open(_ open: Bool) {
+        isOpen = open
+        if open {
+            openField.wrappedValue = node.id
+        } else if openField.wrappedValue == node.id {
+            openField.wrappedValue = nil
+        }
+    }
+
+    private var standalone: some View {
         VStack(alignment: .leading, spacing: 4) {
             // A placeholder would go away with the first letter.
             Text(field.label)
@@ -351,11 +424,12 @@ private struct TextFieldNodeView: View {
         Binding {
             field.value
         } set: { text in
-            guard text != field.value else { return }
+            // Not `field`: SwiftUI can call this twice before it draws again, and the old
+            // suggestions would replace the new ones.
+            guard case .textField(var shown) = node.widget, text != shown.value else { return }
             // Rust assumes that the field shows this until it says otherwise.
-            var shown = field
             shown.value = text
-            isOpen = true
+            open(true)
             node.widget = .textField(shown)
             engine.send(node, .change(text: text))
         }
@@ -431,58 +505,226 @@ private struct SuggestionsView: View {
     }
 }
 
-#if !os(macOS)
-    /// iOS has no checkbox of its own. This one looks like those in Apple's apps.
-    private struct CheckboxStyle: ToggleStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            Button {
-                configuration.isOn.toggle()
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
-                        .font(.title3)
-                        .foregroundStyle(
-                            configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    configuration.label.multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityRepresentation {
-                Toggle(isOn: configuration.$isOn) { configuration.label }
-            }
+private struct DatePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.DatePicker
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        PickerNodeView(
+            label: picker.label, error: picker.error, symbol: "calendar",
+            components: .date, range: dates(from: picker.min, to: picker.max),
+            value: picker.value?.date
+        ) { date in
+            let day = LocalDate(date)
+            guard day != picker.value else { return }
+            // Rust assumes that the picker shows this until it says otherwise.
+            var shown = picker
+            shown.value = day
+            node.widget = .datePicker(shown)
+            engine.send(node, .pickDate(date: day))
         }
     }
-#endif
+}
+
+private func dates(from first: LocalDate?, to last: LocalDate?) -> ClosedRange<Date> {
+    let first = first?.date ?? .distantPast
+    return first...max(first, last?.date ?? .distantFuture)
+}
+
+/// iOS has no picker for a first and a last day. These are two date pickers, as for the start
+/// and the end of an event in Calendar.
+private struct DateRangePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.DateRangePicker
+    @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
+
+    var body: some View {
+        if isInForm {
+            // The section says what they are for, and shows the error.
+            if let days = picker.value {
+                first(days)
+                last(days)
+            } else {
+                add(picker.names[0])
+                add(picker.names[1])
+            }
+        } else {
+            standalone
+        }
+    }
+
+    private var standalone: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let days = picker.value {
+                Text(picker.label).font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    first(days)
+                    last(days)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(picker.label)
+            } else {
+                add(picker.label)
+            }
+            if let error = picker.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private func first(_ days: Widget.DateRangePicker.Days) -> some View {
+        day(
+            picker.names[0], days.first.date, in: dates(from: picker.min, to: picker.max)
+        ) { first in
+            // The last day moves too, if it would be before the first.
+            let last = max(first, days.last.date)
+            choose(.init(first: LocalDate(first), last: LocalDate(last)))
+        }
+    }
+
+    private func last(_ days: Widget.DateRangePicker.Days) -> some View {
+        day(
+            picker.names[1], days.last.date, in: dates(from: days.first, to: picker.max)
+        ) { last in
+            choose(.init(first: days.first, last: LocalDate(last)))
+        }
+    }
+
+    private func add(_ label: String) -> some View {
+        AddDateView(
+            label: label, symbol: "calendar", range: dates(from: picker.min, to: picker.max)
+        ) { date in
+            choose(.init(first: LocalDate(date), last: LocalDate(date)))
+        }
+    }
+
+    private func day(
+        _ name: String, _ date: Date, in range: ClosedRange<Date>,
+        set: @escaping (Date) -> Void
+    ) -> some View {
+        DatePicker(
+            name, selection: Binding(get: { date }, set: set), in: range,
+            displayedComponents: .date)
+    }
+
+    private func choose(_ days: Widget.DateRangePicker.Days) {
+        guard days != picker.value else { return }
+        // Rust assumes that the pickers show this until it says otherwise.
+        var shown = picker
+        shown.value = days
+        node.widget = .dateRangePicker(shown)
+        engine.send(node, .pickDates(first: days.first, last: days.last))
+    }
+}
+
+private struct TimePickerNodeView: View {
+    let node: UINode
+    let picker: Widget.TimePicker
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        PickerNodeView(
+            label: picker.label, error: picker.error, symbol: "clock",
+            components: .hourAndMinute, range: .distantPast ... .distantFuture,
+            value: picker.value?.date
+        ) { date in
+            let time = LocalTime(date)
+            guard time != picker.value else { return }
+            // Rust assumes that the picker shows this until it says otherwise.
+            var shown = picker
+            shown.value = time
+            node.widget = .timePicker(shown)
+            engine.send(node, .pickTime(time: time))
+        }
+    }
+}
+
+/// The platform's date picker always has a date. Before the user has chosen one there is this
+/// button, which starts with today or now, as when Contacts adds a birthday.
+private struct AddDateView: View {
+    let label: String
+    let symbol: String
+    let range: ClosedRange<Date>
+    let choose: (Date) -> Void
+
+    var body: some View {
+        HStack {
+            Text(label).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Button(label, systemImage: symbol) {
+                choose(min(max(.now, range.lowerBound), range.upperBound))
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
+private struct PickerNodeView: View {
+    let label: String
+    let error: String?
+    let symbol: String
+    let components: DatePickerComponents
+    let range: ClosedRange<Date>
+    let value: Date?
+    let choose: (Date) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let value {
+                DatePicker(
+                    label, selection: Binding(get: { value }, set: choose), in: range,
+                    displayedComponents: components)
+            } else {
+                AddDateView(label: label, symbol: symbol, range: range, choose: choose)
+            }
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+}
 
 private struct SelectNodeView: View {
     let node: UINode
     let select: Widget.Select
     @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
-                Picker(select.label, selection: selected) {
-                    if select.selected == nil {
-                        // Something to press before the user has chosen.
-                        Text(verbatim: "–").tag(Int?.none)
-                    }
-                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
-                        Text(option).tag(Int?.some(index))
-                    }
+            if isInForm {
+                picker
+            } else {
+                HStack {
+                    Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
+                    picker.labelsHidden()
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
             }
             if let error = select.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private var picker: some View {
+        Picker(select.label, selection: selected) {
+            if select.selected == nil {
+                // Something to press before the user has chosen.
+                Text(verbatim: "–").tag(Int?.none)
+            }
+            ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                Text(option).tag(Int?.some(index))
+            }
+        }
+        .pickerStyle(.menu)
     }
 
     private var selected: Binding<Int?> {
@@ -503,6 +745,7 @@ private struct MultiSelectNodeView: View {
     let node: UINode
     let select: Widget.MultiSelect
     @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
 
     private var names: String {
         select.selected.map { select.options[$0] }.joined(separator: ", ")
@@ -526,10 +769,10 @@ private struct MultiSelectNodeView: View {
                         Text(names.isEmpty ? "–" : names).lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: isInForm ? nil : 44)
                     #if !os(macOS)
                         // As in the menu of a `Picker`, so that both end at the same place.
-                        .padding(.trailing, 12)
+                        .padding(.trailing, isInForm ? 0 : 12)
                     #endif
                     .contentShape(.rect)
                 }
@@ -856,6 +1099,7 @@ private struct TabsNodeView: View {
                 }
             }
         }
+        .messageBar(of: engine)
     }
 }
 
@@ -1076,6 +1320,8 @@ private struct PaneView: View {
     var body: some View {
         if node.scrollsItself {
             NodeView(node: node)
+        } else if node.isForm {
+            FormView(node: node)
         } else {
             ScrollView {
                 NodeView(node: node)
@@ -1110,7 +1356,7 @@ extension UINode {
 }
 
 extension Widget.Gap {
-    fileprivate func points(standard: CGFloat) -> CGFloat {
+    func points(standard: CGFloat) -> CGFloat {
         switch self {
         case .none: 0
         case .small: 4

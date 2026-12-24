@@ -12,6 +12,24 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `Message` to `everyrust_ui`, a short text that goes away, with a button such as "Undo":
+  Material's snackbar on Android, the bar above the tabs from iOS 26.1, and a popover in a
+  browser. `UiEffect` has the new variant `Message`. In `tea-shop`, "Order again" shows one
+  and no longer opens the cart, and a tea that was removed from the cart can come back.
+- On Android, `headline` text no longer looks like `body` text, and the search bar of a phone
+  that is held sideways is below the title.
+- On Android, the actions of a list row are in Material's menu at the end of the row, tabs are
+  at the side of a wide window, and every button of an alert is a text button.
+- On iOS, a column with fields, menus, switches or pickers is now a `Form`, so that they line
+  up in rows. Text suggestions are rows below their field there. They no longer stay away
+  when SwiftUI reports the same text twice.
+- Added `DateRangePicker` to `everyrust_ui`, for a first and a last day: Material's calendar
+  for a range on Android, and two date pickers on iOS and in a browser.
+- On iOS, a `Checkbox` of `everyrust_ui` is now the switch of the platform, which has no
+  checkbox.
+- Added `DatePicker`, `TimePicker`, `Text::date` and `Text::time` to `everyrust_ui`, with the
+  types `Date` and `Time`, and `Clock::now` for the date and time where the user is.
+  `UiEffect` has the new variant `Clock`. The example `tea-shop` asks for a delivery day.
 - Added `Tabs::badge` for a number on a tab, and the icons `Cart` and `Filter`, to
   `everyrust_ui`. In JSON, a tab now has `badge`.
 - Added `Stepper` to `everyrust_ui`, for a small number with buttons: `Stepper` on iOS, icon

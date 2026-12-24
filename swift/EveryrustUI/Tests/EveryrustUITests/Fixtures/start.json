@@ -423,6 +423,80 @@
                             "fill": true,
                             "id": 42,
                             "widget": {
+                              "error": "Choose a day",
+                              "label": "Day",
+                              "max": "2026-12-30",
+                              "min": "2026-12-02",
+                              "type": "datePicker",
+                              "value": null
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 43,
+                            "widget": {
+                              "error": null,
+                              "label": "Birthday",
+                              "max": null,
+                              "min": null,
+                              "type": "datePicker",
+                              "value": "2026-12-01"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 44,
+                            "widget": {
+                              "error": "Choose your days",
+                              "label": "Stay",
+                              "max": "2026-12-30",
+                              "min": "2026-12-02",
+                              "names": [
+                                "Arrival",
+                                "Departure"
+                              ],
+                              "type": "dateRangePicker",
+                              "value": null
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 45,
+                            "widget": {
+                              "error": "Choose a time",
+                              "label": "Time",
+                              "type": "timePicker",
+                              "value": null
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": false,
+                            "id": 46,
+                            "widget": {
+                              "style": "caption",
+                              "type": "dateText",
+                              "value": "2026-12-01"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": false,
+                            "id": 47,
+                            "widget": {
+                              "style": "body",
+                              "type": "timeText",
+                              "value": "14:30"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 48,
+                            "widget": {
                               "error": "Choose a size",
                               "label": "Size",
                               "options": [
@@ -436,7 +510,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 43,
+                            "id": 49,
                             "widget": {
                               "error": "Choose an extra",
                               "label": "Extras",
@@ -455,7 +529,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 46,
+                                    "id": 52,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -464,7 +538,7 @@
                                   }
                                 ],
                                 "fill": false,
-                                "id": 45,
+                                "id": 51,
                                 "widget": {
                                   "open": true,
                                   "title": "Delivery",
@@ -476,7 +550,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 48,
+                                    "id": 54,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -485,7 +559,7 @@
                                   }
                                 ],
                                 "fill": false,
-                                "id": 47,
+                                "id": 53,
                                 "widget": {
                                   "open": false,
                                   "title": "Returns",
@@ -494,7 +568,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 44,
+                            "id": 50,
                             "widget": {
                               "type": "accordion"
                             }
@@ -506,7 +580,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 51,
+                                    "id": 57,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -515,7 +589,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 50,
+                                "id": 56,
                                 "widget": {
                                   "press": null,
                                   "type": "card"
@@ -526,7 +600,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 53,
+                                    "id": 59,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -535,7 +609,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 52,
+                                "id": 58,
                                 "widget": {
                                   "press": "Open tea",
                                   "type": "card"
@@ -548,7 +622,7 @@
                                       {
                                         "children": [],
                                         "fill": false,
-                                        "id": 56,
+                                        "id": 62,
                                         "widget": {
                                           "label": "More",
                                           "name": "expand",
@@ -557,7 +631,7 @@
                                       }
                                     ],
                                     "fill": true,
-                                    "id": 55,
+                                    "id": 61,
                                     "widget": {
                                       "press": null,
                                       "type": "card"
@@ -565,7 +639,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 54,
+                                "id": 60,
                                 "widget": {
                                   "columns": 2,
                                   "type": "cell"
@@ -573,7 +647,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 49,
+                            "id": 55,
                             "widget": {
                               "columns": 2,
                               "gap": "small",
@@ -621,7 +695,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 59,
+                    "id": 65,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -631,7 +705,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 60,
+                    "id": 66,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -641,7 +715,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 61,
+                    "id": 67,
                     "widget": {
                       "label": "Cart",
                       "name": "cart",
@@ -651,7 +725,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 62,
+                    "id": 68,
                     "widget": {
                       "label": "Filter",
                       "name": "filter",
@@ -660,7 +734,7 @@
                   }
                 ],
                 "fill": false,
-                "id": 58,
+                "id": 64,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -669,7 +743,7 @@
               }
             ],
             "fill": false,
-            "id": 57,
+            "id": 63,
             "widget": {
               "badge": 0,
               "icon": "settings",

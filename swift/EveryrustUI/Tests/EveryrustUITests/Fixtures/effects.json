@@ -70,6 +70,36 @@
         "url": "https://example.com/"
       },
       "id": 8
+    },
+    {
+      "effect": {
+        "type": "now"
+      },
+      "id": 9
+    },
+    {
+      "effect": {
+        "action": "View",
+        "text": "Saved",
+        "type": "message"
+      },
+      "id": 10
+    },
+    {
+      "effect": {
+        "action": null,
+        "text": "Copied",
+        "type": "message"
+      },
+      "id": 11
+    },
+    {
+      "effect": {
+        "action": "Undo",
+        "text": "Note deleted",
+        "type": "message"
+      },
+      "id": 12
     }
   ],
   "error": null,

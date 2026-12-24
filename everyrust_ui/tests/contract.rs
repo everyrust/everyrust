@@ -6,7 +6,7 @@
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
-    Action, Host, UiEvent,
+    Action, Host, Now, UiEvent,
     prelude::*,
     storage::{DataResult, ListResult, StatusResult},
 };
@@ -109,6 +109,24 @@ impl App for Gallery {
             ))
             .child(Stepper::new("Packs", 1, 1..=9, |_| Change).compact())
             .child(
+                DatePicker::new("Day", model.changed.then(|| day(24)), |_| Change)
+                    .range(day(2)..day(31))
+                    .error((!model.changed).then_some("Choose a day")),
+            )
+            .child(DatePicker::new("Birthday", Some(day(1)), |_| Change))
+            .child(
+                DateRangePicker::new("Stay", model.changed.then(|| day(24)..=day(26)), |_| Change)
+                    .names("Arrival", "Departure")
+                    .range(day(2)..=day(30))
+                    .error((!model.changed).then_some("Choose your days")),
+            )
+            .child(
+                TimePicker::new("Time", model.changed.then(|| time(9, 5)), |_| Change)
+                    .error((!model.changed).then_some("Choose a time")),
+            )
+            .child(Text::date(day(if model.changed { 24 } else { 1 })).caption())
+            .child(Text::time(time(14, 30)))
+            .child(
                 Select::new("Size", ["S", "L"], model.changed.then_some(1), |_| Change)
                     .error((!model.changed).then_some("Choose a size")),
             )
@@ -172,6 +190,14 @@ impl App for Gallery {
     }
 }
 
+const fn day(day: u8) -> Date {
+    Date::new(2026, 12, day).unwrap()
+}
+
+const fn time(hour: u8, minute: u8) -> Time {
+    Time::new(hour, minute).unwrap()
+}
+
 fn fixture(name: &str) -> String {
     format!(
         "{}/../swift/EveryrustUI/Tests/EveryrustUITests/Fixtures/{name}.json",
@@ -220,6 +246,12 @@ fn events_from_the_renderer_can_be_read() {
             Action::Resize { width: 834 },
             Action::Toggle { on: true },
             Action::Step { value: 3 },
+            Action::PickDate { date: day(24) },
+            Action::PickTime { time: time(9, 5) },
+            Action::PickDates {
+                first: day(24),
+                last: day(26),
+            },
             Action::Close,
         ]
     );
@@ -273,6 +305,8 @@ enum Got {
     Data(&'static str, DataResult),
     Exists(StatusResult),
     Keys(ListResult),
+    Now(Now),
+    Pressed(&'static str),
 }
 
 impl App for Effects {
@@ -300,6 +334,14 @@ impl App for Effects {
                     Http::get("https://example.com")
                         .build()
                         .then_send(Got::Http),
+                    Clock::now().then_send(Got::Now),
+                    Message::new("Saved")
+                        .action("View", Got::Pressed("view"))
+                        .show(),
+                    Message::new("Copied").show(),
+                    Message::new("Note deleted")
+                        .action("Undo", Got::Pressed("undo"))
+                        .show(),
                 ]);
             }
             Got::Http(Ok(mut response)) => {
@@ -312,6 +354,8 @@ impl App for Effects {
             Got::Data(name, result) => format!("{name} {:?}", result.unwrap()),
             Got::Exists(result) => format!("exists {}", result.unwrap()),
             Got::Keys(result) => format!("{:?}", result.unwrap()),
+            Got::Now(now) => format!("{} {}", now.date, now.time),
+            Got::Pressed(label) => format!("pressed {label}"),
         });
         render()
     }
@@ -328,13 +372,17 @@ fn effects_match_the_fixtures() {
 
     let results = std::fs::read_to_string(fixture("results")).unwrap();
     let results: Vec<Value> = serde_json::from_str(&results).unwrap();
-    let mut last = Value::Null;
+    let mut text = Value::Null;
     for result in &results {
         let reply = host.resolve(result.to_string().as_bytes());
-        last = serde_json::from_slice(&reply).unwrap();
-        assert_eq!(last["error"], Value::Null, "{result}");
+        let reply: Value = serde_json::from_slice(&reply).unwrap();
+        assert_eq!(reply["error"], Value::Null, "{result}");
+        // A message that went away is not an event.
+        if let Some(patch) = reply["patches"].get(0) {
+            text = patch["widget"]["value"].clone();
+        }
     }
-    let text = last["patches"][0]["widget"]["value"].as_str().unwrap();
+    let text = text.as_str().unwrap();
     assert_eq!(
         text.lines().collect::<Vec<_>>(),
         [
@@ -346,6 +394,8 @@ fn effects_match_the_fixtures() {
             "([\"n1\", \"n2\"], 0)",
             "get IO error: disk full",
             "Timeout",
+            "2026-12-24 14:30",
+            "pressed undo",
         ]
     );
 
@@ -366,4 +416,57 @@ fn a_wrong_kind_of_result_is_an_error_for_the_app_and_not_a_panic() {
         let reply = String::from_utf8(host.resolve(result.as_bytes())).unwrap();
         assert!(reply.contains("the wrong kind of answer"), "{reply}");
     }
+    // There is nothing to tell the app, so only the native side gets an error.
+    for id in [9, 10] {
+        let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
+        let reply: Value = serde_json::from_slice(&host.resolve(result.as_bytes())).unwrap();
+        let error = format!("no effect with the id {id} waits for a result");
+        assert_eq!(reply["error"], error);
+    }
+}
+
+#[test]
+fn a_day_outside_of_the_range_is_refused() {
+    let mut host = Host::<Gallery>::default();
+    let start: Value = serde_json::from_slice(&host.start()).unwrap();
+    let id = find(&start["patches"][0]["node"], "Day").unwrap();
+    let mut pick = |date: &str| -> Value {
+        let event = format!(r#"{{"node":{id},"action":{{"type":"pickDate","date":"{date}"}}}}"#);
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    for date in ["2026-12-01", "2026-12-31"] {
+        let error = format!("node {id} does not support the action");
+        assert_eq!(pick(date)["error"], error, "{date}");
+    }
+    assert!(pick("2026-02-30")["error"].is_string());
+    assert_eq!(pick("2026-12-30")["error"], Value::Null);
+}
+
+#[test]
+fn days_outside_of_the_range_or_in_the_wrong_order_are_refused() {
+    let mut host = Host::<Gallery>::default();
+    let start: Value = serde_json::from_slice(&host.start()).unwrap();
+    let id = find(&start["patches"][0]["node"], "Stay").unwrap();
+    let mut pick = |first: u8, last: u8| -> Value {
+        let action =
+            serde_json::json!({ "type": "pickDates", "first": day(first), "last": day(last) });
+        let event = serde_json::json!({ "node": id, "action": action }).to_string();
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    for (first, last) in [(1, 5), (5, 31), (6, 5)] {
+        let error = format!("node {id} does not support the action");
+        assert_eq!(pick(first, last)["error"], error, "{first} {last}");
+    }
+    for (first, last) in [(2, 30), (5, 5)] {
+        assert_eq!(pick(first, last)["error"], Value::Null);
+    }
+}
+
+/// The id of the node with this label.
+fn find(node: &Value, label: &str) -> Option<u64> {
+    if node["widget"]["label"] == label {
+        return node["id"].as_u64();
+    }
+    let children = node["children"].as_array()?;
+    children.iter().find_map(|child| find(child, label))
 }

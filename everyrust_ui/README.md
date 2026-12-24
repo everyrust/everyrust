@@ -5,19 +5,19 @@ Write your app's UI in Rust, and have it drawn by the platform's own components.
 ```text
 view() → tree of nodes → diff → patches → SwiftUI, Compose or HTML
                                         events ←
-update() → effects → HTTP and storage of the platform
+update() → effects → HTTP, storage and clock of the platform
                   results ←
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
   `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
-  `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+  `DatePicker`, `DateRangePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
-  A `primary()` button in a toolbar is a floating action button on Android. In a
-  browser, tabs are at the bottom of a phone and at the side of a wide window.
+  A `primary()` button in a toolbar is a floating action button on Android. On Android
+  and in a browser, tabs are at the bottom of a phone and at the side of a wide window.
 - **Layout:** see [below](#layout).
 - **Keys:** give items that move or disappear a key that is unique in their
   parent. The native control then follows the item.
@@ -176,7 +176,7 @@ Column::new()
 - **`MultiSelect`** is a menu with any number of choices, and stays open while the user
   chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
 - **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
-  something at once, use `Toggle`.
+  something at once, use `Toggle`. iOS has no checkbox, so both are a switch there.
 
 ```rust
 Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
@@ -189,6 +189,74 @@ Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
   about. A screen reader still says the label.
 - It is a `Stepper` on iOS and an `<input type="number">` in a browser. Material has none, so
   it is made of Material's icon buttons on Android.
+
+### How a form looks on iOS
+
+When the content of a screen or a sheet is a `Column` with a field, a menu, a switch or a
+date picker, iOS shows it as a `Form`, as in the Settings app. The app does nothing for it:
+
+- Controls next to each other are the rows of one group, with the label at the left and the
+  value at the right. Several lines of text have the label above them.
+- A `headline` or `title` before a control is the header of its group, and a `caption` after
+  a group is the small text below it.
+- Buttons that aren't primary are rows too. Images, cards, primary buttons and everything
+  else are between the groups.
+- Suggestions are rows below their field.
+
+A `Stepper` alone doesn't make a form, because it is also on pages about a product. Controls
+inside a `Row`, or in a column with a `List`, stay as the app lays them out.
+
+### Dates and times
+
+```rust
+let mut day = DatePicker::new("Delivery day", model.day, Event::DayChosen).error(problem);
+if let Some(today) = model.today {
+    day = day.range(today.add_days(1)..=today.add_days(30));
+}
+Column::new()
+    .child(day)
+    .child(TimePicker::new("Time", model.time, Event::TimeChosen))
+    .child(Text::date(order.day))
+```
+
+- **`Date`** is a day such as 24 December 2026, and **`Time`** is a time such as 14:30. They
+  have no time zone, so a day stays the same day when the user travels. With `serde` they
+  are `"2026-12-24"` and `"14:30"`.
+- **A picker** gives and gets an `Option`, and `None` means that nothing is chosen yet. The
+  user can choose something else, but not go back to nothing.
+- **`range`** takes `today..`, `..=today` or `first..=last`. The event never has another day.
+  A `TimePicker` has no range, so check the time and show an `error`.
+- It is a `DatePicker` on iOS, a field with Material's dialog on Android, and an
+  `<input type="date">` or `"time"` in a browser. The one on iOS can't be empty, so there
+  is a button before the first choice, which starts with today or now.
+- **`Text::date`** and **`Text::time`** write it as the user does, such as "Dec 24, 2026" and
+  "2:30 PM". They are texts of their own: a date can't be a part of a sentence yet.
+
+For a first and a last day, such as for a journey:
+
+```rust
+DateRangePicker::new("Your stay", model.stay.clone(), Event::StayChosen)
+    .names("Arrival", "Departure")
+    .range(today..)
+```
+
+- The app gives an `Option<RangeInclusive<Date>>` and gets a `RangeInclusive<Date>`, so it
+  always has both days. The last one is never before the first, but can be the same day.
+- On Android it is Material's calendar for a range, which has its own words for the two days.
+  iOS and browsers have no such control, so there it is two of their date pickers.
+- With two pickers, the first choice sets both days. If the user moves the first day after
+  the last one, the last one moves too.
+
+Ask for the date and time where the user is in `update`:
+
+```rust,ignore
+Event::OrderPressed => return Clock::now().then_send(Event::ClockRead),
+Event::ClockRead(now) => model.today = Some(now.date),
+```
+
+An app can stay open for days, so ask again when it matters, such as when a form opens.
+
+### Suggestions
 
 A field can suggest what to write, in a list that floats below it:
 
@@ -238,10 +306,10 @@ List::new(&model.notes, |note| note.id.to_string(), row)
     .action("Star", IconName::Star, Event::NoteStarred)
 ```
 
-- On iOS and Android, the user swipes the row to the side to see them. In a browser they
-  are always visible. The event gets the key of the row.
+- On iOS, the user swipes the row to the side to see them. On Android, they are in a menu at
+  the end of the row. In a browser they are always visible. The event gets the key of the row.
 - All rows have the same buttons. There is room for two or three.
-- Many people never find them, so put the action in another place too.
+- Many people never find them on iOS, so put the action in another place too.
 
 ## Theme
 
@@ -284,6 +352,35 @@ has some in `ui`.
   if space is short. Two open tabs don't know about each other's changes, so the last
   write of a key wins.
 
+## Short messages
+
+Say that something was done, with a text that goes away by itself:
+
+```rust,ignore
+Event::NoteDeleted(id) => {
+    let note = model.delete(id);
+    return render().and(
+        Message::new("Note deleted")
+            .action("Undo", Event::UndoPressed(note))
+            .show(),
+    );
+}
+```
+
+- A message stays for 4 seconds, or 10 if it has a button. A new one takes its place. The
+  app gets an event only if the user presses the button.
+- On Android it is Material's snackbar, in a `Screen`, which ends above it for that time.
+- Apple has no control for it. On iOS 26.1 and later, it is in the bar above the tabs, if
+  `Tabs` are the root of the app.
+- With an older iOS or without tabs, an iPhone only vibrates and a screen reader says the
+  text, but **there is no button**.
+- Browsers have no control for it either. It is a popover, which looks as the browser draws
+  it, and it waits while the pointer or the focus is on it. Your page can style `.er-message`.
+- A sheet hides it or blocks its button, so close the sheet first.
+
+So a message is never the only sign of what happened, or the only way to do something. For
+what the user has to know, use an `Alert`.
+
 ## HTTP and storage
 
 Start a request in `update`, and get the result as an event:
@@ -317,7 +414,8 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - The SwiftUI renderer has been tried only on iOS, and the HTML one only in Chromium.
 - In a browser, a list creates elements for all of its rows. There is no rendering on
   the server, so the page is empty without WebAssembly.
-- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP and storage. For
+- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage, the clock
+  and short messages. For
   other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.
@@ -337,4 +435,3 @@ cd examples/notes-native/android && ./gradlew :everyrust-ui:testDebugUnitTest
 ```
 
 For the HTML renderer, run `cargo run -p notes_web` in `examples/notes-native`, and open
-`http://127.0.0.1:8080/test.html`. The title says "All passed".

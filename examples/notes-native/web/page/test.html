@@ -308,6 +308,80 @@
           same(number.value, "11");
         });
 
+        await test("a day and a time can be chosen, if they are possible", async () => {
+          const day = page().querySelector("input[type=date]");
+          const time = page().querySelector("input[type=time]");
+          const { InputEvent, FocusEvent } = frame.contentWindow;
+          const write = (field, text) => {
+            field.value = text;
+            field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          };
+          const leave = (field) =>
+            field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+          const now = new Date();
+          const text = (days) => {
+            const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12);
+            return day.toLocaleDateString("sv");
+          };
+          same([day.value, day.min, day.max, day.required], ["", text(0), text(60), false]);
+          same([time.value, time.labels[0].textContent], ["", "Time"]);
+          write(day, text(3));
+          same([day.value, day.required], [text(3), true]);
+          // Too late, and nothing: what was there comes back when the user leaves.
+          for (const wrong of [text(61), ""]) {
+            write(day, wrong);
+            same(day.value, wrong);
+            leave(day);
+            same(day.value, text(3));
+          }
+          write(time, "09:05");
+          leave(time);
+          same([time.value, time.required], ["09:05", true]);
+        });
+
+        await test("a range has a first and a last day", async () => {
+          const group = page().querySelector(".er-range");
+          const [first, last] = group.querySelectorAll("input");
+          const { InputEvent, FocusEvent } = frame.contentWindow;
+          const write = (field, text) => {
+            field.value = text;
+            field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          };
+          const leave = (field) =>
+            field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+          const now = new Date();
+          const text = (days) =>
+            new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 12)
+              .toLocaleDateString("sv");
+          const values = () => [first.value, last.value, last.min];
+          same(group.querySelector("legend").textContent, "Trip");
+          same([first, last].map((e) => e.labels[0].textContent), ["First day", "Last day"]);
+          same([first.min, last.max, ...values()], [text(0), text(60), "", "", text(0)]);
+          write(first, text(3));
+          same(values(), [text(3), text(3), text(3)]);
+          write(last, text(8));
+          same(values(), [text(3), text(8), text(3)]);
+          // Before the first day: what was there comes back.
+          write(last, text(2));
+          leave(last);
+          same(values(), [text(3), text(8), text(3)]);
+          // After the last day: it moves too, but only when the user is done.
+          write(first, text(10));
+          same(values(), [text(10), text(8), text(3)]);
+          leave(first);
+          same(values(), [text(10), text(10), text(10)]);
+        });
+
+        await test("dates are written as the user writes them", async () => {
+          const [day, time] = all("time");
+          const now = new Date();
+          same(day.dateTime, now.toLocaleDateString("sv"));
+          same(day.textContent, now.toLocaleDateString(undefined, { dateStyle: "medium" }));
+          same(/^\d\d:\d\d$/.test(time.dateTime), true);
+          const start = new Date(2001, 0, 1, ...time.dateTime.split(":"));
+          same(time.textContent, start.toLocaleTimeString(undefined, { timeStyle: "short" }));
+        });
+
         await test("an accordion has one open section", async () => {
           const sections = all(".er-section");
           const open = () => sections.map((section) => section.open);
@@ -449,6 +523,35 @@
           button("Reset").click();
           all("dialog .er-destructive")[0].click();
           same([all("dialog").length, all(".er-switch")[0].checked], [0, false]);
+        });
+
+        await test("a message undoes, gives way to the next one, and goes away", async () => {
+          const status = () => texts(".er-status");
+          same(texts(".er-message"), ["The tab is reset Undo"]);
+          same(status(), ["The tab is reset"]);
+          same(all(".er-message:popover-open").length, 1);
+          // Above the tabs, and it can be pressed there.
+          const undo = button("Undo");
+          const { x, y, width, height } = undo.getBoundingClientRect();
+          same(page().elementFromPoint(x + width / 2, y + height / 2) === undo, true);
+          undo.click();
+          same([texts(".er-message"), status()], [[], [""]]);
+          same(all(".er-switch")[0].checked, true);
+
+          const reset = () => {
+            button("Reset").click();
+            all("dialog .er-destructive")[0].click();
+          };
+          reset();
+          reset();
+          same(texts(".er-message").length, 1);
+          const start = performance.now();
+          while (texts(".er-message").length) {
+            if (performance.now() - start > 12_000) throw Error("it stays");
+            await new Promise((done) => setTimeout(done, 100));
+          }
+          same(performance.now() - start > 9_500, true);
+          same(all(".er-switch")[0].checked, false);
           await click("Notes");
         });
 

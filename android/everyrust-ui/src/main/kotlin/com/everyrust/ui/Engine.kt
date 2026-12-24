@@ -16,6 +16,9 @@ internal class UiNode(val id: Long, widget: Widget, fill: Boolean, children: Lis
     var children by mutableStateOf(children)
 }
 
+/** A text that goes away by itself, with the label of its button. */
+internal class ShortMessage(val id: Long, val text: String, val action: String?)
+
 /** Holds the UI tree of a Rust app, and keeps it up to date. Use it on the main thread. */
 @Stable
 internal class Engine(
@@ -26,6 +29,10 @@ internal class Engine(
         private set
 
     var theme by mutableStateOf<Theme?>(null)
+        private set
+
+    /** The short message that the user sees now. */
+    var message by mutableStateOf<ShortMessage?>(null)
         private set
 
     /** Set if the app and the renderer don't understand each other. */
@@ -61,13 +68,31 @@ internal class Engine(
             reply.theme?.let { theme = it }
             Snapshot.withMutableSnapshot { apply(reply.patches) }
             for (request in reply.effects) {
-                effects.run(request.effect) { resolve(request.id, it) }
+                val effect = request.effect
+                if (effect is Effect.Message) {
+                    show(ShortMessage(request.id, effect.text, effect.action))
+                } else {
+                    effects.run(effect) { resolve(request.id, it) }
+                }
             }
         } catch (e: IllegalArgumentException) {
             // A reply that can't be read, or a patch for an unknown node.
             Log.e(TAG, "The UI can't be updated", e)
             failure = e.message ?: e.toString()
         }
+    }
+
+    private fun show(new: ShortMessage) {
+        message?.let { close(it, pressed = false) }
+        message = new
+    }
+
+    /** The time of the message is over, or the user pressed its button. */
+    fun close(old: ShortMessage, pressed: Boolean) {
+        // A press can come while it goes away.
+        if (message !== old) return
+        message = null
+        resolve(old.id, EffectResult.Message(pressed))
     }
 
     private fun node(id: Long) = requireNotNull(nodes[id]) { "unknown node $id" }

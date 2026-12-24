@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 64,
+            "id": 70,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 65,
+            "id": 71,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 63,
+        "id": 69,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 63,
+      "before": 69,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -181,6 +181,60 @@
       "op": "update",
       "widget": {
         "error": null,
+        "label": "Day",
+        "max": "2026-12-30",
+        "min": "2026-12-02",
+        "type": "datePicker",
+        "value": "2026-12-24"
+      }
+    },
+    {
+      "fill": true,
+      "id": 44,
+      "op": "update",
+      "widget": {
+        "error": null,
+        "label": "Stay",
+        "max": "2026-12-30",
+        "min": "2026-12-02",
+        "names": [
+          "Arrival",
+          "Departure"
+        ],
+        "type": "dateRangePicker",
+        "value": {
+          "first": "2026-12-24",
+          "last": "2026-12-26"
+        }
+      }
+    },
+    {
+      "fill": true,
+      "id": 45,
+      "op": "update",
+      "widget": {
+        "error": null,
+        "label": "Time",
+        "type": "timePicker",
+        "value": "09:05"
+      }
+    },
+    {
+      "fill": false,
+      "id": 46,
+      "op": "update",
+      "widget": {
+        "style": "caption",
+        "type": "dateText",
+        "value": "2026-12-24"
+      }
+    },
+    {
+      "fill": true,
+      "id": 48,
+      "op": "update",
+      "widget": {
+        "error": null,
         "label": "Size",
         "options": [
           "S",
@@ -192,7 +246,7 @@
     },
     {
       "fill": true,
-      "id": 43,
+      "id": 49,
       "op": "update",
       "widget": {
         "error": null,
@@ -210,7 +264,7 @@
     },
     {
       "fill": false,
-      "id": 45,
+      "id": 51,
       "op": "update",
       "widget": {
         "open": false,
@@ -220,7 +274,7 @@
     },
     {
       "fill": false,
-      "id": 47,
+      "id": 53,
       "op": "update",
       "widget": {
         "open": true,
@@ -230,7 +284,7 @@
     },
     {
       "fill": true,
-      "id": 49,
+      "id": 55,
       "op": "update",
       "widget": {
         "columns": 3,
@@ -245,7 +299,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 70,
+            "id": 76,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -256,7 +310,7 @@
           }
         ],
         "fill": false,
-        "id": 69,
+        "id": 75,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -268,7 +322,7 @@
       "parent": 21
     },
     {
-      "before": 69,
+      "before": 75,
       "node": {
         "children": [
           {
@@ -276,7 +330,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 68,
+                "id": 74,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -285,7 +339,7 @@
               }
             ],
             "fill": false,
-            "id": 67,
+            "id": 73,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -293,7 +347,7 @@
           }
         ],
         "fill": false,
-        "id": 66,
+        "id": 72,
         "widget": {
           "type": "sheet"
         }
@@ -303,7 +357,7 @@
     },
     {
       "fill": false,
-      "id": 57,
+      "id": 63,
       "op": "update",
       "widget": {
         "badge": 3,

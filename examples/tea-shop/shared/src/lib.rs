@@ -9,9 +9,9 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
-use everyrust_ui::{prelude::*, storage::DataResult};
+use everyrust_ui::{Now, prelude::*, storage::DataResult};
 
-use shop::{Filter, Kind, Problems, Saved, Sort};
+use shop::{Filter, Kind, Line, Problems, Saved, Sort};
 
 everyrust_ui::export_app!(
     TeaShop,
@@ -35,6 +35,8 @@ pub struct Model {
     filter: Filter,
     /// Whether the sheet with the filter is open.
     is_filtering: bool,
+    /// Read from the clock when the order form opens.
+    today: Option<Date>,
     /// The id of the tea that is open.
     open: Option<String>,
     /// Which text about it is open.
@@ -45,6 +47,7 @@ pub struct Model {
 }
 
 pub struct Form {
+    delivery: Option<Date>,
     is_gift: bool,
     message: String,
     /// Remember the name and address for the next order.
@@ -56,6 +59,7 @@ pub struct Form {
 impl Default for Form {
     fn default() -> Self {
         Self {
+            delivery: None,
             is_gift: false,
             message: String::new(),
             is_kept: true,
@@ -95,10 +99,14 @@ pub enum Event {
     TeaAdded(String),
     TeaCounted(String, u32),
     TeaRemoved(String),
+    /// Has the place in the cart where it was.
+    TeaRestored(usize, Line),
     EmptyPressed,
     CartEmptied,
     OrderPressed,
     OrderClosed,
+    ClockRead(Now),
+    DeliveryChosen(Date),
     NameChanged(String),
     EmailChanged(String),
     AddressChanged(String),
@@ -162,13 +170,34 @@ impl App for TeaShop {
             Event::TeaCounted(id, count) => {
                 return change(model, |saved| saved.cart.set_count(&id, count));
             }
-            Event::TeaRemoved(id) => return change(model, |saved| saved.cart.remove(&id)),
+            Event::TeaRemoved(id) => {
+                let mut removed = None;
+                let command = change(model, |saved| removed = saved.cart.remove(&id));
+                let (Some((index, line)), Some(tea)) = (removed, shop::tea(&id)) else {
+                    return command;
+                };
+                let message = Message::new(format!("{} removed", tea.name))
+                    .action("Undo", Event::TeaRestored(index, line));
+                return command.and(message.show());
+            }
+            Event::TeaRestored(index, line) => {
+                return change(model, |saved| saved.cart.restore(index, line));
+            }
             Event::EmptyPressed => model.question = Some(Question::EmptyCart),
             Event::CartEmptied => {
                 model.question = None;
                 return change(model, |saved| saved.cart = shop::Cart::default());
             }
-            Event::OrderPressed => model.form = Some(Form::default()),
+            Event::OrderPressed => {
+                model.form = Some(Form::default());
+                return render().and(Clock::now().then_send(Event::ClockRead));
+            }
+            Event::ClockRead(now) => model.today = Some(now.date),
+            Event::DeliveryChosen(day) => {
+                if let Some(form) = &mut model.form {
+                    form.delivery = Some(day);
+                }
+            }
             Event::OrderClosed => model.form = None,
             Event::NameChanged(name) => {
                 return change(model, |saved| saved.customer.name = name);
@@ -203,10 +232,11 @@ impl App for TeaShop {
                 let mut is_sold = false;
                 let command = change(model, |saved| is_sold = saved.repeat(number));
                 if is_sold {
-                    model.tab = CART;
-                } else {
-                    model.question = Some(Question::NotSold);
+                    let added = Message::new("Added to your cart")
+                        .action("View cart", Event::TabSelected(CART));
+                    return command.and(added.show());
                 }
+                model.question = Some(Question::NotSold);
                 return command;
             }
             Event::OrdersPressed => {
@@ -245,16 +275,17 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
     let (Some(form), Some(saved)) = (&mut model.form, &model.saved) else {
         return Command::done();
     };
-    if saved.customer.problems() != Problems::default() || saved.cart.is_empty() {
+    let is_ready = saved.customer.problems() == Problems::default() && !saved.cart.is_empty();
+    let (true, Some(delivery)) = (is_ready, form.delivery) else {
         form.is_checked = true;
         return render();
-    }
+    };
     let gift = form.is_gift.then(|| form.message.trim().to_owned());
     let is_kept = form.is_kept;
     model.form = None;
     let mut number = 0;
     let command = change(model, |saved| {
-        number = saved.order(gift).number;
+        number = saved.order(gift, delivery).number;
         if !is_kept {
             saved.customer = shop::Customer::default();
         }
@@ -310,6 +341,31 @@ mod tests {
     }
 
     #[test]
+    fn a_removed_tea_comes_back_to_its_place() {
+        let mut model = shop([add("black"), add("mint"), add("mint"), add("butter")]);
+        let before = model.saved.as_ref().unwrap().cart.clone();
+        let remove = Event::TeaRemoved("mint".into());
+
+        let mut command = TeaShop.update(remove.clone(), &mut model);
+        let effects: Vec<_> = command.effects().collect();
+        let message = effects.into_iter().find_map(UiEffect::into_message);
+        let mut message = message.unwrap();
+        assert_eq!(message.operation.text, "Garden mint removed");
+        assert_eq!(model.saved.as_ref().unwrap().cart.count_of("mint"), 0);
+
+        message.resolve(true).unwrap();
+        let undo = command.events().next().unwrap();
+        let _ = TeaShop.update(undo.clone(), &mut model);
+        assert_eq!(model.saved.as_ref().unwrap().cart, before);
+
+        // The packs that the user added in between stay too.
+        for event in [remove, add("mint"), undo] {
+            let _ = TeaShop.update(event, &mut model);
+        }
+        assert_eq!(model.saved.unwrap().cart.count_of("mint"), 3);
+    }
+
+    #[test]
     fn an_order_needs_to_know_who_gets_it() {
         let mut model = shop([
             add("butter"),
@@ -340,6 +396,12 @@ mod tests {
         ] {
             let _ = TeaShop.update(event, &mut model);
         }
+        // The day is still missing.
+        assert!(model.form.is_some());
+        let day = Date::new(2026, 12, 28).unwrap();
+        for event in [Event::DeliveryChosen(day), Event::OrderSent] {
+            let _ = TeaShop.update(event, &mut model);
+        }
 
         assert!(model.form.is_none());
         assert!(matches!(model.question, Some(Question::Ordered(1))));
@@ -349,7 +411,22 @@ mod tests {
         assert_eq!(saved.orders[0].cents, 1980);
         assert_eq!(saved.orders[0].gift.as_deref(), Some("Enjoy!"));
         assert_eq!(saved.orders[0].customer.town, "Paro");
+        assert_eq!(saved.orders[0].delivery, Some(day));
         assert_eq!(saved.customer, shop::Customer::default());
+    }
+
+    #[test]
+    fn a_delivery_is_from_tomorrow_to_a_month_later() {
+        let mut model = shop([add("mint")]);
+        let mut command = TeaShop.update(Event::OrderPressed, &mut model);
+        assert!(command.effects().any(|e| matches!(e, UiEffect::Clock(_))));
+
+        let date = Date::new(2026, 12, 24).unwrap();
+        let time = Time::new(18, 0).unwrap();
+        let _ = TeaShop.update(Event::ClockRead(Now { date, time }), &mut model);
+        let days = shop::delivery_days(model.today.unwrap());
+        assert_eq!(days.start().to_string(), "2026-12-25");
+        assert_eq!(days.end().to_string(), "2027-01-23");
     }
 
     #[test]
@@ -367,8 +444,9 @@ mod tests {
         assert!(matches!(model.question, Some(Question::NotSold)));
         assert_eq!(model.tab, 0);
 
-        let _ = TeaShop.update(Event::OrderRepeated("2".into()), &mut model);
-        assert_eq!(model.tab, CART);
+        let mut command = TeaShop.update(Event::OrderRepeated("2".into()), &mut model);
+        let message = command.effects().find_map(UiEffect::into_message).unwrap();
+        assert_eq!(message.operation.text, "Added to your cart");
         let cart = &model.saved.as_ref().unwrap().cart;
         assert_eq!(
             (cart.count_of("mint"), cart.count_of("black")),

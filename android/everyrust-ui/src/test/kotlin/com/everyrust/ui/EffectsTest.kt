@@ -1,6 +1,8 @@
 package com.everyrust.ui
 
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonElement
@@ -46,6 +48,7 @@ class EffectsTest {
                 EffectResult.Keys(listOf("n2", "other", "n1")),
                 EffectResult.Failed(FailureReason.Io, "disk full"),
                 EffectResult.Failed(FailureReason.Timeout, ""),
+                EffectResult.Now(LocalDate.of(2026, 12, 24), LocalTime.of(14, 30)),
             )
         val responses = mutableListOf<JsonElement>()
         val transport =
@@ -67,6 +70,14 @@ class EffectsTest {
                 done(results[effects.size - 1])
             }
 
+        // Each message gives way to the next one.
+        val message = engine.message!!
+        assertEquals("Note deleted" to "Undo", message.text to message.action)
+        engine.close(ShortMessage(11, "Copied", null), pressed = true)
+        assertEquals(message, engine.message)
+        engine.close(message, pressed = true)
+        assertNull(engine.message)
+
         assertNull(engine.failure)
         val post = effects[0] as Effect.Http
         assertEquals("POST", post.method)
@@ -83,6 +94,7 @@ class EffectsTest {
         assertArrayEquals(bytes, (effects[2] as Effect.StorageWrite).value)
         assertEquals("a", (effects[3] as Effect.StorageDelete).key)
         assertEquals(Effect.StorageKeys, effects[5])
+        assertEquals(Effect.Now, effects[8])
         assertEquals(
             json.parseToJsonElement(fixture("results")),
             kotlinx.serialization.json.JsonArray(responses),
