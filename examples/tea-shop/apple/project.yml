@@ -2,6 +2,8 @@ name: "TeaShop"
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI
+  EveryrustPhotos:
+    path: ../../../swift/EveryrustPhotos
   EveryrustShare:
     path: ../../../swift/EveryrustShare
 targets:
@@ -13,6 +15,7 @@ targets:
     dependencies:
       - package: EveryrustUI
         product: EveryrustHost
+      - package: EveryrustPhotos
       - package: EveryrustShare
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.teashop

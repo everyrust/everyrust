@@ -8,6 +8,7 @@ members = [
     "everyrust_http",
     "everyrust_kv",
     "everyrust_macros",
+    "everyrust_photos",
     "everyrust_share",
     "everyrust_sync",
     "everyrust_time",

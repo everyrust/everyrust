@@ -9,6 +9,7 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
+use everyrust_photos::{Photo, PickPhotos};
 use everyrust_share::{CopyText, OpenLink, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 
@@ -53,6 +54,10 @@ pub struct Form {
     delivery: Option<Date>,
     is_gift: bool,
     message: String,
+    /// For the card.
+    photo: Option<Photo>,
+    /// Why there is no new photo. It is in the form, because the sheet would hide a message.
+    photo_problem: Option<String>,
     /// Remember the name and address for the next order.
     is_kept: bool,
     /// Show what is missing, after the first try.
@@ -65,6 +70,8 @@ impl Default for Form {
             delivery: None,
             is_gift: false,
             message: String::new(),
+            photo: None,
+            photo_problem: None,
             is_kept: true,
             is_checked: false,
         }
@@ -126,6 +133,9 @@ pub enum Event {
     GiftChanged(bool),
     MessageChanged(String),
     MessagePasted(String),
+    PhotoPressed,
+    PhotoPicked(Result<Vec<Photo>, PluginError>),
+    PhotoRemoved,
     KeepChanged(bool),
     OrderSent,
     /// Has the number of the order.
@@ -272,6 +282,23 @@ impl App for TeaShop {
             Event::MessagePasted(text) => {
                 if let Some(form) = &mut model.form {
                     form.message.push_str(&text);
+                }
+            }
+            Event::PhotoPressed => {
+                return PickPhotos::one().request().then_send(Event::PhotoPicked);
+            }
+            Event::PhotoPicked(result) => {
+                if let Some(form) = &mut model.form {
+                    form.photo_problem = result.as_ref().err().map(ToString::to_string);
+                    // Without a new one, the photo from before stays.
+                    if let Some(photo) = result.into_iter().flatten().next() {
+                        form.photo = Some(photo);
+                    }
+                }
+            }
+            Event::PhotoRemoved => {
+                if let Some(form) = &mut model.form {
+                    form.photo = None;
                 }
             }
             Event::TownChanged(town) => {
@@ -421,6 +448,27 @@ mod tests {
         let mut command = TeaShop.update(failed, &mut model);
         let message = command.effects().find_map(UiEffect::into_message);
         assert_eq!(message.unwrap().operation.text, "This is not possible here");
+    }
+
+    #[test]
+    fn the_card_keeps_its_photo_until_another_one_is_picked() {
+        let mut model = shop([Event::OrderPressed, Event::GiftChanged(true)]);
+        let mut command = TeaShop.update(Event::PhotoPressed, &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(request.operation.read(), Some(PickPhotos::one()));
+
+        let photo = Photo::new("file:///photo.jpg", 4, 3);
+        let _ = TeaShop.update(Event::PhotoPicked(Ok(vec![photo.clone()])), &mut model);
+        let _ = TeaShop.update(Event::PhotoPicked(Ok(vec![])), &mut model);
+        let _ = TeaShop.update(
+            Event::PhotoPicked(Err(PluginError::Unavailable)),
+            &mut model,
+        );
+        let form = model.form.as_ref().unwrap();
+        assert_eq!(form.photo, Some(photo));
+        assert!(form.photo_problem.is_some());
+        let _ = TeaShop.update(Event::PhotoRemoved, &mut model);
+        assert_eq!(model.form.unwrap().photo, None);
     }
 
     #[test]

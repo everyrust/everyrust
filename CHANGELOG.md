@@ -36,6 +36,9 @@
 - An app can know when the device loses its network and has one again: `export_app!` takes
   `online`. Android apps get the permission `ACCESS_NETWORK_STATE` for it, which asks the user
   nothing.
+- Added the plugin `everyrust_photos`, to pick photos with the picker of each platform. It needs no
+  permission. On iOS, `Image` can now also show a file of the app.
+- On iOS, buttons in a row between the fields of a form have their own color again.
 - An app can know when the user leaves it and comes back, and which link opened it:
   `export_app!` takes `phase` and `link`. For links, an app that you already have needs
   `android:launchMode="singleTask"` in its Android manifest, and `<base href="/">` in its page.

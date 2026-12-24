@@ -1,0 +1,44 @@
+[package]
+name = "everyrust_photos"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Let the user pick photos in an Everyrust app, with the platform's own picker"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+base64 = "0.22"
+everyrust_core = { path = "../everyrust_core" }
+everyrust_ui = { path = "../everyrust_ui" }
+serde = { workspace = true, features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Blob",
+    "CanvasRenderingContext2d",
+    "Document",
+    "Element",
+    "EventTarget",
+    "File",
+    "FileList",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlInputElement",
+    "ImageBitmap",
+    "Response",
+    "Url",
+    "Window",
+] }
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[lints]
+workspace = true

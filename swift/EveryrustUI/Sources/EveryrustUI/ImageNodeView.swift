@@ -81,8 +81,10 @@ actor ImageLoader {
             guard let comma = source.firstIndex(of: ",") else { return nil }
             return Data(base64Encoded: String(source[source.index(after: comma)...]))
         }
-        guard let url = URL(string: source),
-            let (data, response) = try? await URLSession.shared.data(from: url),
+        guard let url = URL(string: source) else { return nil }
+        // Such as a photo that the user picked.
+        if url.isFileURL { return try? Data(contentsOf: url) }
+        guard let (data, response) = try? await URLSession.shared.data(from: url),
             let status = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= status
         else { return nil }
         return data

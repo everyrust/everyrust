@@ -2,7 +2,8 @@
 
 A plugin adds native work or a native view to an app, without a change to Everyrust. It is a
 library with a part in Rust, one in Swift and one in Kotlin.
-[`everyrust_share`](../everyrust_share) is a complete one to copy from.
+[`everyrust_share`](../everyrust_share) is a complete one to copy from, and
+[`everyrust_photos`](../everyrust_photos) one that opens a screen of the platform and gives files.
 
 There are two things to add:
 
@@ -66,6 +67,8 @@ class BatteryPlugin : Plugin {
   work on another thread.
 - **Errors:** throw `PluginUnavailable` if the device can't do it. Rust gets
   `PluginError::Unavailable`. Any other error is `PluginError::Failed` with its text.
+- **To show something above the app:** use `PluginRegistry.screen` in Swift, and the `context` in
+  Kotlin, which is the activity.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.
 
 ## A view
