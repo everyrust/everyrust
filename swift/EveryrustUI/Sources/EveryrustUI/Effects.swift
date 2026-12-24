@@ -59,7 +59,7 @@ public enum EffectResult: Equatable, Sendable {
     case failed(reason: FailureReason, message: String)
 
     public enum FailureReason: String, Sendable, Encodable {
-        case io, timeout, url, constraint, unavailable
+        case io, timeout, url, constraint, unavailable, denied
     }
 }
 

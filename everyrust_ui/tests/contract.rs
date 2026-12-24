@@ -606,7 +606,7 @@ impl App for WithPlugin {
     fn update(&self, event: Turn, model: &mut Vec<String>) -> Command<UiEffect, Turn> {
         if matches!(event, Turn::Started) {
             let double = |number| plugin::request(Double { number }).then_send(Turn::Doubled);
-            return Command::all([double(21), double(1), double(2), double(3)]);
+            return Command::all([double(21), double(1), double(2), double(3), double(4)]);
         }
         model.push(format!("{event:?}"));
         render()
@@ -647,11 +647,12 @@ fn plugins_match_the_fixtures() {
             "Doubled(Ok(42))",
             "Doubled(Err(Unavailable))",
             "Doubled(Err(Failed(\"too small\")))",
+            "Doubled(Err(Denied))",
             "Turned(7)",
         ]
     );
 
-    let wrong = br#"{"id":4,"result":{"type":"plugin","output":"\"x\""}}"#;
+    let wrong = br#"{"id":5,"result":{"type":"plugin","output":"\"x\""}}"#;
     let reply = String::from_utf8(host.resolve(wrong)).unwrap();
     assert!(reply.contains("test.double gave a wrong answer"), "{reply}");
     let wrong = br#"{"node":5,"action":{"type":"plugin","output":"{}"}}"#;

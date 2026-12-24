@@ -160,6 +160,8 @@ pub enum Reason {
     Constraint,
     /// The platform can't do this at all.
     Unavailable,
+    /// The user did not allow it.
+    Denied,
 }
 
 /// A request with its answer, ready for the app.
@@ -294,7 +296,9 @@ fn http_result(result: EffectResult) -> HttpResult {
             body: body.0,
         }),
         EffectResult::Failed { reason, message } => HttpResult::Err(match reason {
-            Reason::Io | Reason::Constraint | Reason::Unavailable => HttpError::Io(message),
+            Reason::Io | Reason::Constraint | Reason::Unavailable | Reason::Denied => {
+                HttpError::Io(message)
+            }
             Reason::Timeout => HttpError::Timeout,
             Reason::Url => HttpError::Url(message),
         }),
@@ -404,7 +408,9 @@ fn database_result(result: EffectResult) -> Result<Vec<Rows>, DatabaseError> {
         EffectResult::Failed { reason, message } => Err(match reason {
             Reason::Unavailable => DatabaseError::Unavailable,
             Reason::Constraint => DatabaseError::Constraint(message),
-            Reason::Io | Reason::Timeout | Reason::Url => DatabaseError::Failed(message),
+            Reason::Io | Reason::Timeout | Reason::Url | Reason::Denied => {
+                DatabaseError::Failed(message)
+            }
         }),
         _ => Err(DatabaseError::Failed(WRONG_ANSWER.into())),
     }
@@ -426,6 +432,10 @@ fn plugin_result(result: EffectResult) -> Result<String, PluginError> {
             reason: Reason::Unavailable,
             ..
         } => Err(PluginError::Unavailable),
+        EffectResult::Failed {
+            reason: Reason::Denied,
+            ..
+        } => Err(PluginError::Denied),
         EffectResult::Failed { message, .. } => Err(PluginError::Failed(message)),
         _ => Err(PluginError::Failed(WRONG_ANSWER.into())),
     }

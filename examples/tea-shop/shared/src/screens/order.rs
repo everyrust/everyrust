@@ -1,5 +1,5 @@
 use everyrust_share::PasteButton;
-use everyrust_ui::prelude::*;
+use everyrust_ui::{plugin::PluginError, prelude::*};
 
 use crate::{
     Event, Form,
@@ -52,7 +52,9 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
             ))
             .child(PasteButton::node("Paste", Event::MessagePasted));
         content = match &form.photo {
-            None => content.child(Button::new("Add a photo", Event::PhotoPressed)),
+            None => content
+                .child(Button::new("Take a photo", Event::CameraPressed))
+                .child(Button::new("Choose a photo", Event::PhotoPressed)),
             Some(photo) => content.child(photo.image("Your photo for the card")).child(
                 Row::new()
                     .child(Button::new("Change photo", Event::PhotoPressed))
@@ -60,7 +62,15 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
             ),
         };
         if let Some(problem) = &form.photo_problem {
-            content = content.child(Text::new(problem).caption());
+            content = match problem {
+                PluginError::Denied => content
+                    .child(Text::new("Allow the camera in the settings to take a photo").caption())
+                    .child(Button::new("Open settings", Event::SettingsPressed)),
+                PluginError::Unavailable => {
+                    content.child(Text::new("There is no camera here").caption())
+                }
+                problem => content.child(Text::new(problem.to_string()).caption()),
+            };
         }
     }
     let content = content

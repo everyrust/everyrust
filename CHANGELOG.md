@@ -30,6 +30,8 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added `TakePhoto` to the plugin `everyrust_photos`, which opens the camera of the platform,
+  `OpenSettings` to `everyrust_share`, and `PluginError::Denied` for what the user did not allow.
 - Added `everyrust_sync`, which sends what the user did without a connection: jobs in the database
   of the app, one after the other, each with an `Idempotency-Key`. `examples/offline-shop` sends
   its bills with it.

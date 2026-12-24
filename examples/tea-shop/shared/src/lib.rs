@@ -9,8 +9,8 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
-use everyrust_photos::{Photo, PickPhotos};
-use everyrust_share::{CopyText, OpenLink, Share};
+use everyrust_photos::{Photo, PickPhotos, TakePhoto};
+use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 
 use shop::{Filter, Kind, Line, Problems, Saved, Sort};
@@ -57,7 +57,7 @@ pub struct Form {
     /// For the card.
     photo: Option<Photo>,
     /// Why there is no new photo. It is in the form, because the sheet would hide a message.
-    photo_problem: Option<String>,
+    photo_problem: Option<PluginError>,
     /// Remember the name and address for the next order.
     is_kept: bool,
     /// Show what is missing, after the first try.
@@ -134,6 +134,8 @@ pub enum Event {
     MessageChanged(String),
     MessagePasted(String),
     PhotoPressed,
+    CameraPressed,
+    SettingsPressed,
     PhotoPicked(Result<Vec<Photo>, PluginError>),
     PhotoRemoved,
     KeepChanged(bool),
@@ -287,9 +289,19 @@ impl App for TeaShop {
             Event::PhotoPressed => {
                 return PickPhotos::one().request().then_send(Event::PhotoPicked);
             }
+            Event::CameraPressed => {
+                return TakePhoto::new()
+                    .request()
+                    .then_send(|result| Event::PhotoPicked(result.map(Vec::from_iter)));
+            }
+            Event::SettingsPressed => {
+                return OpenSettings {}
+                    .request()
+                    .then_send(|result| Event::Done(None, result));
+            }
             Event::PhotoPicked(result) => {
                 if let Some(form) = &mut model.form {
-                    form.photo_problem = result.as_ref().err().map(ToString::to_string);
+                    form.photo_problem = result.as_ref().err().cloned();
                     // Without a new one, the photo from before stays.
                     if let Some(photo) = result.into_iter().flatten().next() {
                         form.photo = Some(photo);

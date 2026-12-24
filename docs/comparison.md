@@ -83,7 +83,7 @@ other, battery, iPhone, and other phones. One phone and small apps don't stand f
 ## What Everyrust needs to catch up
 
 1. A stable release that people can install.
-2. More [plugins](plugins.md), such as for maps and the camera.
+2. More [plugins](plugins.md), such as for maps and notifications.
 3. Seeing a change without a full build.
 4. Animations that the app controls.
 5. Tests on more phones, on real iPhones, and in Safari and Firefox.

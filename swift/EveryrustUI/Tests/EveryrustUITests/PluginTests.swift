@@ -14,6 +14,7 @@ private struct TestPlugin: Plugin {
             switch input.number {
             case 1: throw PluginUnavailable()
             case 2: throw TooSmall()
+            case 3: throw PluginDenied()
             default: input.number * 2
             }
         }
@@ -43,7 +44,7 @@ struct PluginTests {
     @Test func callsAndEventsMatchTheFixtures() async throws {
         let transport = PluginTransport()
         let engine = Engine(transport: transport, plugins: [TestPlugin()])
-        while transport.responses.count < 4 { await Task.yield() }
+        while transport.responses.count < 5 { await Task.yield() }
         #expect(engine.failure == nil)
 
         let dial = try #require(engine.root?.children.first)
@@ -55,7 +56,7 @@ struct PluginTests {
         let results = try transport.responses.map(read).sorted {
             ($0["id"] as! Int) < ($1["id"] as! Int)
         }
-        #expect(Array(results.prefix(3)) as NSArray == expected["results"] as? NSArray)
+        #expect(Array(results.prefix(4)) as NSArray == expected["results"] as? NSArray)
         #expect(try read(transport.events[0]) == expected["event"] as? NSDictionary)
     }
 

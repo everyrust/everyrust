@@ -27,6 +27,9 @@ interface Plugin {
 /** Throw this if the device can't do what the app asks for. */
 class PluginUnavailable : Exception()
 
+/** Throw this if the user did not allow it, now or before. */
+class PluginDenied : Exception()
+
 /** Draws a view of a plugin. It calls the second parameter when the user does something. */
 typealias PluginView<Input, Event> =
     @Composable (input: Input, send: (Event) -> Unit, modifier: Modifier) -> Unit
@@ -111,6 +114,8 @@ internal constructor(
                     EffectResult.Plugin(call(context, input))
                 } catch (_: PluginUnavailable) {
                     EffectResult.Failed(FailureReason.Unavailable, "")
+                } catch (_: PluginDenied) {
+                    EffectResult.Failed(FailureReason.Denied, "")
                 } catch (e: Exception) {
                     // The app decides what to do about it, and does not stop.
                     EffectResult.Failed(FailureReason.Io, e.message ?: e.toString())

@@ -1,6 +1,8 @@
-//! Lets the user pick photos, with the platform's own picker, as a plugin of Everyrust.
+//! Lets the user pick and take photos, with the platform's own picker and camera, as a plugin of
+//! Everyrust.
 //!
-//! The app gets only the photos that the user picks, so it needs no permission. The
+//! The app gets only the photos that the user picks, so that needs no permission. The camera needs
+//! one on iOS. The
 //! [README](https://github.com/everyrust/everyrust/tree/main/everyrust_photos) says how to add it
 //! to an app. In tests of your app, [`PluginOperation::read`] gives you what it asked for:
 //!
@@ -93,7 +95,58 @@ impl Call for PickPhotos {
     }
 }
 
-/// A copy of a photo that the user picked, as a JPEG file.
+/// Opens the camera of the platform: `TakePhoto::new().request().then_send(Event::Taken)`.
+///
+/// The answer is `None` if the user closes the camera. It is
+///
+/// - [`PluginError::Denied`] if the user did not allow the camera, and
+/// - [`PluginError::Unavailable`] if the device has none.
+///
+/// The photo is only in the app, and not in the photos of the user. In a browser on a computer,
+/// the user chooses a file instead.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct TakePhoto {
+    side: u16,
+}
+
+impl TakePhoto {
+    #[must_use]
+    #[allow(clippy::new_without_default)] // One way to write it is enough.
+    pub const fn new() -> Self {
+        Self { side: 2048 }
+    }
+
+    /// The same as [`PickPhotos::max_side`].
+    #[must_use]
+    pub const fn max_side(mut self, pixels: u16) -> Self {
+        self.side = if pixels == 0 { 1 } else { pixels };
+        self
+    }
+
+    /// Ask the platform to do it.
+    #[must_use]
+    pub fn request<Effect, Event>(
+        self,
+    ) -> RequestBuilder<Effect, Event, impl Future<Output = Result<Option<Photo>, PluginError>>>
+    where
+        Effect: Send + From<Request<PluginOperation>> + 'static,
+        Event: Send + 'static,
+    {
+        plugin::request(self)
+    }
+}
+
+impl Call for TakePhoto {
+    const NAME: &'static str = "everyrust_photos.take";
+    type Output = Option<Photo>;
+
+    #[cfg(target_arch = "wasm32")]
+    fn run(self) -> impl Future<Output = Result<Option<Photo>, PluginError>> {
+        web::take(self)
+    }
+}
+
+/// A copy of a photo that the user picked or took, as a JPEG file.
 ///
 /// It is upright, and has nothing of what the camera wrote in the photo, such as the place.
 ///
@@ -107,7 +160,8 @@ pub struct Photo {
 }
 
 impl Photo {
-    /// For the tests of an app. In the app, a photo comes from [`PickPhotos`].
+    /// For the tests of an app. In the app, a photo comes from [`PickPhotos`] or
+    /// [`TakePhoto`].
     pub fn new(url: impl Into<String>, width: u16, height: u16) -> Self {
         Self {
             url: url.into(),
@@ -203,6 +257,8 @@ mod tests {
     fn swift_and_kotlin_read_and_write_these() {
         let pick = serde_json::to_string(&PickPhotos::up_to(3).max_side(800)).unwrap();
         assert_eq!(pick, r#"{"max":3,"side":800}"#);
+        let take = serde_json::to_string(&TakePhoto::new().max_side(800)).unwrap();
+        assert_eq!(take, r#"{"side":800}"#);
         let photo: Photo =
             serde_json::from_str(r#"{"url":"file:///a.jpg","width":4,"height":3}"#).unwrap();
         assert_eq!(photo, Photo::new("file:///a.jpg", 4, 3));

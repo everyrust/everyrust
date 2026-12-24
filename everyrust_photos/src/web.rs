@@ -9,7 +9,7 @@ use web_sys::{
     Response, Url, Window,
 };
 
-use crate::{File, Photo, PickPhotos, ReadPhoto};
+use crate::{File, Photo, PickPhotos, ReadPhoto, TakePhoto};
 
 fn window() -> Window {
     web_sys::window().expect("the UI runs in a page")
@@ -22,18 +22,33 @@ fn document() -> Document {
 pub async fn pick(pick: PickPhotos) -> Result<Vec<Photo>, PluginError> {
     let mut photos = Vec::new();
     // The browser can't stop the user from choosing more.
-    for file in choose(pick.max > 1).await?.iter().take(pick.max.into()) {
+    for file in choose(pick.max > 1, false)
+        .await?
+        .iter()
+        .take(pick.max.into())
+    {
         photos.push(copy(&file.unchecked_into(), pick.side).await?);
     }
     Ok(photos)
 }
 
-/// The files that the user chooses. A phone shows its photos for this.
-async fn choose(several: bool) -> Result<Array, JsValue> {
+pub async fn take(take: TakePhoto) -> Result<Option<Photo>, PluginError> {
+    match choose(false, true).await?.iter().next() {
+        Some(file) => copy(&file.unchecked_into(), take.side).await.map(Some),
+        None => Ok(None),
+    }
+}
+
+/// The files that the user chooses. A phone shows its photos for this, or opens its camera.
+async fn choose(several: bool, camera: bool) -> Result<Array, JsValue> {
     let input: HtmlInputElement = document().create_element("input")?.unchecked_into();
     input.set_type("file");
     input.set_accept("image/*");
     input.set_multiple(several);
+    if camera {
+        // The one on the back. The user can turn it. A browser on a computer ignores this.
+        input.set_attribute("capture", "environment")?;
+    }
     let closed = Promise::new(&mut |done, _| {
         let done = Closure::once_into_js(move || done.call0(&JsValue::NULL));
         for event in ["change", "cancel"] {

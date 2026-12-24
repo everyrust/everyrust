@@ -79,6 +79,10 @@ impl Effects {
                     reason: Reason::Unavailable,
                     message: String::new(),
                 },
+                Err(PluginError::Denied) => EffectResult::Failed {
+                    reason: Reason::Denied,
+                    message: String::new(),
+                },
                 Err(PluginError::Failed(message)) => EffectResult::Failed {
                     reason: Reason::Io,
                     message,

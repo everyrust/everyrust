@@ -1,21 +1,23 @@
 # Everyrust Share
 
-A plugin that shares, copies, pastes and opens links, with what each platform has for it.
+A plugin that shares, copies, pastes, and opens links and the settings, with what each platform has for it.
 
 | | iOS | Android | Browser |
 | --- | --- | --- | --- |
 | `Share` | Share sheet | Sharesheet | Web Share, where the browser has it |
 | `CopyText` | `UIPasteboard` | `ClipboardManager` | Clipboard API |
 | `PasteButton` | SwiftUI's `PasteButton` | Material 3 `TextButton` | `<button>` with the Clipboard API |
+| `OpenSettings` | The page of the app in Settings | The page of the app in Settings | Not there |
 | `OpenLink` | The app for the link | The app for the link | A new tab, or the app for `mailto:` and `tel:` |
 
 ```rust,ignore
-use everyrust_share::{CopyText, OpenLink, PasteButton, Share};
+use everyrust_share::{CopyText, OpenLink, OpenSettings, PasteButton, Share};
 
 // In `update`:
 Share::text("A good tea").link("https://example.com").request().then_send(Event::Shared)
 CopyText::new("4711").request().then_send(Event::Copied)
 OpenLink::to("mailto:tea@example.com").request().then_send(Event::Opened)
+OpenSettings {}.request().then_send(Event::Opened)
 
 // In `view`:
 PasteButton::node("Paste", Event::Pasted)
@@ -28,6 +30,8 @@ the browser can't do it, or that the app has not added the plugin.
   `CopyText` there.
 - **Paste** is a button of the platform, because an app can't read the clipboard without the
   user. iOS and Android write its label themselves.
+- **The settings** are for what the user did not allow before, such as the camera. A browser has
+  no such page.
 - **In a browser,** all but `OpenLink` need `https` or `localhost`. Links such as `javascript:`
   are refused.
 

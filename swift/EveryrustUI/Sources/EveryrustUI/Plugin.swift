@@ -14,6 +14,11 @@ public struct PluginUnavailable: Error {
     public init() {}
 }
 
+/// Throw this if the user did not allow it, now or before.
+public struct PluginDenied: Error {
+    public init() {}
+}
+
 /// What the plugins of an app can do.
 @MainActor
 public final class PluginRegistry {
@@ -76,6 +81,8 @@ public final class PluginRegistry {
             return .plugin(output: String(decoding: output, as: UTF8.self))
         } catch is PluginUnavailable {
             return .failed(reason: .unavailable, message: "")
+        } catch is PluginDenied {
+            return .failed(reason: .denied, message: "")
         } catch {
             return .failed(reason: .io, message: error.localizedDescription)
         }

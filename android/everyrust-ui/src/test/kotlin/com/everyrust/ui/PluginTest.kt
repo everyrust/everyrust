@@ -20,6 +20,7 @@ class PluginTest {
                 when (input.number) {
                     1 -> throw PluginUnavailable()
                     2 -> error("too small")
+                    3 -> throw PluginDenied()
                     else -> input.number * 2
                 }
             }
@@ -60,7 +61,7 @@ class PluginTest {
         engine.send(dial, Action.Plugin("7"))
 
         val expected = json.parseToJsonElement(fixture("pluginReplies")).jsonObject
-        assertEquals(expected["results"], JsonArray(responses.take(3)))
+        assertEquals(expected["results"], JsonArray(responses.take(4)))
         assertEquals(expected["event"], events.single())
     }
 

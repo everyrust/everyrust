@@ -2,6 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application>
+        <!-- The camera app writes the photo through this. -->
+        <provider
+            android:name=".CameraFileProvider"
+            android:authorities="${applicationId}.everyrust_photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/everyrust_photos_paths" />
+        </provider>
         <!-- Google Play gives older phones, from Android 8 to 10, the photo picker with this. -->
         <service
             android:name="com.google.android.gms.metadata.ModuleDependencies"

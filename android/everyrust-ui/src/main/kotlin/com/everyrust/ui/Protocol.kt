@@ -496,6 +496,7 @@ internal enum class FailureReason {
     @SerialName("url") Url,
     @SerialName("constraint") Constraint,
     @SerialName("unavailable") Unavailable,
+    @SerialName("denied") Denied,
 }
 
 @Serializable internal class EffectRequest(val id: Long, val effect: Effect)

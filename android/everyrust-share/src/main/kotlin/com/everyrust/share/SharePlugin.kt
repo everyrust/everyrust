@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +39,10 @@ class SharePlugin : Plugin {
             val url = Uri.parse(link.url).normalizeScheme()
             requireNotNull(url.scheme) { "this is not a link" }
             context.open(Intent(Intent.ACTION_VIEW, url))
+        }
+        registry.call("everyrust_share.settings") { context, _: OpenSettings ->
+            val app = Uri.fromParts("package", context.packageName, null)
+            context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
         }
         registry.view("everyrust_share.paste") { _: PasteButton, send: (String) -> Unit, modifier ->
             Paste(send, modifier)
@@ -79,6 +84,8 @@ private fun Context.open(intent: Intent) {
 @Serializable private class CopyText(val text: String)
 
 @Serializable private class OpenLink(val url: String)
+
+@Serializable private class OpenSettings
 
 /** The label is for browsers. */
 @Serializable private class PasteButton(val label: String)
