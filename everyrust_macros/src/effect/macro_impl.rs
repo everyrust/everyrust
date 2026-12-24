@@ -1,0 +1,445 @@
+use heck::ToSnakeCase;
+use proc_macro2::{Span, TokenStream};
+use quote::{ToTokens, format_ident, quote};
+use syn::{Ident, ItemEnum, Type};
+
+struct Effect {
+    ident: Ident,
+    operation: Type,
+}
+
+enum TypegenKind {
+    Serde,
+    Facet,
+    None,
+}
+
+#[allow(clippy::fallible_impl_from)]
+impl From<Option<Ident>> for TypegenKind {
+    fn from(value: Option<Ident>) -> Self {
+        match value {
+            Some(x) if x == format_ident!("typegen") => Self::Serde,
+            Some(x) if x == format_ident!("facet_typegen") => Self::Facet,
+            Some(x) => panic!("Unexpected attribute: {x}, did you mean typegen or facet_typegen?"),
+            None => Self::None,
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+pub fn effect_impl(args: Option<Ident>, input: ItemEnum) -> TokenStream {
+    let attrs = &input.attrs;
+    let enum_ident = &input.ident;
+    let typegen_kind: TypegenKind = args.into();
+    let enum_ident_str = enum_ident.to_string();
+
+    // Separate facet attributes from other attributes
+    let (facet_attrs, non_facet_attrs): (Vec<_>, Vec<_>) =
+        attrs.iter().partition(|attr| attr.path().is_ident("facet"));
+
+    let mut ffi_enum = input.clone();
+    ffi_enum.ident = format_ident!("{}Ffi", enum_ident);
+    ffi_enum.attrs = vec![];
+    let ffi_enum_ident = &ffi_enum.ident;
+
+    let ffi_enum = match typegen_kind {
+        TypegenKind::Serde => quote! {
+            #[derive(::serde::Serialize, ::serde::Deserialize)]
+            #[serde(rename = #enum_ident_str)]
+            #ffi_enum
+        },
+        TypegenKind::Facet => {
+            let facet_meta_attrs = facet_attrs.iter().map(|attr| &attr.meta);
+
+            quote! {
+                #[derive(::serde::Serialize, ::serde::Deserialize)]
+                #[serde(rename = #enum_ident_str)]
+                #[cfg_attr(
+                    feature = "facet_typegen",
+                    derive(::facet::Facet),
+                    #(#facet_meta_attrs,)*
+                    facet(rename = #enum_ident_str),
+                    repr(C)
+                )]
+                #ffi_enum
+            }
+        }
+        TypegenKind::None => quote! {},
+    };
+
+    let effects = input.variants.into_iter().map(|variant| {
+        let ident = variant.ident;
+        let operation = variant
+            .fields
+            .into_iter()
+            .next()
+            .expect("each variant is expected to be a tuple with one field")
+            .ty;
+        Effect { ident, operation }
+    });
+
+    let effect_names = effects
+        .clone()
+        .map(|effect| {
+            let ident = effect.ident;
+            let ident_str = ident.to_string();
+            (ident, ident_str)
+        })
+        .collect::<Vec<_>>();
+
+    let effect_variants = effects.clone().map(|effect| {
+        let effect_ident = &effect.ident;
+        let operation = &effect.operation;
+        quote! {
+            #effect_ident(::everyrust_core::Request<#operation>)
+        }
+    });
+
+    let match_arms = effects.clone().map(|effect| {
+        let effect_ident = &effect.ident;
+        quote! {
+            #enum_ident::#effect_ident(request) => request.serialize(#ffi_enum_ident::#effect_ident)
+        }
+    });
+
+    let from_impls = effects.clone().map(|effect| {
+        let effect_ident = &effect.ident;
+        let operation = &effect.operation;
+        quote! {
+            impl From<::everyrust_core::Request<#operation>> for #enum_ident {
+                fn from(value: ::everyrust_core::Request<#operation>) -> Self {
+                    Self::#effect_ident(value)
+                }
+            }
+
+            impl TryFrom<#enum_ident> for ::everyrust_core::Request<#operation> {
+                type Error = #enum_ident;
+
+                fn try_from(value: #enum_ident) -> Result<Self, Self::Error> {
+                    if let #enum_ident::#effect_ident(value) = value {
+                        Ok(value)
+                    } else {
+                        Err(value)
+                    }
+                }
+            }
+        }
+    });
+
+    let filters = effects.clone().map(|effect| {
+        let effect_ident = &effect.ident;
+        let effect_ident_str = effect.ident.to_string();
+        let effect_ident_snake = effect_ident_str.to_snake_case();
+        let operation = &effect.operation;
+        let filter_fn = Ident::new(&format!("is_{effect_ident_snake}"), Span::call_site());
+        let map_fn = Ident::new(&format!("into_{effect_ident_snake}"), Span::call_site());
+        let expect_fn = Ident::new(&format!("expect_{effect_ident_snake}"), Span::call_site());
+        let variant_name_arms = effect_names.iter().map(|(effect_ident, effect_ident_str)| {
+            quote! {
+                #enum_ident::#effect_ident(_) => #effect_ident_str
+            }
+        });
+        quote! {
+            impl #enum_ident {
+                pub fn #filter_fn(&self) -> bool {
+                    if let #enum_ident::#effect_ident(_) = self {
+                        true
+                    } else {
+                        false
+                    }
+                }
+                pub fn #map_fn(self) -> Option<::everyrust_core::Request<#operation>> {
+                    if let #enum_ident::#effect_ident(request) = self {
+                        Some(request)
+                    } else {
+                        None
+                    }
+                }
+            }
+
+            ::everyrust_core::__everyrust_core_testing_items! {
+                impl #enum_ident {
+                    #[doc(hidden)]
+                    #[track_caller]
+                    pub fn #expect_fn(self) -> ::everyrust_core::Request<#operation> {
+                        match self {
+                            #enum_ident::#effect_ident(request) => request,
+                            effect => {
+                                let actual = match &effect {
+                                    #(#variant_name_arms,)*
+                                };
+
+                                panic!("expected {} effect, got {actual}", #effect_ident_str)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    let test_ext_trait_ident = format_ident!("{}TestExt", enum_ident);
+
+    let test_ext_trait_methods = effects.clone().map(|effect| {
+        let effect_ident_str = effect.ident.to_string();
+        let effect_ident_snake = effect_ident_str.to_snake_case();
+        let operation = &effect.operation;
+        let expect_fn = Ident::new(&format!("expect_{effect_ident_snake}"), Span::call_site());
+        let expect_with_fn = Ident::new(
+            &format!("expect_{effect_ident_snake}_with"),
+            Span::call_site(),
+        );
+        let expect_only_fn = Ident::new(
+            &format!("expect_only_{effect_ident_snake}"),
+            Span::call_site(),
+        );
+        let expect_only_with_fn = Ident::new(
+            &format!("expect_only_{effect_ident_snake}_with"),
+            Span::call_site(),
+        );
+        let resolve_fn = Ident::new(&format!("resolve_{effect_ident_snake}"), Span::call_site());
+        quote! {
+            fn #expect_fn(&mut self) -> &mut Self;
+            fn #expect_with_fn<F>(&mut self, f: F) -> &mut Self
+            where
+                F: ::core::ops::FnOnce(&#operation);
+            fn #expect_only_fn(&mut self);
+            fn #expect_only_with_fn<F>(&mut self, f: F)
+            where
+                F: ::core::ops::FnOnce(&#operation);
+            fn #resolve_fn<F>(&mut self, f: F) -> &mut Self
+            where
+                F: ::core::ops::FnOnce(&#operation)
+                    -> <#operation as ::everyrust_core::capability::Operation>::Output;
+        }
+    });
+
+    let test_ext_impl_methods = effects.clone().map(|effect| {
+        let effect_ident_str = effect.ident.to_string();
+        let effect_ident_snake = effect_ident_str.to_snake_case();
+        let operation = &effect.operation;
+        let expect_fn = Ident::new(&format!("expect_{effect_ident_snake}"), Span::call_site());
+        let expect_with_fn = Ident::new(
+            &format!("expect_{effect_ident_snake}_with"),
+            Span::call_site(),
+        );
+        let expect_only_fn = Ident::new(
+            &format!("expect_only_{effect_ident_snake}"),
+            Span::call_site(),
+        );
+        let expect_only_with_fn = Ident::new(
+            &format!("expect_only_{effect_ident_snake}_with"),
+            Span::call_site(),
+        );
+        let resolve_fn = Ident::new(&format!("resolve_{effect_ident_snake}"), Span::call_site());
+        let no_more_msg = format!("expected {effect_ident_str} effect but no more effects remain");
+        quote! {
+            #[track_caller]
+            fn #expect_fn(&mut self) -> &mut Self {
+                let effect = self.effects().next()
+                    .unwrap_or_else(|| panic!(#no_more_msg));
+                let _ = effect.#expect_fn();
+                self
+            }
+
+            #[track_caller]
+            fn #expect_with_fn<F>(&mut self, f: F) -> &mut Self
+            where
+                F: ::core::ops::FnOnce(&#operation),
+            {
+                let effect = self.effects().next()
+                    .unwrap_or_else(|| panic!(#no_more_msg));
+                let req = effect.#expect_fn();
+                f(&req.operation);
+                self
+            }
+
+            #[track_caller]
+            fn #expect_only_fn(&mut self) {
+                let effect = self.effects().next()
+                    .unwrap_or_else(|| panic!(#no_more_msg));
+                let _ = effect.#expect_fn();
+                let remaining_effects = self.effects().count();
+                let remaining_events = self.events().count();
+                assert!(
+                    remaining_effects + remaining_events == 0,
+                    "expected command to be done, found {remaining_effects} effects and {remaining_events} events",
+                );
+            }
+
+            #[track_caller]
+            fn #expect_only_with_fn<F>(&mut self, f: F)
+            where
+                F: ::core::ops::FnOnce(&#operation),
+            {
+                let effect = self.effects().next()
+                    .unwrap_or_else(|| panic!(#no_more_msg));
+                let req = effect.#expect_fn();
+                f(&req.operation);
+                let remaining_effects = self.effects().count();
+                let remaining_events = self.events().count();
+                assert!(
+                    remaining_effects + remaining_events == 0,
+                    "expected command to be done, found {remaining_effects} effects and {remaining_events} events",
+                );
+            }
+
+            #[track_caller]
+            fn #resolve_fn<F>(&mut self, f: F) -> &mut Self
+            where
+                F: ::core::ops::FnOnce(&#operation)
+                    -> <#operation as ::everyrust_core::capability::Operation>::Output,
+            {
+                let effect = self.effects().next()
+                    .unwrap_or_else(|| panic!(#no_more_msg));
+                let mut req = effect.#expect_fn();
+                let output = f(&req.operation);
+                req.resolve(output).expect("resolve failed");
+                self
+            }
+        }
+    });
+
+    let test_ext = quote! {
+        ::everyrust_core::__everyrust_core_testing_items! {
+            #[doc(hidden)]
+            pub trait #test_ext_trait_ident<Event>
+            where
+                Event: ::core::marker::Send + 'static,
+            {
+                #(#test_ext_trait_methods)*
+
+                fn then_event<F>(&mut self, f: F) -> &mut Self
+                where
+                    F: ::core::ops::FnOnce(&Event);
+            }
+
+            #[doc(hidden)]
+            impl<Event> #test_ext_trait_ident<Event> for ::everyrust_core::Command<#enum_ident, Event>
+            where
+                Event: ::core::marker::Send + 'static,
+            {
+                #(#test_ext_impl_methods)*
+
+                #[track_caller]
+                fn then_event<F>(&mut self, f: F) -> &mut Self
+                where
+                    F: ::core::ops::FnOnce(&Event),
+                {
+                    let ev = self.events().next()
+                        .unwrap_or_else(|| panic!("expected an event but got none"));
+                    f(&ev);
+                    self
+                }
+            }
+        }
+    };
+
+    let type_gen = match typegen_kind {
+        TypegenKind::Serde => {
+            let effect_gen = effects.map(|effect| {
+                let operation = &effect.operation;
+
+                quote! {
+                    <#operation>::register_types(generator)?;
+                }
+            });
+            quote! {
+                #[cfg(feature = "typegen")]
+                impl ::everyrust_core::type_generation::serde::Export for #enum_ident {
+                    fn register_types(
+                        generator: &mut ::everyrust_core::type_generation::serde::TypeGen
+                    ) -> ::everyrust_core::type_generation::serde::Result {
+                        use ::everyrust_core::capability::Operation;
+                        #(#effect_gen)*
+                        generator.register_type::<#ffi_enum_ident>()?;
+                        generator.register_type::<::everyrust_core::bridge::Request<#ffi_enum_ident>>()?;
+
+                        Ok(())
+                    }
+                }
+            }
+        }
+        TypegenKind::Facet => {
+            let effect_gen = effects.map(|effect| {
+                let operation = &effect.operation;
+
+                quote! {
+                    let generator = <#operation>::register_types_facet(generator)
+                        .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(err.to_string()))?;
+                }
+            });
+            quote! {
+                #[cfg(feature = "facet_typegen")]
+                impl ::everyrust_core::type_generation::facet::Export for #enum_ident {
+                    fn register_types(
+                        generator: &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+                    ) -> Result<&mut ::everyrust_core::type_generation::facet::TypeRegistry, ::everyrust_core::type_generation::facet::TypeGenError> {
+                        use ::everyrust_core::capability::Operation;
+                        #(#effect_gen)*
+                        generator
+                            .register_type::<#ffi_enum_ident>()
+                            .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(err.to_string()))?
+                            .register_type::<::everyrust_core::bridge::Request<#ffi_enum_ident>>()
+                            .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(err.to_string()))?
+                            .register_type::<::everyrust_core::bridge::Requests<#ffi_enum_ident>>()
+                            .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(err.to_string()))?;
+
+                        Ok(generator)
+                    }
+                }
+            }
+        }
+        TypegenKind::None => quote! {},
+    };
+
+    let effect_ffi_derive = if matches!(typegen_kind, TypegenKind::None) {
+        quote! {}
+    } else {
+        quote! {
+            impl everyrust_core::EffectFFI for #enum_ident {
+                type Ffi = #ffi_enum_ident;
+                fn serialize<T: ::everyrust_core::bridge::FfiFormat>(self) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+                    match self {
+                        #(#match_arms ,)*
+                    }
+                }
+            }
+        }
+    };
+
+    let attrs = if non_facet_attrs.is_empty() {
+        quote! {}
+    } else {
+        let tokens = non_facet_attrs.iter().map(ToTokens::to_token_stream);
+        quote! {
+            #(#tokens)*
+        }
+    };
+
+    let original_enum = quote! {
+        #attrs
+        pub enum #enum_ident {
+            #(#effect_variants ,)*
+        }
+    };
+
+    quote! {
+        #original_enum
+
+        #ffi_enum
+
+        impl everyrust_core::Effect for #enum_ident {}
+
+        #effect_ffi_derive
+
+        #(#from_impls)*
+
+        #(#filters)*
+
+        #test_ext
+
+        #type_gen
+
+    }
+}

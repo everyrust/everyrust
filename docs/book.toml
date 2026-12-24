@@ -1,0 +1,32 @@
+[book]
+authors = ["Viktor Charypar"]
+language = "en"
+src = "src"
+title = "Everyrust: Cross-platform app development in Rust"
+
+[preprocessor.admonish]
+command = "mdbook-admonish"
+assets_version = "3.1.0" # do not edit: managed by `mdbook-admonish install`
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"
+
+[output]
+
+[output.html]
+additional-css = ["./mdbook-admonish.css"]
+mathjax-support = true
+site-url = "/everyrust/"
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
+
+[output.html.redirect]
+"getting_started/android.html" = "./Android/android.html"
+"getting_started/web_leptos.html" = "./Web/leptos.html"
+"getting_started/web_react.html" = "./Web/nextjs.html"
+"getting_started/web_remix.html" = "./Web/remix.html"
+"getting_started/web_svelte.html" = "./Web/svelte.html"
+"getting_started/web_yew.html" = "./Web/yew.html"
+"getting_started/ios.html" = "./iOS/manual.html"
+"getting_started/ios_with_xcodegen.html" = "./iOS/with_xcodegen.html"
+
+[output.linkcheck]

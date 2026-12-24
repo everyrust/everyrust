@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = [
+    "everyrust_core",
+    "everyrust_http",
+    "everyrust_kv",
+    "everyrust_macros",
+    "everyrust_time",
+    "doctest_support",
+    "examples_support/api_server",
+]
+
+[workspace.package]
+authors = ["Red Badger Consulting Limited", "Everyrust contributors"]
+edition = "2024"
+rust-version = "1.90"
+license = "Apache-2.0"
+keywords = ["cross-platform-ui", "everyrust", "everyrust_core", "ffi", "wasm"]
+categories = ["gui", "wasm", "development-tools::ffi"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+facet = "=0.46.5"
+facet_generate = "0.19"
+facet-generate-attrs = "0.18"
+# facet_generate = { path = "../facet-generate/crates/facet_generate" }
+# facet-generate-attrs = { path = "../facet-generate/crates/facet-generate-attrs" }
+serde = "1.0"
+thiserror = "2.0"
+uniffi_bindgen = "=0.29.4"
+boltffi = "=0.29.3"
+
+[workspace.lints.clippy]
+pedantic = "warn"
+nursery = "warn"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+split-debuginfo = "unpacked"

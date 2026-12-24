@@ -1,0 +1,28 @@
+[package]
+name = "everyrust_kv"
+version = "0.14.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Key-Value capability for use with everyrust_core"
+readme = "README.md"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
+facet.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_bytes = "0.11"
+thiserror.workspace = true
+
+[dev-dependencies]
+everyrust_core = { version = "0.20.0", path = "../everyrust_core", features = [
+    "testing",
+] }
+
+[features]
+facet_typegen = ["everyrust_core/facet_typegen"]
+typegen = ["everyrust_core/typegen"]

@@ -1,0 +1,11 @@
+target/
+.DS_Store
+*.xcuserstate
+**/xcuserdata/*
+.bin
+.build
+build
+.swiftpm
+.bacon-locations
+.idea
+.env

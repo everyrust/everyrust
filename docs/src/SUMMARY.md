@@ -1,0 +1,57 @@
+# Summary
+
+[Overview](./overview.md)
+[Motivation](./motivation.md)
+
+# Part I - Basics
+
+1. [Getting started](./part-1/getting_started.md)
+1. [A very basic app](./part-1/basic_app.md)
+1. [Testing](./part-1/testing.md)
+1. [The shell](./part-1/shell.md)
+   1. [iOS/macOS](./part-1/shell/apple/index.md)
+   1. [Android](./part-1/shell/android/index.md)
+   1. [React](./part-1/shell/web/react.md)
+   1. [Leptos](./part-1/shell/web/leptos.md)
+
+# Part II - A real app
+
+1. [The Weather App](./part-2/weather_app.md)
+1. [The Elm Architecture](./part-2/elm_architecture.md)
+1. [App lifecycle](./part-2/app_lifecycle.md)
+1. [Nested state machines](./part-2/nested_state_machines.md)
+1. [Managed Effects](./part-2/effects.md)
+1. [Testing with Effects](./part-2/testing-effects.md)
+1. [Building Capabilities](./part-2/capabilities.md)
+1. [The shell](./part-2/shell.md)
+   1. [iOS/macOS](./part-2/shell/ios.md)
+   1. [Android](./part-2/shell/android.md)
+   1. [React](./part-2/shell/react.md)
+   1. [Leptos](./part-2/shell/leptos.md)
+
+# Part III - Advanced topics
+
+1. [Middleware](./part-3/middleware.md)
+1. [Other platforms](./part-3/platforms.md)
+   1. [TypeScript and React Router](./part-3/platforms/react-router.md)
+   1. [Rust and Yew](./part-3/platforms/yew.md)
+   1. [Rust and Dioxus](./part-3/platforms/dioxus.md)
+   1. [Tauri](./part-3/platforms/tauri.md)
+   1. [Ratatui](./part-3/platforms/ratatui.md)
+
+# Part IV - Understanding Internals
+
+1. [Command runtime](./part-4/runtime.md)
+1. [Type generation](./part-4/typegen.md)
+
+# Guides
+
+1. [Migrating everyrust_http to native http types](./guide/migrate-everyrust-http.md)
+1. [Handling everyrust_http rejections](./guide/http-rejections.md)
+
+# RFCs
+
+1. [Command API](./rfcs/command.md)
+1. [Typegen](./rfcs/typegen.md)
+1. [Effect Router](./rfcs/effect-router.md)
+1. [Decouple everyrust_http from http-types](./rfcs/decouple-from-http-types.md)

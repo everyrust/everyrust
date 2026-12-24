@@ -1,0 +1,1390 @@
+#![expect(
+    clippy::too_many_lines,
+    reason = "snapshot tests embed full macro expansion"
+)]
+
+use quote::format_ident;
+use syn::parse_quote;
+
+use crate::pretty_print;
+
+use super::macro_impl::*;
+
+#[test]
+#[should_panic(expected = "Unexpected attribute: typo, did you mean typegen or facet_typegen?")]
+fn bad_args() {
+    let args = Some(format_ident!("typo"));
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    effect_impl(args, input);
+}
+
+#[test]
+fn single_with_typegen() {
+    let args = Some(format_ident!("typegen"));
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "Effect")]
+    pub enum EffectFfi {
+        Render(RenderOperation),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl everyrust_core::EffectFFI for Effect {
+        type Ffi = EffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                Effect::Render(request) => request.serialize(EffectFfi::Render),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        }; panic!("expected {} effect, got {actual}", "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > EffectTestExt < Event > for ::everyrust_core::Command <
+        Effect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller] fn
+        expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    #[cfg(feature = "typegen")]
+    impl ::everyrust_core::type_generation::serde::Export for Effect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::serde::TypeGen,
+        ) -> ::everyrust_core::type_generation::serde::Result {
+            use ::everyrust_core::capability::Operation;
+            <RenderOperation>::register_types(generator)?;
+            generator.register_type::<EffectFfi>()?;
+            generator.register_type::<::everyrust_core::bridge::Request<EffectFfi>>()?;
+            Ok(())
+        }
+    }
+    "#);
+}
+
+#[test]
+fn single_with_new_name() {
+    let args = Some(format_ident!("typegen"));
+    let input = parse_quote! {
+        pub enum MyEffect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum MyEffect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "MyEffect")]
+    pub enum MyEffectFfi {
+        Render(RenderOperation),
+    }
+    impl everyrust_core::Effect for MyEffect {}
+    impl everyrust_core::EffectFFI for MyEffect {
+        type Ffi = MyEffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                MyEffect::Render(request) => request.serialize(MyEffectFfi::Render),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for MyEffect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<MyEffect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = MyEffect;
+        fn try_from(value: MyEffect) -> Result<Self, Self::Error> {
+            if let MyEffect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl MyEffect {
+        pub fn is_render(&self) -> bool {
+            if let MyEffect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let MyEffect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl MyEffect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self {
+        MyEffect::Render(request) => request, effect => { let actual = match & effect {
+        MyEffect::Render(_) => "Render", }; panic!("expected {} effect, got {actual}",
+        "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait MyEffectTestExt < Event > where Event : ::core::marker::Send
+        + 'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F >
+        (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation);
+        fn expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f :
+        F) where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > MyEffectTestExt < Event > for ::everyrust_core::Command
+        < MyEffect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller]
+        fn expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    #[cfg(feature = "typegen")]
+    impl ::everyrust_core::type_generation::serde::Export for MyEffect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::serde::TypeGen,
+        ) -> ::everyrust_core::type_generation::serde::Result {
+            use ::everyrust_core::capability::Operation;
+            <RenderOperation>::register_types(generator)?;
+            generator.register_type::<MyEffectFfi>()?;
+            generator.register_type::<::everyrust_core::bridge::Request<MyEffectFfi>>()?;
+            Ok(())
+        }
+    }
+    "#);
+}
+
+#[test]
+fn single_with_facet_typegen() {
+    let args = Some(format_ident!("facet_typegen"));
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "Effect")]
+    #[cfg_attr(
+        feature = "facet_typegen",
+        derive(::facet::Facet),
+        facet(rename = "Effect"),
+        repr(C)
+    )]
+    pub enum EffectFfi {
+        Render(RenderOperation),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl everyrust_core::EffectFFI for Effect {
+        type Ffi = EffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                Effect::Render(request) => request.serialize(EffectFfi::Render),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        }; panic!("expected {} effect, got {actual}", "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > EffectTestExt < Event > for ::everyrust_core::Command <
+        Effect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller] fn
+        expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    #[cfg(feature = "facet_typegen")]
+    impl ::everyrust_core::type_generation::facet::Export for Effect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+        ) -> Result<
+            &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+            ::everyrust_core::type_generation::facet::TypeGenError,
+        > {
+            use ::everyrust_core::capability::Operation;
+            let generator = <RenderOperation>::register_types_facet(generator)
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            generator
+                .register_type::<EffectFfi>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Request<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Requests<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            Ok(generator)
+        }
+    }
+    "#);
+}
+
+#[test]
+fn single_facet_typegen_with_new_name() {
+    let args = Some(format_ident!("facet_typegen"));
+    let input = parse_quote! {
+        pub enum MyEffect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum MyEffect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "MyEffect")]
+    #[cfg_attr(
+        feature = "facet_typegen",
+        derive(::facet::Facet),
+        facet(rename = "MyEffect"),
+        repr(C)
+    )]
+    pub enum MyEffectFfi {
+        Render(RenderOperation),
+    }
+    impl everyrust_core::Effect for MyEffect {}
+    impl everyrust_core::EffectFFI for MyEffect {
+        type Ffi = MyEffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                MyEffect::Render(request) => request.serialize(MyEffectFfi::Render),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for MyEffect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<MyEffect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = MyEffect;
+        fn try_from(value: MyEffect) -> Result<Self, Self::Error> {
+            if let MyEffect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl MyEffect {
+        pub fn is_render(&self) -> bool {
+            if let MyEffect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let MyEffect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl MyEffect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self {
+        MyEffect::Render(request) => request, effect => { let actual = match & effect {
+        MyEffect::Render(_) => "Render", }; panic!("expected {} effect, got {actual}",
+        "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait MyEffectTestExt < Event > where Event : ::core::marker::Send
+        + 'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F >
+        (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation);
+        fn expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f :
+        F) where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > MyEffectTestExt < Event > for ::everyrust_core::Command
+        < MyEffect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller]
+        fn expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    #[cfg(feature = "facet_typegen")]
+    impl ::everyrust_core::type_generation::facet::Export for MyEffect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+        ) -> Result<
+            &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+            ::everyrust_core::type_generation::facet::TypeGenError,
+        > {
+            use ::everyrust_core::capability::Operation;
+            let generator = <RenderOperation>::register_types_facet(generator)
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            generator
+                .register_type::<MyEffectFfi>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Request<MyEffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Requests<MyEffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            Ok(generator)
+        }
+    }
+    "#);
+}
+
+#[test]
+fn single_without_typegen() {
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(None, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        }; panic!("expected {} effect, got {actual}", "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > EffectTestExt < Event > for ::everyrust_core::Command <
+        Effect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller] fn
+        expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    "#);
+}
+
+#[allow(clippy::too_many_lines)]
+#[test]
+fn multiple_with_typegen() {
+    let args = Some(format_ident!("typegen"));
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+            Http(HttpRequest),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+        Http(::everyrust_core::Request<HttpRequest>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "Effect")]
+    pub enum EffectFfi {
+        Render(RenderOperation),
+        Http(HttpRequest),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl everyrust_core::EffectFFI for Effect {
+        type Ffi = EffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                Effect::Render(request) => request.serialize(EffectFfi::Render),
+                Effect::Http(request) => request.serialize(EffectFfi::Http),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl From<::everyrust_core::Request<HttpRequest>> for Effect {
+        fn from(value: ::everyrust_core::Request<HttpRequest>) -> Self {
+            Self::Http(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<HttpRequest> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Http(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Render") }
+        } } }
+    }
+    impl Effect {
+        pub fn is_http(&self) -> bool {
+            if let Effect::Http(_) = self { true } else { false }
+        }
+        pub fn into_http(self) -> Option<::everyrust_core::Request<HttpRequest>> {
+            if let Effect::Http(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_http(self) ->
+        ::everyrust_core::Request < HttpRequest > { match self { Effect::Http(request) =>
+        request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Http") } }
+        } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn
+        expect_http(& mut self) -> & mut Self; fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest); fn expect_only_http(& mut
+        self); fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest); fn resolve_http < F > (& mut self, f : F) -> &
+        mut Self where F : ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output; fn then_event < F > (& mut self,
+        f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); } #[doc(hidden)] impl <
+        Event > EffectTestExt < Event > for ::everyrust_core::Command < Effect, Event > where
+        Event : ::core::marker::Send + 'static, { #[track_caller] fn expect_render(& mut
+        self) -> & mut Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut self, f :
+        F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let effect =
+        self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn expect_http(& mut self) -> & mut
+        Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); self } #[track_caller] fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest), { let effect = self
+        .effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let req = effect
+        .expect_http(); f(& req.operation); self } #[track_caller] fn expect_only_http(& mut
+        self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); let remaining_effects = self.effects().count(); let remaining_events
+        = self.events().count(); assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Http effect but no more effects remain")); let
+        req = effect.expect_http(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_http < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(|| panic!("expected Http effect but no more effects remain"));
+        let mut req = effect.expect_http(); let output = f(& req.operation); req
+        .resolve(output).expect("resolve failed"); self } #[track_caller] fn then_event < F >
+        (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev =
+        self.events().next().unwrap_or_else(|| panic!("expected an event but got none")); f(&
+        ev); self } }
+    }
+    #[cfg(feature = "typegen")]
+    impl ::everyrust_core::type_generation::serde::Export for Effect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::serde::TypeGen,
+        ) -> ::everyrust_core::type_generation::serde::Result {
+            use ::everyrust_core::capability::Operation;
+            <RenderOperation>::register_types(generator)?;
+            <HttpRequest>::register_types(generator)?;
+            generator.register_type::<EffectFfi>()?;
+            generator.register_type::<::everyrust_core::bridge::Request<EffectFfi>>()?;
+            Ok(())
+        }
+    }
+    "#);
+}
+
+#[allow(clippy::too_many_lines)]
+#[test]
+fn multiple_with_facet_typegen() {
+    let args = Some(format_ident!("facet_typegen"));
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+            Http(HttpRequest),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+        Http(::everyrust_core::Request<HttpRequest>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "Effect")]
+    #[cfg_attr(
+        feature = "facet_typegen",
+        derive(::facet::Facet),
+        facet(rename = "Effect"),
+        repr(C)
+    )]
+    pub enum EffectFfi {
+        Render(RenderOperation),
+        Http(HttpRequest),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl everyrust_core::EffectFFI for Effect {
+        type Ffi = EffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                Effect::Render(request) => request.serialize(EffectFfi::Render),
+                Effect::Http(request) => request.serialize(EffectFfi::Http),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl From<::everyrust_core::Request<HttpRequest>> for Effect {
+        fn from(value: ::everyrust_core::Request<HttpRequest>) -> Self {
+            Self::Http(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<HttpRequest> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Http(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Render") }
+        } } }
+    }
+    impl Effect {
+        pub fn is_http(&self) -> bool {
+            if let Effect::Http(_) = self { true } else { false }
+        }
+        pub fn into_http(self) -> Option<::everyrust_core::Request<HttpRequest>> {
+            if let Effect::Http(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_http(self) ->
+        ::everyrust_core::Request < HttpRequest > { match self { Effect::Http(request) =>
+        request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Http") } }
+        } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn
+        expect_http(& mut self) -> & mut Self; fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest); fn expect_only_http(& mut
+        self); fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest); fn resolve_http < F > (& mut self, f : F) -> &
+        mut Self where F : ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output; fn then_event < F > (& mut self,
+        f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); } #[doc(hidden)] impl <
+        Event > EffectTestExt < Event > for ::everyrust_core::Command < Effect, Event > where
+        Event : ::core::marker::Send + 'static, { #[track_caller] fn expect_render(& mut
+        self) -> & mut Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut self, f :
+        F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let effect =
+        self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn expect_http(& mut self) -> & mut
+        Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); self } #[track_caller] fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest), { let effect = self
+        .effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let req = effect
+        .expect_http(); f(& req.operation); self } #[track_caller] fn expect_only_http(& mut
+        self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); let remaining_effects = self.effects().count(); let remaining_events
+        = self.events().count(); assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Http effect but no more effects remain")); let
+        req = effect.expect_http(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_http < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(|| panic!("expected Http effect but no more effects remain"));
+        let mut req = effect.expect_http(); let output = f(& req.operation); req
+        .resolve(output).expect("resolve failed"); self } #[track_caller] fn then_event < F >
+        (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev =
+        self.events().next().unwrap_or_else(|| panic!("expected an event but got none")); f(&
+        ev); self } }
+    }
+    #[cfg(feature = "facet_typegen")]
+    impl ::everyrust_core::type_generation::facet::Export for Effect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+        ) -> Result<
+            &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+            ::everyrust_core::type_generation::facet::TypeGenError,
+        > {
+            use ::everyrust_core::capability::Operation;
+            let generator = <RenderOperation>::register_types_facet(generator)
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            let generator = <HttpRequest>::register_types_facet(generator)
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            generator
+                .register_type::<EffectFfi>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Request<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Requests<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            Ok(generator)
+        }
+    }
+    "#);
+}
+
+#[test]
+fn multiple_without_typegen() {
+    let input = parse_quote! {
+        pub enum Effect {
+            Render(RenderOperation),
+            Http(HttpRequest),
+        }
+    };
+
+    let actual = effect_impl(None, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+        Http(::everyrust_core::Request<HttpRequest>),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl From<::everyrust_core::Request<HttpRequest>> for Effect {
+        fn from(value: ::everyrust_core::Request<HttpRequest>) -> Self {
+            Self::Http(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<HttpRequest> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Http(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Render") }
+        } } }
+    }
+    impl Effect {
+        pub fn is_http(&self) -> bool {
+            if let Effect::Http(_) = self { true } else { false }
+        }
+        pub fn into_http(self) -> Option<::everyrust_core::Request<HttpRequest>> {
+            if let Effect::Http(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_http(self) ->
+        ::everyrust_core::Request < HttpRequest > { match self { Effect::Http(request) =>
+        request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        Effect::Http(_) => "Http", }; panic!("expected {} effect, got {actual}", "Http") } }
+        } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn
+        expect_http(& mut self) -> & mut Self; fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest); fn expect_only_http(& mut
+        self); fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest); fn resolve_http < F > (& mut self, f : F) -> &
+        mut Self where F : ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output; fn then_event < F > (& mut self,
+        f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); } #[doc(hidden)] impl <
+        Event > EffectTestExt < Event > for ::everyrust_core::Command < Effect, Event > where
+        Event : ::core::marker::Send + 'static, { #[track_caller] fn expect_render(& mut
+        self) -> & mut Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut self, f :
+        F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let effect =
+        self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn expect_http(& mut self) -> & mut
+        Self { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); self } #[track_caller] fn expect_http_with < F > (& mut self, f : F)
+        -> & mut Self where F : ::core::ops::FnOnce(& HttpRequest), { let effect = self
+        .effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let req = effect
+        .expect_http(); f(& req.operation); self } #[track_caller] fn expect_only_http(& mut
+        self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Http effect but no more effects remain")); let _ = effect
+        .expect_http(); let remaining_effects = self.effects().count(); let remaining_events
+        = self.events().count(); assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_http_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& HttpRequest), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Http effect but no more effects remain")); let
+        req = effect.expect_http(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_http < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& HttpRequest) -> < HttpRequest as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(|| panic!("expected Http effect but no more effects remain"));
+        let mut req = effect.expect_http(); let output = f(& req.operation); req
+        .resolve(output).expect("resolve failed"); self } #[track_caller] fn then_event < F >
+        (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev =
+        self.events().next().unwrap_or_else(|| panic!("expected an event but got none")); f(&
+        ev); self } }
+    }
+    "#);
+}
+
+#[test]
+fn single_without_typegen_with_attributes() {
+    let input = parse_quote! {
+        #[derive(Debug, PartialEq)]
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(None, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    #[derive(Debug, PartialEq)]
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        }; panic!("expected {} effect, got {actual}", "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > EffectTestExt < Event > for ::everyrust_core::Command <
+        Effect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller] fn
+        expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    "#);
+}
+
+#[test]
+fn facet_typegen_with_namespace_attribute() {
+    let args = Some(format_ident!("facet_typegen"));
+    let input = parse_quote! {
+        #[facet(facet_generate_attrs::namespace = "everyrust")]
+        pub enum Effect {
+            Render(RenderOperation),
+        }
+    };
+
+    let actual = effect_impl(args, input);
+
+    insta::assert_snapshot!(pretty_print(&actual), @r#"
+    pub enum Effect {
+        Render(::everyrust_core::Request<RenderOperation>),
+    }
+    #[derive(::serde::Serialize, ::serde::Deserialize)]
+    #[serde(rename = "Effect")]
+    #[cfg_attr(
+        feature = "facet_typegen",
+        derive(::facet::Facet),
+        facet(facet_generate_attrs::namespace = "everyrust"),
+        facet(rename = "Effect"),
+        repr(C)
+    )]
+    pub enum EffectFfi {
+        Render(RenderOperation),
+    }
+    impl everyrust_core::Effect for Effect {}
+    impl everyrust_core::EffectFFI for Effect {
+        type Ffi = EffectFfi;
+        fn serialize<T: ::everyrust_core::bridge::FfiFormat>(
+            self,
+        ) -> (Self::Ffi, ::everyrust_core::bridge::ResolveSerialized<T>) {
+            match self {
+                Effect::Render(request) => request.serialize(EffectFfi::Render),
+            }
+        }
+    }
+    impl From<::everyrust_core::Request<RenderOperation>> for Effect {
+        fn from(value: ::everyrust_core::Request<RenderOperation>) -> Self {
+            Self::Render(value)
+        }
+    }
+    impl TryFrom<Effect> for ::everyrust_core::Request<RenderOperation> {
+        type Error = Effect;
+        fn try_from(value: Effect) -> Result<Self, Self::Error> {
+            if let Effect::Render(value) = value { Ok(value) } else { Err(value) }
+        }
+    }
+    impl Effect {
+        pub fn is_render(&self) -> bool {
+            if let Effect::Render(_) = self { true } else { false }
+        }
+        pub fn into_render(self) -> Option<::everyrust_core::Request<RenderOperation>> {
+            if let Effect::Render(request) = self { Some(request) } else { None }
+        }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        impl Effect { #[doc(hidden)] #[track_caller] pub fn expect_render(self) ->
+        ::everyrust_core::Request < RenderOperation > { match self { Effect::Render(request)
+        => request, effect => { let actual = match & effect { Effect::Render(_) => "Render",
+        }; panic!("expected {} effect, got {actual}", "Render") } } } }
+    }
+    ::everyrust_core::__everyrust_core_testing_items! {
+        #[doc(hidden)] pub trait EffectTestExt < Event > where Event : ::core::marker::Send +
+        'static, { fn expect_render(& mut self) -> & mut Self; fn expect_render_with < F > (&
+        mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation); fn
+        expect_only_render(& mut self); fn expect_only_render_with < F > (& mut self, f : F)
+        where F : ::core::ops::FnOnce(& RenderOperation); fn resolve_render < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation) -> <
+        RenderOperation as ::everyrust_core::capability::Operation > ::Output; fn then_event
+        < F > (& mut self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& Event); }
+        #[doc(hidden)] impl < Event > EffectTestExt < Event > for ::everyrust_core::Command <
+        Effect, Event > where Event : ::core::marker::Send + 'static, { #[track_caller] fn
+        expect_render(& mut self) -> & mut Self { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        _ = effect.expect_render(); self } #[track_caller] fn expect_render_with < F > (& mut
+        self, f : F) -> & mut Self where F : ::core::ops::FnOnce(& RenderOperation), { let
+        effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let req = effect
+        .expect_render(); f(& req.operation); self } #[track_caller] fn expect_only_render(&
+        mut self) { let effect = self.effects().next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let _ = effect
+        .expect_render(); let remaining_effects = self.effects().count(); let
+        remaining_events = self.events().count(); assert!(remaining_effects +
+        remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn expect_only_render_with < F > (& mut self, f : F) where F :
+        ::core::ops::FnOnce(& RenderOperation), { let effect = self.effects().next()
+        .unwrap_or_else(|| panic!("expected Render effect but no more effects remain")); let
+        req = effect.expect_render(); f(& req.operation); let remaining_effects = self
+        .effects().count(); let remaining_events = self.events().count();
+        assert!(remaining_effects + remaining_events == 0,
+        "expected command to be done, found {remaining_effects} effects and {remaining_events} events",);
+        } #[track_caller] fn resolve_render < F > (& mut self, f : F) -> & mut Self where F :
+        ::core::ops::FnOnce(& RenderOperation) -> < RenderOperation as
+        ::everyrust_core::capability::Operation > ::Output, { let effect = self.effects()
+        .next().unwrap_or_else(||
+        panic!("expected Render effect but no more effects remain")); let mut req = effect
+        .expect_render(); let output = f(& req.operation); req.resolve(output)
+        .expect("resolve failed"); self } #[track_caller] fn then_event < F > (& mut self, f
+        : F) -> & mut Self where F : ::core::ops::FnOnce(& Event), { let ev = self.events()
+        .next().unwrap_or_else(|| panic!("expected an event but got none")); f(& ev); self }
+        }
+    }
+    #[cfg(feature = "facet_typegen")]
+    impl ::everyrust_core::type_generation::facet::Export for Effect {
+        fn register_types(
+            generator: &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+        ) -> Result<
+            &mut ::everyrust_core::type_generation::facet::TypeRegistry,
+            ::everyrust_core::type_generation::facet::TypeGenError,
+        > {
+            use ::everyrust_core::capability::Operation;
+            let generator = <RenderOperation>::register_types_facet(generator)
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            generator
+                .register_type::<EffectFfi>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Request<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?
+                .register_type::<::everyrust_core::bridge::Requests<EffectFfi>>()
+                .map_err(|err| ::everyrust_core::type_generation::facet::TypeGenError::Generation(
+                    err.to_string(),
+                ))?;
+            Ok(generator)
+        }
+    }
+    "#);
+}
+
+/// A generic operation type has to be registered through a *qualified* path.
+///
+/// `#operation` is a `syn::Type`, and every other use of it in the expansion is
+/// in type position, where a generic argument list is unambiguous. These two are
+/// in expression position, where `Navigate<Route>::register_types(generator)`
+/// parses as a chain of comparisons instead — the generated code does not
+/// compile, and the error surfaces inside macro output rather than at the
+/// definition. `<Navigate<Route>>::register_types(generator)` parses for any
+/// type, generic or not.
+///
+/// `pretty_print` parses the expansion, so this test panics rather than fails
+/// when the qualification is missing.
+#[test]
+fn a_generic_operation_registers_through_a_qualified_path() {
+    for kind in ["typegen", "facet_typegen"] {
+        let args = Some(format_ident!("{}", kind));
+        let input = parse_quote! {
+            pub enum Effect {
+                Navigate(Navigate<Route>),
+            }
+        };
+
+        let expanded = pretty_print(&effect_impl(args, input));
+
+        assert!(
+            expanded.contains("<Navigate<Route>>::register_types"),
+            "{kind} should register a generic operation through a qualified path:\n{expanded}"
+        );
+    }
+}

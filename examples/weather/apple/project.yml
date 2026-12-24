@@ -1,0 +1,66 @@
+name: WeatherApp
+packages:
+  Shared:
+    path: ./generated/Shared
+  App:
+    path: ./generated/App
+  WeatherKit:
+    path: WeatherKit
+options:
+  bundleIdPrefix: com.everyrust.examples.weather
+attributes:
+  BuildIndependentTargetsInParallel: true
+
+settingGroups:
+  common:
+    base:
+      SWIFT_VERSION: 6.2
+      SWIFT_APPROACHABLE_CONCURRENCY: YES
+      SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+      SWIFT_STRICT_CONCURRENCY: complete
+      DEAD_CODE_STRIPPING: YES
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: WeatherApp
+        excludes:
+          - "Info-*.plist"
+    scheme:
+      management:
+        shared: true
+    settings:
+      groups: [common]
+    dependencies:
+      - package: Shared
+      - package: App
+      - package: WeatherKit
+
+targets:
+  WeatherApp-iOS:
+    templates: [app]
+    platform: iOS
+    deploymentTarget: 18.0
+    info:
+      path: WeatherApp/Info-iOS.plist
+      properties:
+        NSLocationWhenInUseUsageDescription: "This app needs access to your location to provide weather information."
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UILaunchScreen: {}
+
+  WeatherApp-macOS:
+    templates: [app]
+    platform: macOS
+    deploymentTarget: "15.0"
+    info:
+      path: WeatherApp/Info-macOS.plist
+      properties:
+        NSLocationWhenInUseUsageDescription: "This app needs access to your location to provide weather information."
+        NSSupportsAutomaticGraphicsSwitching: true
+    settings:
+      OTHER_LDFLAGS: [-w]

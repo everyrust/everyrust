@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["shared", "web-leptos"]
+
+[workspace.package]
+authors = ["Red Badger Consulting Limited", "Everyrust contributors"]
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+keywords = ["cross-platform-ui", "everyrust", "everyrust_core", "ffi", "wasm"]
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+empty_docs = "allow"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.dependencies]
+anyhow = "1.0.104"
+boltffi = "=0.29.3"
+everyrust_core = { path = "../../everyrust_core" }
+everyrust_http = { path = "../../everyrust_http" }
+serde = "1.0.229"
+js-sys = "0.3.103"                        # FIXME: bring into everyrust_core, make conditional
+
+[profile]
+
+[profile.wasm-dev]
+inherits = "dev"
+opt-level = 1
+
+[profile.server-dev]
+inherits = "dev"
+
+[profile.android-dev]
+inherits = "dev"

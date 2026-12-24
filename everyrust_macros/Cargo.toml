@@ -1,0 +1,34 @@
+[package]
+name = "everyrust_macros"
+version = "0.10.1"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Macros for use with everyrust_core"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+darling = "0.24"
+heck = "0.5"
+proc-macro2 = "1.0"
+proc-macro-error = "1.0"
+quote = "1.0"
+syn = "3.0"
+
+[dev-dependencies]
+everyrust_core = { path = "../everyrust_core" }
+everyrust_http = { path = "../everyrust_http" }
+facet = { workspace = true }
+facet-generate-attrs = { workspace = true }
+insta = "1.48.0"
+prettyplease = "0.3"
+serde = { version = "1.0", features = ["derive"] }
+
+[features]
+typegen = ["everyrust_core/typegen"]
+facet_typegen = ["everyrust_core/facet_typegen"]

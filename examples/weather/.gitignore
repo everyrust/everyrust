@@ -1,0 +1,4 @@
+target/
+.vscode
+.bacon-locations
+*.xcodeproj

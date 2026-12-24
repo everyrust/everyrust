@@ -1,0 +1,433 @@
+# Files changed from Crux 0.20.0
+
+Changes made in the initial Everyrust import, compared with `crux_core-v0.20.0`.
+Paths before `->` are the original Crux paths.
+
+## Modified (336)
+
+- `.github/workflows/build.yaml`
+- `CODE_OF_CONDUCT.md`
+- `CONTRIBUTING.md`
+- `Cargo.lock`
+- `Cargo.toml`
+- `Justfile`
+- `README.md`
+- `crux_core/Cargo.toml -> everyrust_core/Cargo.toml`
+- `crux_core/src/bridge/mod.rs -> everyrust_core/src/bridge/mod.rs`
+- `crux_core/src/capabilities/render.rs -> everyrust_core/src/capabilities/render.rs`
+- `crux_core/src/capability/mod.rs -> everyrust_core/src/capability/mod.rs`
+- `crux_core/src/command/builder.rs -> everyrust_core/src/command/builder.rs`
+- `crux_core/src/command/mod.rs -> everyrust_core/src/command/mod.rs`
+- `crux_core/src/command/stream.rs -> everyrust_core/src/command/stream.rs`
+- `crux_core/src/core/effect.rs -> everyrust_core/src/core/effect.rs`
+- `crux_core/src/core/mod.rs -> everyrust_core/src/core/mod.rs`
+- `crux_core/src/effects/mod.rs -> everyrust_core/src/effects/mod.rs`
+- `crux_core/src/lib.rs -> everyrust_core/src/lib.rs`
+- `crux_core/src/testing.rs -> everyrust_core/src/testing.rs`
+- `crux_core/src/type_generation/facet.rs -> everyrust_core/src/type_generation/facet.rs`
+- `crux_core/src/type_generation/serde.rs -> everyrust_core/src/type_generation/serde.rs`
+- `crux_core/tests/effect_router_prototype.rs -> everyrust_core/tests/effect_router_prototype.rs`
+- `crux_core/tests/effect_test_ext.rs -> everyrust_core/tests/effect_test_ext.rs`
+- `crux_core/tests/json_bridge.rs -> everyrust_core/tests/json_bridge.rs`
+- `crux_core/tests/middleware.rs -> everyrust_core/tests/middleware.rs`
+- `crux_core/tests/middleware_wasm.rs -> everyrust_core/tests/middleware_wasm.rs`
+- `crux_core/tests/testing.rs -> everyrust_core/tests/testing.rs`
+- `crux_core/tests/typegen.rs -> everyrust_core/tests/typegen.rs`
+- `crux_http/Cargo.toml -> everyrust_http/Cargo.toml`
+- `crux_http/README.md -> everyrust_http/README.md`
+- `crux_http/src/client.rs -> everyrust_http/src/client.rs`
+- `crux_http/src/command.rs -> everyrust_http/src/command.rs`
+- `crux_http/src/compat.rs -> everyrust_http/src/compat.rs`
+- `crux_http/src/config.rs -> everyrust_http/src/config.rs`
+- `crux_http/src/error.rs -> everyrust_http/src/error.rs`
+- `crux_http/src/lib.rs -> everyrust_http/src/lib.rs`
+- `crux_http/src/middleware.rs -> everyrust_http/src/middleware.rs`
+- `crux_http/src/middleware/redirect.rs -> everyrust_http/src/middleware/redirect.rs`
+- `crux_http/src/protocol.rs -> everyrust_http/src/protocol.rs`
+- `crux_http/src/request.rs -> everyrust_http/src/request.rs`
+- `crux_http/src/request_builder.rs -> everyrust_http/src/request_builder.rs`
+- `crux_http/src/response/raw_response.rs -> everyrust_http/src/response/raw_response.rs`
+- `crux_http/src/response/response.rs -> everyrust_http/src/response/response.rs`
+- `crux_http/src/testing/mod.rs -> everyrust_http/src/testing/mod.rs`
+- `crux_http/src/testing/rejection.rs -> everyrust_http/src/testing/rejection.rs`
+- `crux_http/src/testing/response_builder.rs -> everyrust_http/src/testing/response_builder.rs`
+- `crux_http/tests/command_with_shell.rs -> everyrust_http/tests/command_with_shell.rs`
+- `crux_http/tests/command_with_tester.rs -> everyrust_http/tests/command_with_tester.rs`
+- `crux_http/tests/rejections.rs -> everyrust_http/tests/rejections.rs`
+- `crux_http/tests/request_building.rs -> everyrust_http/tests/request_building.rs`
+- `crux_kv/Cargo.toml -> everyrust_kv/Cargo.toml`
+- `crux_kv/README.md -> everyrust_kv/README.md`
+- `crux_kv/src/command.rs -> everyrust_kv/src/command.rs`
+- `crux_kv/src/lib.rs -> everyrust_kv/src/lib.rs`
+- `crux_kv/src/protocol/mod.rs -> everyrust_kv/src/protocol/mod.rs`
+- `crux_kv/src/tests.rs -> everyrust_kv/src/tests.rs`
+- `crux_macros/Cargo.toml -> everyrust_macros/Cargo.toml`
+- `crux_macros/README.md -> everyrust_macros/README.md`
+- `crux_macros/src/capability.rs -> everyrust_macros/src/capability.rs`
+- `crux_macros/src/effect/macro_impl.rs -> everyrust_macros/src/effect/macro_impl.rs`
+- `crux_macros/src/effect/tests.rs -> everyrust_macros/src/effect/tests.rs`
+- `crux_macros/src/export.rs -> everyrust_macros/src/export.rs`
+- `crux_macros/src/lib.rs -> everyrust_macros/src/lib.rs`
+- `crux_time/Cargo.toml -> everyrust_time/Cargo.toml`
+- `crux_time/README.md -> everyrust_time/README.md`
+- `crux_time/src/lib.rs -> everyrust_time/src/lib.rs`
+- `crux_time/src/protocol/mod.rs -> everyrust_time/src/protocol/mod.rs`
+- `crux_time/tests/cancellation.rs -> everyrust_time/tests/cancellation.rs`
+- `crux_time/tests/time_test.rs -> everyrust_time/tests/time_test.rs`
+- `docs/book.toml`
+- `docs/src/SUMMARY.md`
+- `docs/src/guide/http-rejections.md`
+- `docs/src/guide/migrate-crux-http.md -> docs/src/guide/migrate-everyrust-http.md`
+- `docs/src/motivation.md`
+- `docs/src/overview.md`
+- `docs/src/part-1/basic_app.md`
+- `docs/src/part-1/getting_started.md`
+- `docs/src/part-1/shell.md`
+- `docs/src/part-1/shell/android/index.md`
+- `docs/src/part-1/shell/apple/index.md`
+- `docs/src/part-1/shell/web/leptos.md`
+- `docs/src/part-1/shell/web/react.md`
+- `docs/src/part-1/testing.md`
+- `docs/src/part-2/app_lifecycle.md`
+- `docs/src/part-2/capabilities.md`
+- `docs/src/part-2/effects.md`
+- `docs/src/part-2/elm_architecture.md`
+- `docs/src/part-2/shell/android.md`
+- `docs/src/part-2/shell/leptos.md`
+- `docs/src/part-2/shell/react.md`
+- `docs/src/part-2/testing-effects.md`
+- `docs/src/part-2/weather_app.md`
+- `docs/src/part-3/middleware.md`
+- `docs/src/part-3/platforms.md`
+- `docs/src/part-3/platforms/dioxus.md`
+- `docs/src/part-3/platforms/ratatui.md`
+- `docs/src/part-3/platforms/react-router.md`
+- `docs/src/part-3/platforms/tauri.md`
+- `docs/src/part-3/platforms/yew.md`
+- `docs/src/part-4/runtime.md`
+- `docs/src/part-4/typegen.md`
+- `docs/src/rfcs/command.md`
+- `docs/src/rfcs/decouple-from-http-types.md`
+- `docs/src/rfcs/effect-router.md`
+- `docs/src/rfcs/typegen.md`
+- `doctest_support/Cargo.toml`
+- `doctest_support/src/basic_delay.rs`
+- `doctest_support/src/delay.rs`
+- `doctest_support/src/lib.rs`
+- `examples/counter-http/Android/app/build.gradle.kts`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/CounterApplication.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/CounterApplication.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/MainActivity.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/MainActivity.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/core/Core.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/core/Core.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/core/HttpClient.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/core/HttpClient.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/core/SseClient.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/core/SseClient.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/di/AppModule.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/di/AppModule.kt`
+- `examples/counter-http/Android/shared/build.gradle.kts`
+- `examples/counter-http/Cargo.lock`
+- `examples/counter-http/Cargo.toml`
+- `examples/counter-http/README.md`
+- `examples/counter-http/apple/CounterApp/ContentView.swift`
+- `examples/counter-http/apple/project.yml`
+- `examples/counter-http/shared/Cargo.toml`
+- `examples/counter-http/shared/boltffi.toml`
+- `examples/counter-http/shared/src/app.rs`
+- `examples/counter-http/shared/src/bin/codegen.rs`
+- `examples/counter-http/shared/src/ffi.rs`
+- `examples/counter-http/shared/src/lib.rs`
+- `examples/counter-http/shared/src/sse.rs`
+- `examples/counter-http/shared/uniffi.toml`
+- `examples/counter-http/web-leptos/Cargo.toml`
+- `examples/counter-http/web-leptos/index.html`
+- `examples/counter-http/web-leptos/src/main.rs`
+- `examples/counter-http/web-nextjs/src/app/layout.tsx`
+- `examples/counter-http/web-nextjs/src/app/page.tsx`
+- `examples/counter-middleware/Android/app/build.gradle.kts`
+- `examples/counter-middleware/Android/app/src/androidTest/java/com/crux/examples/counter/middleware/ExampleInstrumentedTest.kt -> examples/counter-middleware/Android/app/src/androidTest/java/com/everyrust/examples/counter/middleware/ExampleInstrumentedTest.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/CounterMiddlewareApplication.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/CounterMiddlewareApplication.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/MainActivity.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/MainActivity.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/core/Core.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/core/Core.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/core/HttpClient.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/core/HttpClient.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/core/SseClient.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/core/SseClient.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/di/AppModule.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/di/AppModule.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/ui/theme/Color.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/ui/theme/Color.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/ui/theme/Theme.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/ui/theme/Theme.kt`
+- `examples/counter-middleware/Android/app/src/main/java/com/crux/examples/counter/middleware/ui/theme/Type.kt -> examples/counter-middleware/Android/app/src/main/java/com/everyrust/examples/counter/middleware/ui/theme/Type.kt`
+- `examples/counter-middleware/Android/app/src/test/java/com/crux/examples/counter/middleware/ExampleUnitTest.kt -> examples/counter-middleware/Android/app/src/test/java/com/everyrust/examples/counter/middleware/ExampleUnitTest.kt`
+- `examples/counter-middleware/Android/shared/build.gradle.kts`
+- `examples/counter-middleware/Android/shared/src/androidTest/java/com/crux/examples/counter/middleware/ExampleInstrumentedTest.kt -> examples/counter-middleware/Android/shared/src/androidTest/java/com/everyrust/examples/counter/middleware/ExampleInstrumentedTest.kt`
+- `examples/counter-middleware/Android/shared/src/test/java/com/crux/examples/counter/middleware/ExampleUnitTest.kt -> examples/counter-middleware/Android/shared/src/test/java/com/everyrust/examples/counter/middleware/ExampleUnitTest.kt`
+- `examples/counter-middleware/Cargo.lock`
+- `examples/counter-middleware/Cargo.toml`
+- `examples/counter-middleware/apple/CounterApp/ContentView.swift`
+- `examples/counter-middleware/apple/CounterApp/core.swift`
+- `examples/counter-middleware/apple/project.yml`
+- `examples/counter-middleware/shared/Cargo.toml`
+- `examples/counter-middleware/shared/boltffi.toml`
+- `examples/counter-middleware/shared/src/app.rs`
+- `examples/counter-middleware/shared/src/bin/codegen.rs`
+- `examples/counter-middleware/shared/src/capabilities/mod.rs`
+- `examples/counter-middleware/shared/src/capabilities/sse.rs`
+- `examples/counter-middleware/shared/src/ffi.rs`
+- `examples/counter-middleware/shared/src/lib.rs`
+- `examples/counter-middleware/shared/src/middleware.rs`
+- `examples/counter-middleware/shared/uniffi.toml`
+- `examples/counter-middleware/web-leptos/Cargo.toml`
+- `examples/counter-middleware/web-leptos/src/main.rs`
+- `examples/counter-middleware/web-nextjs/src/app/layout.tsx`
+- `examples/counter-middleware/web-nextjs/src/app/page.tsx`
+- `examples/counter-routing/Android/app/build.gradle.kts`
+- `examples/counter-routing/Android/app/src/androidTest/java/com/crux/examples/counter/routing/ExampleInstrumentedTest.kt -> examples/counter-routing/Android/app/src/androidTest/java/com/everyrust/examples/counter/routing/ExampleInstrumentedTest.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/CounterMiddlewareApplication.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/CounterMiddlewareApplication.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/MainActivity.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/MainActivity.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/core/Core.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/core/Core.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/core/HttpClient.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/core/HttpClient.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/core/SseClient.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/core/SseClient.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/di/AppModule.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/di/AppModule.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/ui/theme/Color.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/ui/theme/Color.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/ui/theme/Theme.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/ui/theme/Theme.kt`
+- `examples/counter-routing/Android/app/src/main/java/com/crux/examples/counter/routing/ui/theme/Type.kt -> examples/counter-routing/Android/app/src/main/java/com/everyrust/examples/counter/routing/ui/theme/Type.kt`
+- `examples/counter-routing/Android/app/src/test/java/com/crux/examples/counter/routing/ExampleUnitTest.kt -> examples/counter-routing/Android/app/src/test/java/com/everyrust/examples/counter/routing/ExampleUnitTest.kt`
+- `examples/counter-routing/Android/shared/build.gradle.kts`
+- `examples/counter-routing/Android/shared/src/androidTest/java/com/crux/examples/counter/routing/ExampleInstrumentedTest.kt -> examples/counter-routing/Android/shared/src/androidTest/java/com/everyrust/examples/counter/routing/ExampleInstrumentedTest.kt`
+- `examples/counter-routing/Android/shared/src/test/java/com/crux/examples/counter/routing/ExampleUnitTest.kt -> examples/counter-routing/Android/shared/src/test/java/com/everyrust/examples/counter/routing/ExampleUnitTest.kt`
+- `examples/counter-routing/Cargo.lock`
+- `examples/counter-routing/Cargo.toml`
+- `examples/counter-routing/apple/CounterApp/ContentView.swift`
+- `examples/counter-routing/apple/CounterApp/core.swift`
+- `examples/counter-routing/apple/project.yml`
+- `examples/counter-routing/shared/Cargo.toml`
+- `examples/counter-routing/shared/boltffi.toml`
+- `examples/counter-routing/shared/src/app.rs`
+- `examples/counter-routing/shared/src/bin/codegen.rs`
+- `examples/counter-routing/shared/src/capabilities/mod.rs`
+- `examples/counter-routing/shared/src/capabilities/sse.rs`
+- `examples/counter-routing/shared/src/ffi.rs`
+- `examples/counter-routing/shared/src/lib.rs`
+- `examples/counter-routing/shared/src/rng_handler.rs`
+- `examples/counter-routing/shared/uniffi.toml`
+- `examples/counter-routing/shared/wit/core.wit`
+- `examples/counter-routing/shared/wit/world.wit`
+- `examples/counter-routing/web-leptos/Cargo.toml`
+- `examples/counter-routing/web-leptos/src/main.rs`
+- `examples/counter-routing/web-nextjs/src/app/layout.tsx`
+- `examples/counter-routing/web-nextjs/src/app/page.tsx`
+- `examples/counter/Android/app/build.gradle.kts`
+- `examples/counter/Android/app/src/androidTest/java/com/crux/examples/counter/ExampleInstrumentedTest.kt -> examples/counter/Android/app/src/androidTest/java/com/everyrust/examples/counter/ExampleInstrumentedTest.kt`
+- `examples/counter/Android/app/src/main/java/com/crux/examples/counter/Core.kt -> examples/counter/Android/app/src/main/java/com/everyrust/examples/counter/Core.kt`
+- `examples/counter/Android/app/src/main/java/com/crux/examples/counter/MainActivity.kt -> examples/counter/Android/app/src/main/java/com/everyrust/examples/counter/MainActivity.kt`
+- `examples/counter/Android/app/src/main/java/com/crux/examples/counter/ui/theme/Color.kt -> examples/counter/Android/app/src/main/java/com/everyrust/examples/counter/ui/theme/Color.kt`
+- `examples/counter/Android/app/src/main/java/com/crux/examples/counter/ui/theme/Theme.kt -> examples/counter/Android/app/src/main/java/com/everyrust/examples/counter/ui/theme/Theme.kt`
+- `examples/counter/Android/app/src/main/java/com/crux/examples/counter/ui/theme/Type.kt -> examples/counter/Android/app/src/main/java/com/everyrust/examples/counter/ui/theme/Type.kt`
+- `examples/counter/Android/app/src/test/java/com/crux/examples/counter/ExampleUnitTest.kt -> examples/counter/Android/app/src/test/java/com/everyrust/examples/counter/ExampleUnitTest.kt`
+- `examples/counter/Android/shared/build.gradle.kts`
+- `examples/counter/Android/shared/src/androidTest/java/com/crux/examples/counter/ExampleInstrumentedTest.kt -> examples/counter/Android/shared/src/androidTest/java/com/everyrust/examples/counter/ExampleInstrumentedTest.kt`
+- `examples/counter/Android/shared/src/test/java/com/crux/examples/counter/ExampleUnitTest.kt -> examples/counter/Android/shared/src/test/java/com/everyrust/examples/counter/ExampleUnitTest.kt`
+- `examples/counter/Cargo.lock`
+- `examples/counter/Cargo.toml`
+- `examples/counter/README.md`
+- `examples/counter/apple/project.yml`
+- `examples/counter/shared/Cargo.toml`
+- `examples/counter/shared/boltffi.toml`
+- `examples/counter/shared/src/app.rs`
+- `examples/counter/shared/src/bin/codegen.rs`
+- `examples/counter/shared/src/ffi.rs`
+- `examples/counter/shared/src/lib.rs`
+- `examples/counter/shared/tests/example.rs`
+- `examples/counter/shared/uniffi.toml`
+- `examples/counter/tauri/index.html`
+- `examples/counter/tauri/src-tauri/Cargo.toml`
+- `examples/counter/tauri/src-tauri/tauri.conf.json`
+- `examples/counter/tauri/src/App.tsx`
+- `examples/counter/tui/Cargo.toml`
+- `examples/counter/web-dioxus/Cargo.toml`
+- `examples/counter/web-dioxus/Dioxus.toml`
+- `examples/counter/web-leptos/Cargo.toml`
+- `examples/counter/web-nextjs/src/app/layout.tsx`
+- `examples/counter/web-react-router/app/routes/_index.tsx`
+- `examples/counter/web-yew/Cargo.toml`
+- `examples/notes/Cargo.lock`
+- `examples/notes/Cargo.toml`
+- `examples/notes/README.md`
+- `examples/notes/shared/Cargo.toml`
+- `examples/notes/shared/src/app.rs`
+- `examples/notes/shared/src/bin/codegen.rs`
+- `examples/notes/shared/src/capabilities.rs`
+- `examples/notes/shared/src/capabilities/pub_sub.rs`
+- `examples/notes/shared/src/ffi.rs`
+- `examples/notes/shared/src/lib.rs`
+- `examples/notes/shared/uniffi.toml`
+- `examples/notes/web-nextjs/src/app/page.tsx`
+- `examples/weather/ARCHITECTURE.md`
+- `examples/weather/Android/app/build.gradle.kts`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/MainActivity.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/MainActivity.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/WeatherApplication.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/WeatherApplication.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/Core.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/Core.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/HttpHandler.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/HttpHandler.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/KeyValueDataStoreDelegate.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/KeyValueDataStoreDelegate.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/KeyValueHandler.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/KeyValueHandler.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/LocationHandler.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/LocationHandler.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/SecretStore.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/SecretStore.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/core/TimeHandler.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/core/TimeHandler.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/di/AppModule.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/di/AppModule.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/failed/FailedScreen.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/failed/FailedScreen.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/favorites/FavoritesScreen.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/favorites/FavoritesScreen.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/favorites/FavoritesUiState.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/favorites/FavoritesUiState.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/favorites/FavoritesUiStateMapper.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/favorites/FavoritesUiStateMapper.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/favorites/FavoritesViewModel.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/favorites/FavoritesViewModel.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/home/HomeScreen.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/home/HomeScreen.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/home/HomeUiState.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/home/HomeUiState.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/home/HomeUiStateMapper.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/home/HomeUiStateMapper.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/home/HomeViewModel.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/home/HomeViewModel.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/loading/LoadingScreen.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/loading/LoadingScreen.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/onboard/OnboardScreen.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/onboard/OnboardScreen.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/onboard/OnboardUiState.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/onboard/OnboardUiState.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/onboard/OnboardViewModel.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/onboard/OnboardViewModel.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/theme/Color.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/theme/Color.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/theme/Theme.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/theme/Theme.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/ui/theme/Type.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/ui/theme/Type.kt`
+- `examples/weather/Android/app/src/main/java/com/crux/example/weather/utils/FlowExt.kt -> examples/weather/Android/app/src/main/java/com/everyrust/example/weather/utils/FlowExt.kt`
+- `examples/weather/Android/app/src/main/res/values/strings.xml`
+- `examples/weather/Android/shared/build.gradle.kts`
+- `examples/weather/Cargo.lock`
+- `examples/weather/Cargo.toml`
+- `examples/weather/README.md`
+- `examples/weather/apple/WeatherApp/LiveBridge.swift`
+- `examples/weather/apple/WeatherKit/Sources/WeatherKit/Core/KeyValueStore.swift`
+- `examples/weather/apple/WeatherKit/Sources/WeatherKit/Core/logging.swift`
+- `examples/weather/apple/WeatherKit/Sources/WeatherKit/Core/secret.swift`
+- `examples/weather/apple/WeatherKit/Sources/WeatherKit/Home/HomeView.swift`
+- `examples/weather/apple/WeatherKit/Sources/WeatherKit/OnboardView.swift`
+- `examples/weather/apple/project.yml`
+- `examples/weather/shared/Cargo.toml`
+- `examples/weather/shared/boltffi.toml`
+- `examples/weather/shared/src/app.rs`
+- `examples/weather/shared/src/bin/codegen.rs`
+- `examples/weather/shared/src/effects/http/location.rs`
+- `examples/weather/shared/src/effects/http/mod.rs`
+- `examples/weather/shared/src/effects/http/weather/mod.rs`
+- `examples/weather/shared/src/effects/location/command.rs`
+- `examples/weather/shared/src/effects/location/mod.rs`
+- `examples/weather/shared/src/effects/mod.rs`
+- `examples/weather/shared/src/effects/secret/command.rs`
+- `examples/weather/shared/src/effects/secret/mod.rs`
+- `examples/weather/shared/src/ffi.rs`
+- `examples/weather/shared/src/lib.rs`
+- `examples/weather/shared/src/model/active/favorites/add.rs`
+- `examples/weather/shared/src/model/active/favorites/confirm_delete.rs`
+- `examples/weather/shared/src/model/active/favorites/mod.rs`
+- `examples/weather/shared/src/model/active/home/favorites.rs`
+- `examples/weather/shared/src/model/active/home/local.rs`
+- `examples/weather/shared/src/model/active/home/mod.rs`
+- `examples/weather/shared/src/model/active/mod.rs`
+- `examples/weather/shared/src/model/initializing.rs`
+- `examples/weather/shared/src/model/mod.rs`
+- `examples/weather/shared/src/model/onboard.rs`
+- `examples/weather/shared/src/model/outcome.rs`
+- `examples/weather/shared/uniffi.toml`
+- `examples/weather/web-leptos/Cargo.toml`
+- `examples/weather/web-leptos/index.html`
+- `examples/weather/web-leptos/src/components/common/button.rs`
+- `examples/weather/web-leptos/src/components/common/mod.rs`
+- `examples/weather/web-leptos/src/components/mod.rs`
+- `examples/weather/web-leptos/src/core/http.rs`
+- `examples/weather/web-leptos/src/core/kv.rs`
+- `examples/weather/web-leptos/src/core/location.rs`
+- `examples/weather/web-leptos/src/core/mod.rs`
+- `examples/weather/web-leptos/src/core/secret.rs`
+- `examples/weather/web-leptos/src/core/time.rs`
+- `examples/weather/web-leptos/src/lib.rs`
+- `examples/weather/web-nextjs/src/app/layout.tsx`
+- `examples/weather/web-nextjs/src/app/page.tsx`
+- `examples/weather/web-nextjs/src/lib/core/provider.tsx`
+- `examples_support/api_server/fly.toml`
+- `lib.just`
+- `renovate.json`
+
+## Moved without other changes (73)
+
+- `crux_core/CHANGELOG.md -> docs/upstream/crux_core-CHANGELOG.md`
+- `crux_core/LICENSE -> everyrust_core/LICENSE`
+- `crux_core/src/bindgen.rs -> everyrust_core/src/bindgen.rs`
+- `crux_core/src/bridge/formats.rs -> everyrust_core/src/bridge/formats.rs`
+- `crux_core/src/bridge/registry.rs -> everyrust_core/src/bridge/registry.rs`
+- `crux_core/src/bridge/request_serde.rs -> everyrust_core/src/bridge/request_serde.rs`
+- `crux_core/src/capabilities/mod.rs -> everyrust_core/src/capabilities/mod.rs`
+- `crux_core/src/command/context.rs -> everyrust_core/src/command/context.rs`
+- `crux_core/src/command/executor.rs -> everyrust_core/src/command/executor.rs`
+- `crux_core/src/command/tests/async_effects.rs -> everyrust_core/src/command/tests/async_effects.rs`
+- `crux_core/src/command/tests/basic_effects.rs -> everyrust_core/src/command/tests/basic_effects.rs`
+- `crux_core/src/command/tests/cancellation.rs -> everyrust_core/src/command/tests/cancellation.rs`
+- `crux_core/src/command/tests/capability_api.rs -> everyrust_core/src/command/tests/capability_api.rs`
+- `crux_core/src/command/tests/combinators.rs -> everyrust_core/src/command/tests/combinators.rs`
+- `crux_core/src/command/tests/composition.rs -> everyrust_core/src/command/tests/composition.rs`
+- `crux_core/src/command/tests/executor.rs -> everyrust_core/src/command/tests/executor.rs`
+- `crux_core/src/command/tests/integration.rs -> everyrust_core/src/command/tests/integration.rs`
+- `crux_core/src/command/tests/mod.rs -> everyrust_core/src/command/tests/mod.rs`
+- `crux_core/src/core/request.rs -> everyrust_core/src/core/request.rs`
+- `crux_core/src/core/resolve.rs -> everyrust_core/src/core/resolve.rs`
+- `crux_core/src/effects/registry.rs -> everyrust_core/src/effects/registry.rs`
+- `crux_core/src/effects/registry/effect_id.rs -> everyrust_core/src/effects/registry/effect_id.rs`
+- `crux_core/src/effects/registry/storage.rs -> everyrust_core/src/effects/registry/storage.rs`
+- `crux_core/src/effects/routes/buffer.rs -> everyrust_core/src/effects/routes/buffer.rs`
+- `crux_core/src/effects/routes/mod.rs -> everyrust_core/src/effects/routes/mod.rs`
+- `crux_core/src/effects/routes/parked.rs -> everyrust_core/src/effects/routes/parked.rs`
+- `crux_core/src/effects/routes/serialized.rs -> everyrust_core/src/effects/routes/serialized.rs`
+- `crux_core/src/middleware/bridge.rs -> everyrust_core/src/middleware/bridge.rs`
+- `crux_core/src/middleware/effect_conversion.rs -> everyrust_core/src/middleware/effect_conversion.rs`
+- `crux_core/src/middleware/effect_handling.rs -> everyrust_core/src/middleware/effect_handling.rs`
+- `crux_core/src/middleware/mod.rs -> everyrust_core/src/middleware/mod.rs`
+- `crux_core/src/type_generation/mod.rs -> everyrust_core/src/type_generation/mod.rs`
+- `crux_core/typegen_extensions/csharp/Requests.cs -> everyrust_core/typegen_extensions/csharp/Requests.cs`
+- `crux_core/typegen_extensions/java/Requests.java -> everyrust_core/typegen_extensions/java/Requests.java`
+- `crux_core/typegen_extensions/kotlin/Requests.kt -> everyrust_core/typegen_extensions/kotlin/Requests.kt`
+- `crux_core/typegen_extensions/swift/Package.swift -> everyrust_core/typegen_extensions/swift/Package.swift`
+- `crux_core/typegen_extensions/swift/requests.swift -> everyrust_core/typegen_extensions/swift/requests.swift`
+- `crux_core/typegen_extensions/typescript/bincode/bincodeDeserializer.ts -> everyrust_core/typegen_extensions/typescript/bincode/bincodeDeserializer.ts`
+- `crux_core/typegen_extensions/typescript/bincode/bincodeSerializer.ts -> everyrust_core/typegen_extensions/typescript/bincode/bincodeSerializer.ts`
+- `crux_core/typegen_extensions/typescript/bincode/mod.ts -> everyrust_core/typegen_extensions/typescript/bincode/mod.ts`
+- `crux_core/typegen_extensions/typescript/package.json -> everyrust_core/typegen_extensions/typescript/package.json`
+- `crux_core/typegen_extensions/typescript/pnpm-lock.yaml -> everyrust_core/typegen_extensions/typescript/pnpm-lock.yaml`
+- `crux_core/typegen_extensions/typescript/serde/binaryDeserializer.ts -> everyrust_core/typegen_extensions/typescript/serde/binaryDeserializer.ts`
+- `crux_core/typegen_extensions/typescript/serde/binarySerializer.ts -> everyrust_core/typegen_extensions/typescript/serde/binarySerializer.ts`
+- `crux_core/typegen_extensions/typescript/serde/deserializer.ts -> everyrust_core/typegen_extensions/typescript/serde/deserializer.ts`
+- `crux_core/typegen_extensions/typescript/serde/mod.ts -> everyrust_core/typegen_extensions/typescript/serde/mod.ts`
+- `crux_core/typegen_extensions/typescript/serde/serializer.ts -> everyrust_core/typegen_extensions/typescript/serde/serializer.ts`
+- `crux_core/typegen_extensions/typescript/serde/types.ts -> everyrust_core/typegen_extensions/typescript/serde/types.ts`
+- `crux_core/typegen_extensions/typescript/tsconfig.json -> everyrust_core/typegen_extensions/typescript/tsconfig.json`
+- `crux_http/CHANGELOG.md -> docs/upstream/crux_http-CHANGELOG.md`
+- `crux_http/src/body.rs -> everyrust_http/src/body.rs`
+- `crux_http/src/expect.rs -> everyrust_http/src/expect.rs`
+- `crux_http/src/response/decode.rs -> everyrust_http/src/response/decode.rs`
+- `crux_http/src/response/mod.rs -> everyrust_http/src/response/mod.rs`
+- `crux_http/src/testing/fake_shell.rs -> everyrust_http/src/testing/fake_shell.rs`
+- `crux_kv/CHANGELOG.md -> docs/upstream/crux_kv-CHANGELOG.md`
+- `crux_kv/src/error.rs -> everyrust_kv/src/error.rs`
+- `crux_kv/src/protocol/value.rs -> everyrust_kv/src/protocol/value.rs`
+- `crux_macros/CHANGELOG.md -> docs/upstream/crux_macros-CHANGELOG.md`
+- `crux_macros/src/effect/mod.rs -> everyrust_macros/src/effect/mod.rs`
+- `crux_time/CHANGELOG.md -> docs/upstream/crux_time-CHANGELOG.md`
+- `crux_time/src/command.rs -> everyrust_time/src/command.rs`
+- `crux_time/src/protocol/chrono.rs -> everyrust_time/src/protocol/chrono.rs`
+- `crux_time/src/protocol/duration.rs -> everyrust_time/src/protocol/duration.rs`
+- `crux_time/src/protocol/instant.rs -> everyrust_time/src/protocol/instant.rs`
+- `docs/src/crux.png -> docs/src/crux-architecture.png`
+- `examples/counter-http/Android/app/src/androidTest/java/com/crux/examples/counter/http/ExampleInstrumentedTest.kt -> examples/counter-http/Android/app/src/androidTest/java/com/everyrust/examples/counter/http/ExampleInstrumentedTest.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/ui/theme/Color.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/ui/theme/Color.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/ui/theme/Theme.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/ui/theme/Theme.kt`
+- `examples/counter-http/Android/app/src/main/java/com/crux/examples/counter/http/ui/theme/Type.kt -> examples/counter-http/Android/app/src/main/java/com/everyrust/examples/counter/http/ui/theme/Type.kt`
+- `examples/counter-http/Android/app/src/test/java/com/crux/examples/counter/http/ExampleUnitTest.kt -> examples/counter-http/Android/app/src/test/java/com/everyrust/examples/counter/http/ExampleUnitTest.kt`
+- `examples/counter-http/Android/shared/src/androidTest/java/com/crux/examples/counter/shared/ExampleInstrumentedTest.kt -> examples/counter-http/Android/shared/src/androidTest/java/com/everyrust/examples/counter/shared/ExampleInstrumentedTest.kt`
+- `examples/counter-http/Android/shared/src/test/java/com/crux/examples/counter/shared/ExampleUnitTest.kt -> examples/counter-http/Android/shared/src/test/java/com/everyrust/examples/counter/shared/ExampleUnitTest.kt`
+
+## Removed (11)
+
+- `.github/workflows/pages.yaml`
+- `contrib/capabilities/README.md`
+- `docs/STABLE_REF`
+- `docs/VERSIONING.md`
+- `docs/crux_icon.svg`
+- `docs/crux_logo.svg`
+- `docs/src/images/RB_Screen_Logos_Artwork-02.svg`
+- `docs/src/images/crux_logo.svg`
+- `docs/src/images/zulip-icon-circle.svg`
+- `docs/theme/head.hbs`
+- `release.md`

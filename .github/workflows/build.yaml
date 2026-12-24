@@ -1,0 +1,76 @@
+name: build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTFLAGS: "-D warnings"
+  RUST_BACKTRACE: short
+  NEXTEST_PROFILE: ci
+  CI: 1
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: "sccache"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Remove rust-toolchain.toml
+        shell: bash
+        run: |
+          # so we don't add tooling for all targets
+          rm rust-toolchain.toml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+
+      - name: Run sccache-cache
+        uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Lints
+        shell: bash
+        run: |
+          cargo fmt --all --check
+          cargo clippy --all-targets -- --no-deps -Dclippy::pedantic -Dclippy::nursery -Dwarnings
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - name: Build everyrust
+        shell: bash
+        run: cargo build --workspace
+
+      - name: Install nextest
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl -LsSf https://get.nexte.st/0.9/linux | tar zxf - -C ${CARGO_HOME:-~/.cargo}/bin
+
+      - name: Tests
+        shell: bash
+        run: |
+          cargo nextest run --all-features
+          cargo test --doc --all-features
+
+      - name: Tests (everyrust_http with http-types compat feature)
+        shell: bash
+        run: |
+          cargo nextest run -p everyrust_http --features everyrust_http/http-types
+          cargo test --doc -p everyrust_http --features everyrust_http/http-types
+
+      - name: Check everyrust_http for wasm32-unknown-unknown
+        shell: bash
+        run: cargo check -p everyrust_http --target wasm32-unknown-unknown

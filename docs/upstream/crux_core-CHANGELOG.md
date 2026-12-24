@@ -1,0 +1,654 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.20.0](https://github.com/redbadger/crux/compare/crux_core-v0.19.0...crux_core-v0.20.0) - 2026-08-06
+
+### 💥 Breaking Changes
+
+- **`crux_core::effects::EffectId` is renamed to `ParkedEffectId`.** There were two public
+  types called `EffectId`, and they are not interchangeable:
+
+  | | `crux_core::bridge::EffectId` | was `crux_core::effects::EffectId<T>` |
+  | --- | --- | --- |
+  | Shape | `pub struct EffectId(pub u32)` | opaque `u64`, phantom-typed by `Op::Output` |
+  | Contents | a slab index | slab index **and** generation |
+  | Used by | every shell, on the serialized lane | the `Parked` lane only |
+
+  A shell wiring up both lanes needs both in scope, so one of them has to be aliased —
+  as `crux_core`'s own routing test had to do. The `Parked` one is renamed because it is
+  the newer of the two (0.19.0), is used by no example, and reaches only the handful of
+  people using a custom FFI lane; `EffectId` stays the name of the id in `Request`, which
+  every integration already writes as `EffectId(id)`.
+
+  If you resolve a parked request, rename the type at your call site — the API is
+  otherwise unchanged:
+
+  ```rust
+  // before
+  use crux_core::effects::EffectId;
+  camera.resolve(EffectId::from_raw(id), output)?;
+
+  // after
+  use crux_core::effects::ParkedEffectId;
+  camera.resolve(ParkedEffectId::from_raw(id), output)?;
+  ```
+
+  Nothing crosses the FFI differently: `bridge::EffectId` is `#[serde(transparent)]` and
+  `#[facet(transparent)]`, so generated Swift, Kotlin, TypeScript and C# see a plain
+  `u32` and are unaffected by either name.
+
+### 🐛 Bug Fixes
+
+- **A resolved request's `EffectId` is no longer handed to a later request.** Ids were
+  slab indices, and the slab reused an index as soon as its request completed. If a shell
+  resolved an id twice — a retry, a race, a bug — the second resolve landed on whichever
+  unrelated request had inherited the slot. When the two outputs happened to deserialize
+  compatibly, which two HTTP requests generally do, it succeeded silently and delivered
+  one request's response to another.
+
+  Ids are now issued in ascending order and not reused, so resolving a completed request
+  is a lookup miss:
+
+  ```
+  Err(BridgeError::ProcessResponse(ResolveError::NotFound(id)))
+  ```
+
+  Nothing changes for a shell that resolves each request once. The counter wraps after
+  `u32::MAX` requests and steps over any id still outstanding, so a live request cannot
+  be displaced even then. `EffectId` is unchanged on the wire — still a transparent
+  `u32` — so no generated types or shell code are affected.
+
+  This also removes the `EffectId overflow` panic: ids are `u32` by construction rather
+  than a `usize` slab index narrowed on the way out.
+
+- **Fire-and-forget requests no longer accumulate in the bridge registry.** Every effect
+  was registered so that the shell could resolve it later, but a fire-and-forget request
+  — `Render`, most of all — has no continuation and is never resolved, and only a resolve
+  removed an entry. So each one occupied a registry slot for the life of the process:
+  five `Trigger` events in a row produced render ids `[0, 1, 2, 3, 4]`, never reusing a
+  slot, because none was ever freed. An app rendering ten times a second leaked roughly a
+  megabyte a day.
+
+  Such a request now takes an id, as before, but stores nothing.
+
+  The observable difference is the error from resolving one. It used to report
+
+  ```
+  Attempted to resolve a request that is not expected to be resolved.
+  ```
+
+  and now reports
+
+  ```
+  Request with id 0 not found.
+  ```
+
+  `ResolveError::Never` is therefore no longer reachable through the bridge; it remains
+  in the enum, and is still produced by the `Core` API. Only a shell resolving an id it
+  was never meant to resolve sees either message.
+
+  Streaming requests still hold their entry after the stream ends — the registry is not
+  told when a `Many` finishes. That needs `ResolveSerialized` to report completion, and
+  is left for its own change.
+
+### ⚙️ Miscellaneous Tasks
+
+- **Now requires `facet_generate` 0.19 and `facet` 0.46.5** (were 0.17 and 0.44), under
+  the `facet_typegen` feature. This is what the release is for: 0.19.0 requires
+  `facet_generate ^0.17`, so a project wanting a newer `facet_generate` of its own would
+  resolve two incompatible copies of it in one tree. The upgrade itself needed no source
+  changes, and generated Swift, Kotlin, C# and TypeScript are byte-for-byte unchanged.
+
+  Note that `facet` is pinned exactly (`=0.46.5`), because `facet_generate` 0.19 pins it
+  too. Anything else in your tree that depends on `facet` has to agree, or you get two
+  `facet_core` versions and a confusing `Facet<'_> is not satisfied` error rather than a
+  version conflict.
+- The `crux_platform` reference is gone from the README; the crate is deprecated and no
+  longer part of Crux.
+
+### 📝 Documentation
+
+- **The "Integrating with a Shell" section of the crate docs has been rewritten.** It
+  described a UniFFI workflow — `uniffi_macros::include_scaffolding!`, a hand-written
+  `.udl` file, `lazy_static!`, `Core::new::<Capabilities>()` and the `Bridge` methods
+  deprecated in 0.17.0 — none of which is how you integrate a Crux core any more. It now
+  shows the `Bridge`'s `update`/`resolve`/`view` methods wrapped for BoltFFI, matching
+  `examples/counter`. The example was `rust,ignore`, which is how it rotted; it is now a
+  compiled doctest.
+- The same section of the README is updated to match, along with the `App::update`
+  signature (which lost its `caps` argument several releases ago) and the docs on
+  `App::Effect` (which still pointed at the removed `Effect` derive macro rather than
+  `#[effect]`).
+- Dependency updates, and `categories` added to the crate metadata for crates.io.
+
+## [0.19.0](https://github.com/redbadger/crux/compare/crux_core-v0.18.0...crux_core-v0.19.0) - 2026-06-08
+
+### 🚀 Features
+
+- **Effect Routing** ([#514](https://github.com/redbadger/crux/pull/514)): A new
+  `EffectRouter` type replaces effect middleware, enabling type-based, per-effect dispatching
+  without requiring every effect to pass through the serialisation bridge. You implement the
+  `Routes<App>` trait to wire up one or more *lanes*, then wrap your `Core` with
+  `EffectRouter::new`. Three built-in lane types are provided:
+  - `Serialized` — the standard serialised FFI lane, equivalent to the existing bridge
+  - `Parked` — parks requests by `EffectId` for effects that are awkward to serialise
+    (e.g. opaque pointer handles passed across the FFI boundary)
+  - `Buffer` — accumulates requests in a buffer for synchronous drain-and-handle; useful
+    in tests and for in-process Rust handlers
+
+  Follow-up effects produced when a request is resolved are automatically re-routed through
+  the same closure, keeping routing policy consistent across the full effect chain. A new
+  `counter-routing` example demonstrates the API end-to-end, including a `Random` effect
+  handled entirely in Rust without crossing the FFI boundary.
+
+### ⚠️ Breaking Changes
+
+- **BoltFFI replaces UniFFI for FFI binding generation**: All examples and shell
+  templates have been migrated from UniFFI to [BoltFFI](https://www.boltffi.dev/).
+  If you are currently generating cross-language FFI bindings with UniFFI, you will
+  need to migrate:
+  1. Install the CLI: `cargo install boltffi_cli`
+  2. Add a `boltffi.toml` to your shared crate describing your targets
+  3. Replace your `uniffi-bindgen` calls with `boltffi pack <target>` (e.g.
+     `boltffi pack apple`, `boltffi pack android`, `boltffi pack wasm`)
+
+  App-type generation (Swift/Kotlin/TypeScript structs for `Event`, `ViewModel`,
+  etc.) remains a separate step via `cargo run --bin codegen --features facet_typegen`.
+
+- **`cli` feature and `crux_core::cli` removed**: The `cli` feature (which
+  re-exported `crux_cli`) is no longer available. The `crux_cli` crate itself
+  has been removed from the workspace. Use BoltFFI for binding generation and
+  `facet_typegen` for type generation instead.
+
+- **Rustdoc-based type generation removed**: The `crux codegen` command (which
+  used rustdoc JSON to derive types) has been removed along with `crux_cli`. The
+  facet-based typegen (`facet_typegen` feature) remains the supported path.
+
+### ⚠️ Deprecated
+
+- **UniFFI compatibility bindgen**: `crux_core::bindgen` and the `bindgen` /
+  `uniffi_compat_bindgen` features are deprecated. Kotlin bindgen functionality
+  has been moved from `crux_cli` into `crux_core` behind these features solely as
+  a migration aid. Use `boltffi pack android` instead.
+
+### ⚙️ Miscellaneous Tasks
+
+- Internal clippy nursery improvements.
+- Dependency updates.
+
+## [0.18.0](https://github.com/redbadger/crux/compare/crux_core-v0.17.0...crux_core-v0.18.0) - 2026-05-07
+
+### 🚀 Features
+
+- **Fluent effect test assertions**: The `#[effect]` macro (from `crux_macros`) now generates a
+  `<Effect>TestExt` trait on `Command<Effect, Event>` with fluent, chainable assertion and
+  resolution methods per effect variant:
+  - `expect_<effect>(&mut self) -> &mut Self` — assert the next effect is of this type and chain
+  - `expect_<effect>_with(&mut self, |op| ...) -> &mut Self` — assert and inspect the operation
+  - `expect_only_<effect>(&mut self)` — assert this is the only remaining effect or event
+  - `expect_only_<effect>_with(&mut self, |op| ...)` — assert, inspect, and assert done
+  - `resolve_<effect>(&mut self, |op| output) -> &mut Self` — assert, resolve, and chain
+  - `then_event(&mut self, |ev| ...) -> &mut Self` — assert and inspect the next event
+
+  These helpers are compiled in only when the `testing` feature is enabled on `crux_core`.
+
+- **C# typegen on `facet_generate` backend**: `CodeGenerator::csharp(&Config)` is now available
+  on the `facet_generate` typegen backend, producing an MSBuild project targeting `net10.0` with
+  a `CommunityToolkit.Mvvm` base reference and a Bincode serialization runtime.
+
+### ⚠️ Breaking Changes
+
+- **`testing` feature required for cross-crate test helpers**: Testing helpers are now gated
+  behind the `testing` feature flag. If your integration tests (`tests/*.rs`) call `crux_core`
+  test helpers or use the generated `<Effect>TestExt` trait, add `features = ["testing"]` to
+  your `crux_core` dev-dependency:
+  ```toml
+  [dev-dependencies]
+  crux_core = { version = "0.18.0", features = ["testing"] }
+  ```
+
+- **`facet_generate` 0.17 — remove `.add_runtimes()`**: Runtime installation is now handled
+  automatically. Remove `.add_runtimes()` from any `Config::builder(...)` chain in your
+  `codegen.rs`. The `typegen.swift`, `typegen.kotlin`, `typegen.typescript`, and `typegen.csharp`
+  call sites are unchanged.
+
+- **`typegen_extensions/` no longer read from disk**: Templates for the `serde` typegen backend
+  are now embedded in the library at compile time, enabling codegen in sandboxed builds (e.g.
+  Bazel). Any `typegen_extensions/` directory placed next to your `build.rs` to override
+  templates is no longer honored.
+
+### ⚙️ Miscellaneous Tasks
+
+- Updated to `facet_generate` 0.17.
+- Dependency updates.
+
+## [0.17.0](https://github.com/redbadger/crux/compare/crux_core-v0.16.2...crux_core-v0.17.0) - 2026-03-20
+
+### 🚀 Features
+
+**This is a breaking release.**
+
+#### Major Breaking Changes:
+
+- **Removed Capability API**: The legacy Capability trait and all related machinery has been removed. Apps must now use the `Command` API exclusively.
+- **Bridge API Changes**: Merged `Bridge` and `BridgeWithSerializer` into a single `Bridge` type with unified serialization support. Several methods have been deprecated:
+  - `process_event(&self, event: &[u8]) -> Result<Vec<u8>, BridgeError>` → Use `update(&self, event: &[u8], requests_out: &mut Vec<u8>) -> Result<(), BridgeError>`
+  - `handle_response(&self, id: u32, output: &[u8]) -> Result<Vec<u8>, BridgeError>` → Use `resolve(&self, id: u32, output: &[u8], requests_out: &mut Vec<u8>) -> Result<(), BridgeError>`
+  - `view(&self) -> Result<Vec<u8>, BridgeError>` → Use `view(&self, view_out: &mut Vec<u8>) -> Result<(), BridgeError>`
+- **Effect Middleware**: Enhanced effect middleware support with proper handling of stream requests and multiple resolutions.
+- **`Core::new_with`**: Support passing `App` and `Model` objects to construct the `Core`, instead of requiring `Default` implementations. The `App` trait no longer requires `Default`, and `App::Model` no longer requires `Default`. `Core::new()` and `Core::default()` still require both bounds. ([#488](https://github.com/redbadger/crux/pull/488))
+- **Expose `AbortHandle`**: `AbortHandle` is now re-exported from `crux_core::command` for use in cancelling spawned command tasks. ([#498](https://github.com/redbadger/crux/pull/498))
+
+#### New Features:
+
+- **Unified Bridge**: Simplified bridge interface with better error handling and serialization support.
+- **Enhanced Command Testing**: Comprehensive new testing API for commands:
+  - `take_effects<P>(&mut self, predicate: P) -> VecDeque<Effect>` - Extract effects matching a predicate from `Update`, leaving non-matching effects
+  - `take_effects_partitioned_by<P>(&mut self, predicate: P) -> (VecDeque<Effect>, VecDeque<Effect>)` - Split all effects into matching and non-matching groups
+  - `expect_effect(&mut self) -> Effect` - Assert command has at least one effect and return it
+  - `expect_one_effect(&mut self) -> Effect` - Assert command has exactly one effect and return it (improved error messages)
+  - `expect_event(&mut self) -> Event` - Assert command has at least one event and return it  
+  - `expect_one_event(&mut self) -> Event` - Assert command has exactly one event and return it (improved error messages)
+  - `expect_no_effects(&mut self)` - Assert command has no effects
+  - `expect_no_events(&mut self)` - Assert command has no events
+  - `expect_done(&mut self)` - Assert command is complete (no effects or events)
+  - **Deprecated**: `AppTester` is now deprecated in favor of direct Command API testing
+- **Improved Effect Middleware**: Better support for streaming responses and request/response splitting.
+- **CLI Improvements**: Breaking changes to `crux_cli` bindgen arguments - `--kotlin` and `--swift` now accept optional output directories and at least one bindgen language is required.
+
+#### Developer Experience:
+
+- **Kotlin Support**: Added support for generating idiomatic Kotlin bindings with exhaustive `when` statements for enums.
+- **C# Typegen Support**: Added C# code generation support to the older `serde_generate` typegen backend. C# support for the newer `facet_generate` backend is planned for 0.18.
+- **Facet Integration**: Updated to work with `facet_generate` 0.15 and `facet` 0.31.
+- **Documentation**: Aligned deprecation messages and improved example apps.
+
+### 🐛 Bug Fixes
+
+- **Middleware: prevent stack overflow on synchronous resolve**: Replaced the trampoline-based approach with a new `EffectResolver` API. Middleware must now dispatch work asynchronously — calling `EffectResolver::resolve()` synchronously inside `try_process_effect` will panic. This prevents stack overflows when middleware resolves effects on the same call stack. ([#493](https://github.com/redbadger/crux/issues/492))
+- **Middleware: thread ID guard for WASM compatibility**: Use thread ID check instead of thread-local storage to prevent false panics from fast async resolvers on the same thread (e.g. `spawn_local` on WASM). ([#497](https://github.com/redbadger/crux/pull/497))
+
+### ⚠️ Breaking Changes
+
+- **`EffectMiddleware` trait redesigned**: The trait is now `EffectMiddleware: Send + Sync` (no longer generic over `Effect`). The method `try_process_effect_with` has been replaced by `try_process_effect(&self, operation: Self::Op, resolver: EffectResolver<...>)`. The framework now extracts the operation from the effect before calling the middleware.
+- **`App` trait**: `App` no longer requires `Default`, and `App::Model` no longer requires `Default`. If you relied on these bounds, use `Core::new()` (which still requires them) or switch to `Core::new_with(app, model)`.
+- **Removed `erased_serde` dependency**: The bridge no longer uses `erased_serde`. The `FfiFormat` concept has been unified and `ResolveSerialized` is now generic over it, allowing generic deserialization without type erasure. Custom `Deserializer` support (e.g. `serde_json::Value`) has been removed in favor of bytes only.
+
+### ⚙️ Miscellaneous Tasks
+
+- Update to `facet_generate` 0.15, `facet` 0.31, and other Rust dependencies.
+- Relax version requirements for better compatibility.
+- Fix for new lint introduced in Rust 1.93.
+- Update Rust dependencies.
+
+## [0.16.2](https://github.com/redbadger/crux/compare/crux_core-v0.16.1...crux_core-v0.16.2) - 2025-12-15
+
+### 🐛 Bug Fixes
+
+- Fixes [an issue](https://github.com/redbadger/crux/issues/464) where Facet attributes were not being copied onto the Effect FFI enum.
+
+## [0.16.1](https://github.com/redbadger/crux/compare/crux_core-v0.16.0...crux_core-v0.16.1) - 2025-09-01
+
+### 🚀 Features
+
+- adds support for generating foreign types in Kotlin. The generated code is idiomatic and clean (and passes `ktlint` checks). Using Kotlin instead of Java can be more ergonomic with, for example, exhaustive `when` statements for enums.
+- crux_core/command: Keep Command pending if a context is alive [#423](https://github.com/redbadger/crux/pull/423)
+- impl Clone for RequestHandle to allow streaming responses from middleware [#424](https://github.com/redbadger/crux/pull/424)
+- crux_core/command: Clear spawn_queue when a command is aborted [#425](https://github.com/redbadger/crux/pull/425)
+- Updated Android projects in examples. Includes newer dependencies and updating gradle files in `counter-next` to Kotlin.
+
+## [0.16.0](https://github.com/redbadger/crux/compare/crux_core-v0.15.0...crux_core-v0.16.0) - 2025-07-31
+
+### 🚀 Features
+
+#### Highlights:
+* Effect middleware - https://github.com/redbadger/crux/pull/368
+* Request handle and splitting - https://github.com/redbadger/crux/pull/376
+* `then_notify` and `NotifyBuilder` - https://github.com/redbadger/crux/pull/380
+* A new Weather example (iOS only for now)
+* The Capability API is now deprecated - https://github.com/redbadger/crux/pull/402
+* Relaxed Serialize bound in Core - https://github.com/redbadger/crux/pull/413 + https://github.com/redbadger/crux/pull/414
+* Adds support for facet-based typegen, with module support in Swift, Java and TypeScript.
+For and example on how to use facet-based typegen, see the [`crux_counter` example](https://github.com/redbadger/crux/tree/master/examples/counter-next) and the [`facet-generate` crate](https://github.com/redbadger/facet-generate). Proper documentation is coming soon.
+
+#### More details:
+- *(crux_core)* Request::split() into a tuple of operation and handle
+- *(crux_core)* Introduce Resolvable trait, and make `RequestHandle` public
+- *(crux_core)* Add `then_notify` and `build` methods to `*Builder`
+- *(crux_core)* Facet-based typegen frontend
+- *(crux_macros)* Be explicit in effect macro about typegen kind
+- *(crux_core)* Facet typegen with module support
+
+### 🐛 Bug Fixes
+
+- *(crux_cli)* Remove need for env::set_var as unsafe in 2024 edition
+- *(crux_core)* Pass facet-typegen feature through core to macros
+- *(crux)* Fix tests for all feature combinations
+
+## [0.15.0](https://github.com/redbadger/crux/compare/crux_core-v0.14.0...crux_core-v0.15.0) - 2025-05-27
+
+This is a breaking change, due to additional information being reported for `TypeGen` errors.
+
+### Other
+
+- Add `#[track_caller]` to `resolve_to_event_then_update`
+- remove need for nightly on new typegen
+- clippy pedantic
+
+## [0.14.0](https://github.com/redbadger/crux/compare/crux_core-v0.13.1...crux_core-v0.14.0) - 2025-04-09
+
+### Breaking Change
+
+The `effect!` function macro has been replaced with an `#[effect]` attribute proc macro.
+
+It also expects you to opt into foreign type generation using `#[effect(typegen)]` attribute on your Effect enum.
+
+This is to allow the macro to be used in applications that either have a Rust shell, don't use the builtin typegen _or_  use the new typegen (from #217) by using `#[effect]` (without any arguments).
+
+e.g. with typegen:
+
+```rust
+#[effect(typegen)]
+pub enum Effect {
+    Render(RenderOperation),
+    Http(HttpRequest),
+    ServerSentEvents(SseRequest)
+}
+```
+
+or, without typegen:
+
+```rust
+#[effect]
+pub enum Effect {
+    Render(RenderOperation),
+    Http(HttpRequest),
+    ServerSentEvents(SseRequest)
+}
+```
+
+### Added
+
+- *(macros)* [**breaking**] effect! macro is now #[effect] attribute macro
+
+### Other
+
+- clippy and doc warnings
+
+## [0.13.1](https://github.com/redbadger/crux/compare/crux_core-v0.13.0...crux_core-v0.13.1) - 2025-04-08
+
+Patch release to update dependency on `crux_macros` to 0.5.0
+
+## [0.13.0](https://github.com/redbadger/crux/compare/crux_core-v0.12.2...crux_core-v0.13.0) - 2025-04-08
+
+### Breaking Changes
+
+`Command::notify_shell()` now returns a `NotificationBuilder` rather than a `Command` so that it can be used in sync _and_ async contexts. See [#338](https://github.com/redbadger/crux/pull/338).
+
+### Other Changes
+
+There is a new [`effect!`](https://docs.rs/crux_macros/latest/crux_macros/macro.effect.html) macro that improves the ergonomics of writing Crux apps significantly. Instead of creating a `Capabilities` struct and applying the `Effect` and `Export` derive macros, you can just wrap an Effect enum with the `effect!` macro and specify the unit type `()` as the `Capabilities` associated type (which will be deprecated soon) on your `App` trait implementation.
+
+A bug was fixed in the Command executor which caused some tasks to stall under rare circumstances. See [#339](https://github.com/redbadger/crux/pull/339) for more details.
+
+### Changes
+
+- fix doc tests
+- Adapt docs to Command API being default
+- NotificationBuilder
+- Fix an executor bug
+- add note about capabilities deprecation in guide
+- improve effect macros and docs
+- typos
+- register effects through register_app
+- move register_types from Capability to Operation, remove caps! macro
+
+## [0.12.2](https://github.com/redbadger/crux/compare/crux_core-v0.12.1...crux_core-v0.12.2) - 2025-03-21
+
+Patch release, no API changes.
+
+- Fixes a bug in the command runtime, where it was possible, under certain circumstances, to cause a panic by polling a future that had already completed.
+
+## [0.12.1](https://github.com/redbadger/crux/compare/crux_core-v0.12.0...crux_core-v0.12.1) - 2025-03-17
+
+This is a maintenance release (minor non-breaking changes and dependency updates).
+
+Note: For iOS shells, we have fixed a bug in the documentation that didn't account correctly for release builds.
+You may need to update your build rules accordingly.
+Please see the use of `${Configuration}` in the
+[documentation](https://redbadger.github.io/crux/latest_master/getting_started/iOS/with_xcodegen.html#generate-the-xcode-project-for-our-ios-app).
+
+### Other
+
+- rust deps
+- use SystemTime in crux_time API
+- update doc for Core::new()
+- add track_caller to test helpers
+
+## [0.12.0](https://github.com/redbadger/crux/compare/crux_core-v0.11.3...crux_core-v0.12.0) - 2025-02-18
+
+***Note this is a breaking change!***
+
+The 3 bridge functions now return a Result instead of panicking.
+The error type is [`BridgeError`](https://docs.rs/crux_core/latest/crux_core/bridge/enum.BridgeError.html),
+which is a custom error type that can be used to
+handle errors that occur with serialization and deserialization of messages,
+as well as other errors that may occur during message processing.
+
+All the [examples](https://github.com/redbadger/crux/tree/master/examples)
+have been updated to use the new error handling as well as the recent `Command` API.
+
+### Other
+
+- Introduce error handling in the bridge
+- Add tests for various ways of abusing the bridge
+- Better error messages and testing to_string on BridgeError
+- update testing page in book to reflect changes
+- More readable resolve
+- Fix up counter
+- Update dependencies
+
+## [0.11.3](https://github.com/redbadger/crux/compare/crux_core-v0.11.2...crux_core-v0.11.3) - 2025-02-03
+
+This is an API compatible release.
+
+Fixes a bug in `Command::and` that could cause a stack overflow when chaining many commands together.
+see [#315](https://github.com/redbadger/crux/pull/315)
+
+### Other
+
+- Merge pull request [#311](https://github.com/redbadger/crux/pull/311) from redbadger/command-docs
+- crux_core command docs
+- crux_core readme
+
+## [0.11.2](https://github.com/redbadger/crux/compare/crux_core-v0.11.1...crux_core-v0.11.2) - 2025-01-27
+
+### Other
+
+- Make the SSE capability in counter example universal (usable in sync and async context)  [#310](https://github.com/redbadger/crux/pull/310)
+- add `#[must_use]` to `Command`
+- Make CommandContext a public type
+- add from/into helpers to Command
+
+## [0.11.1](https://github.com/redbadger/crux/compare/crux_core-v0.11.0...crux_core-v0.11.1) - 2025-01-22
+
+### Other
+
+- Allow .map on Request and Stream builders
+- update examples
+
+## [0.11.0](https://github.com/redbadger/crux/compare/crux_core-v0.10.1...crux_core-v0.11.0) - 2025-01-21
+
+_This release is a breaking change._
+
+### Changes
+
+The `App` trait has changed to support the new `Command` API. This will break every app,
+but migration is straight-forward. Please see the
+[Migration Guide](https://redbadger.github.io/crux/guide/effects.html#migrating-from-previous-versions-of-crux)
+
+
+## [0.10.1](https://github.com/redbadger/crux/compare/crux_core-v0.10.0...crux_core-v0.10.1) - 2025-01-07
+
+### Other
+
+- [drop model to avoid deadlock](https://github.com/redbadger/crux/pull/287)
+
+## [0.10.0](https://github.com/redbadger/crux/compare/crux_core-v0.9.1...crux_core-v0.10.0) - 2024-10-23
+
+Several additional methods to help with testing Crux apps:
+
+- Adds a `Clone` bound on  the `Operation` trait so that we can examine the operation and still resolve
+  its owning request later on — this is a breaking change.
+- Adds a `take_effects` method on `Update` to allow you to take effects off the Update that match the predicate
+- Adds a `take_effects_partitioned_by` method on `Update` to allow you to take effects off the Update
+  that match the predicate and also the remaining effects that don't match
+
+## [0.9.1](https://github.com/redbadger/crux/compare/crux_core-v0.9.0...crux_core-v0.9.1) - 2024-10-21
+
+- Fixes a memory leak that affects tasks that contain futures, see https://github.com/redbadger/crux/issues/268.
+  This only affects tasks that contain futures, and only when the task is dropped before the future completes.
+
+## [0.9.0](https://github.com/redbadger/crux/compare/crux_core-v0.8.1...crux_core-v0.9.0) - 2024-08-13
+
+### Other
+- merge 0.8.1 to master
+
+## [0.8.1](https://github.com/redbadger/crux/compare/crux_core-v0.8.0...crux_core-v0.8.1) - 2024-08-12
+
+### Bug fixes
+- Fix a crash when dropping the core caused by the drop order interacting with async channels
+
+## [0.8.0](https://github.com/redbadger/crux/compare/crux_core-v0.7.6...crux_core-v0.8.0) - 2024-05-21
+
+Note: this is a breaking change release.
+
+There are 2 main changes, both of which are breaking.
+
+1. Simplify construction of capabilities, so they don't require the app type.
+   The `Effect` derive macro no longer requires the name of the type that
+   implements the `App` trait in situations where its name is not also `App`.
+   This simplifies user code. See https://github.com/redbadger/crux/pull/241 for
+   more details.
+
+2. Requests now use `EffectId(u32)` instead of `Uuid`. This is the `id` that is
+   used to identify the effect in the effect registry in order to match
+   responses from the shell with their initial request. Ids are serialized as a
+   plain integer of type `u32` and they can be reused as effects are resolved.
+   See https://github.com/redbadger/crux/pull/238 for more details.
+
+### Other
+
+- update docs, comments and book
+- Remove remaining mentions of the app attribute for Effect macro
+- Make WithContext generic over Event, not App, enabling App types to be generic
+- registry now slab allocated with u32
+- add Clone impl for ComposeContext
+
+## [0.7.6](https://github.com/redbadger/crux/compare/crux_core-v0.7.5...crux_core-v0.7.6) - 2024-05-15
+
+### Other
+
+- remove unused deps
+
+## [0.7.5](https://github.com/redbadger/crux/compare/crux_core-v0.7.4...crux_core-v0.7.5) - 2024-05-14
+
+This is a minor maintenance release, with the most interesting change being a
+relaxation of the `Fn` trait bound to `FnOnce`/`FnMut` in capability event
+callbacks. (see https://github.com/redbadger/crux/pull/229 for more info)
+
+### Other
+
+- deps
+- remove Copy ound from map_event
+- relax vaious func traits from Fn to FnOnce
+- deps
+- update all deps and dioxus examples
+- typos
+- Proof-read internals docs
+- Convert bridges docs to anchors
+- Convert runtime docs to anchors
+
+## [0.7.4](https://github.com/redbadger/crux/compare/crux_core-v0.7.3...crux_core-v0.7.4) - 2024-03-24
+
+### Other
+
+- deps
+- make http error a struct variant
+- rust deps
+- update counter example to new crux_http, WIP
+- update examples to latest crux
+
+## [0.7.3](https://github.com/redbadger/crux/compare/crux_core-v0.7.2...crux_core-v0.7.3) - 2024-02-02
+
+### Changes
+
+- Allow bring-your-own serializer/deserializer for the `Bridge`. This is not a
+  breaking change as the existing bridge interface is the same. We have
+  introduced a new `BridgeWithSerializer`, where you can plug in your own
+  serialization format (e.g. JSON), but be aware that you'll have to provide
+  your own serialization/deserialization shell-side code (in
+  TypeScript/Swift/Kotlin).
+
+- Re-exports `crux_macros` as `crux_core::macros` in order to help keep the
+  version of macros in sync with the core. Prefer importing macros as
+  `crux_core::macros`, rather than `crux_macros`
+
+## [0.7.2](https://github.com/redbadger/crux/compare/crux_core-v0.7.1...crux_core-v0.7.2) - 2024-01-26
+
+### Fixed
+
+- fix clippy lints
+
+### Other
+
+- Introduce a Compose capability which allows composition of other capabilities
+- Introduce `Never` type for capabilities that don't request effects
+- Effect derive macro now allows skipping variants (to support `Never`
+  operations)
+- Make render capability is now Clone to support composition
+- remove uuid unused wasm-bindgen feature flag
+
+## [0.7.1](https://github.com/redbadger/crux/compare/crux_core-v0.7.0...crux_core-v0.7.1) - 2024-01-11
+
+### Other
+
+- update deps for Rust, Web, iOS and Android
+- update examples to crux_core 0.7
+
+## [0.7.0](https://github.com/redbadger/crux/compare/crux_core-v0.6.5...crux_core-v0.7.0) - 2023-12-03
+
+### Fixed
+
+- fix doc tests
+
+### Other
+
+- improve typegen error handling
+
+## [0.6.5](https://github.com/redbadger/crux/compare/crux_core-v0.6.4...crux_core-v0.6.5) - 2023-11-29
+
+### Other
+
+- root deps
+- rustfmt
+- full error message
+
+## [0.6.4](https://github.com/redbadger/crux/compare/crux_core-v0.6.3...crux_core-v0.6.4) - 2023-10-25
+
+### Other
+
+- update deps
+- update leptos examples to remove Scope
+- deps + tweaks
+- avoid unnecessary coercion
+- Remove existing generated java files before generating the new set
+- deps
+- deps

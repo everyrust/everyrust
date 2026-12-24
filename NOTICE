@@ -1,0 +1,18 @@
+Everyrust
+
+This product is a modified version of Crux
+(https://github.com/redbadger/crux), release crux_core-v0.20.0,
+commit a3d1256ecad6a43fbb6abc45b97124e920f72b4f.
+
+Crux is Copyright 2022 Red Badger Consulting Limited and is licensed under the
+Apache License, Version 2.0. See the LICENSE file.
+
+Changes made by the Everyrust contributors, starting December 2026:
+
+- Crates, packages, paths and text renamed from "crux" to "everyrust".
+- Crux and sponsor logos, the documentation website workflow and its analytics
+  script, and the release process documents removed.
+- README, contributing guide and other project documents rewritten.
+
+docs/upstream/MODIFIED_FILES.md lists every file that was changed, moved or
+removed in the initial import. The original changelogs are in docs/upstream.

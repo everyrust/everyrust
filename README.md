@@ -1,0 +1,44 @@
+# Everyrust
+
+**Rust for every screen.**
+
+Everyrust is an early-stage framework for building cross-platform apps in Rust.
+The goal is to write both the app logic and the UI in Rust, and have the UI
+rendered with each platform's own native components: SwiftUI on Apple platforms,
+Jetpack Compose on Android, and HTML on the web.
+
+> [!NOTE]
+> The Rust UI layer does not exist yet. Today this repository is a renamed copy
+> of [Crux](https://github.com/redbadger/crux) 0.20.0: a shared Rust core, with
+> the UI for each platform still written by hand. Nothing is published to
+> crates.io.
+
+## Crates
+
+| Crate              | What it does                                                    |
+| ------------------ | --------------------------------------------------------------- |
+| `everyrust_core`   | Runtime, commands and effects, FFI bridge, type generation      |
+| `everyrust_macros` | The `#[effect]` macro                                           |
+| `everyrust_http`   | HTTP capability                                                 |
+| `everyrust_kv`     | Key-value store capability                                      |
+| `everyrust_time`   | Time capability                                                 |
+
+## Build and test
+
+```sh
+cargo build --workspace
+cargo test --workspace --all-features
+```
+
+The [examples](./examples) are separate workspaces. Their native shells need the
+matching platform tools, such as Xcode or the Android SDK. The book is in
+[docs/src](./docs/src).
+
+## Credit and license
+
+Everyrust is a fork of [Crux](https://github.com/redbadger/crux), created by
+[Red Badger](https://red-badger.com/) and the Crux contributors. It is an
+independent project, and is not affiliated with or endorsed by Red Badger.
+
+Licensed under the [Apache License 2.0](./LICENSE). See [NOTICE](./NOTICE) for
+the origin of the code and what was changed.
