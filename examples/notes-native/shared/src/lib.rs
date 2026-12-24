@@ -33,6 +33,7 @@ pub enum Event {
     IdeaPressed(u32),
     IdeaReceived(u32, http::Result<Response<String>>),
     FilterChanged(String),
+    ShufflePressed,
     InternetToggled(bool),
     SeasonChosen(usize),
     AgreeChanged(bool),
@@ -83,6 +84,8 @@ pub struct Model {
     open: Option<u32>,
     idea: Idea,
     filter: String,
+    /// How often the pictures were shuffled.
+    shuffles: u32,
     demo: Demo,
     demo_before_reset: Demo,
     /// When the app started.
@@ -179,6 +182,9 @@ const IDEA_URL: &str = "https://api.github.com/zen";
 
 /// How many rows the "10,000 rows" tab has, to try the framework with a long list.
 const ROWS: u32 = 10_000;
+
+/// How many rows the "Pictures" tab has, to try the framework with much to draw.
+const PICTURES: u32 = 200;
 
 impl App for Notes {
     type Event = Event;
@@ -288,6 +294,7 @@ impl App for Notes {
                 }
             }
             Event::FilterChanged(filter) => model.filter = filter,
+            Event::ShufflePressed => model.shuffles += 1,
             Event::InternetToggled(on) => model.demo.internet = on,
             Event::SeasonChosen(season) => model.demo.season = Some(season),
             Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
@@ -335,6 +342,7 @@ impl App for Notes {
                 IconName::Settings,
                 widgets(&model.demo, model.now, model.width),
             )
+            .tab("Pictures", IconName::Star, pictures(model.shuffles))
             .into()
     }
 }
@@ -440,6 +448,34 @@ fn long_list(model: &Model) -> Navigation<Event> {
         .search("Number", &model.filter, Event::FilterChanged),
         |_| Event::WentBack,
     )
+}
+
+/// Rows with two photos each. The platform loads those that are on the screen, and moves the
+/// rows to their new places after a shuffle.
+fn pictures(shuffles: u32) -> Screen<Event> {
+    let mut order: Vec<u32> = (1..=PICTURES).collect();
+    if shuffles > 0 {
+        // Spreads the numbers well enough to look random, and is the same in each test.
+        order.sort_by_key(|n| (n + shuffles * PICTURES).wrapping_mul(2_654_435_761));
+    }
+    let photo = |n: u32, width, height| {
+        Image::new(
+            format!("https://picsum.photos/seed/{n}/{width}/{height}"),
+            "",
+        )
+    };
+    let rows = List::new(order, ToString::to_string, |n| {
+        let title = Column::new()
+            .gap(Gap::Small)
+            .child(Text::new(format!("Picture {n}")).headline())
+            .child(Text::new("From picsum.photos").caption());
+        Column::new().child(photo(n, 960, 540).ratio(16, 9)).child(
+            Row::new()
+                .child(photo(n + PICTURES, 144, 144).small())
+                .child(title.fill()),
+        )
+    });
+    Screen::new("Pictures", rows).toolbar(Button::new("Shuffle", Event::ShufflePressed))
 }
 
 /// Loaded only when the user asks for it.
@@ -691,6 +727,16 @@ mod tests {
 
     fn change(text: &str) -> Action {
         Action::Change { text: text.into() }
+    }
+
+    #[test]
+    fn a_shuffle_moves_the_pictures_and_loses_none() {
+        let (mut device, start) = Device::start(None);
+        let shuffle = find(&start, button("Shuffle")).unwrap();
+        let patches = device.send(shuffle, Action::Press);
+        let moves = |p: &Patch| matches!(p, Patch::Move { .. });
+        assert!(patches.iter().any(moves), "{patches:?}");
+        assert!(patches.iter().all(moves), "{patches:?}");
     }
 
     #[test]

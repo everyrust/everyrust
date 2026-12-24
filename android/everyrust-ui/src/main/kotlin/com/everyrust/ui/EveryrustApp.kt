@@ -1,5 +1,8 @@
 package com.everyrust.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 
 // Rust has one instance of the app in each process, so the engine is kept for as
 // long. It then survives when Android recreates the activity, for example on rotation.
@@ -41,6 +45,7 @@ fun EveryrustApp(library: String) {
     val engine =
         engine ?: Engine(RustTransport(library), NativeEffects(context)).also { engine = it }
     val density = LocalDensity.current
+    FastestScreen()
     EveryrustTheme(engine.theme) {
         Surface(
             Modifier.fillMaxSize().onSizeChanged { size ->
@@ -64,6 +69,38 @@ fun EveryrustApp(library: String) {
         }
     }
 }
+
+/**
+ * Asks for the fastest rate of the screen, such as 120 Hz. Some phones draw an app at 60 Hz
+ * until it asks. The user's own limit, such as a battery saver, still comes first.
+ */
+@Composable
+private fun FastestScreen() {
+    val view = LocalView.current
+    LaunchedEffect(view) {
+        val window = view.context.activity()?.window ?: return@LaunchedEffect
+        val display = view.display ?: return@LaunchedEffect
+        val wanted = window.attributes
+        // The app can choose one itself.
+        if (wanted.preferredDisplayModeId != 0) return@LaunchedEffect
+        val now = display.mode
+        val fastest =
+            display.supportedModes
+                .filter {
+                    it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate } ?: return@LaunchedEffect
+        wanted.preferredDisplayModeId = fastest.modeId
+        window.attributes = wanted
+    }
+}
+
+private tailrec fun Context.activity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.activity()
+        else -> null
+    }
 
 /** Shows the short message of the app in the snackbar of its screen. */
 @Composable

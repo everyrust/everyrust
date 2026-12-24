@@ -133,6 +133,12 @@ You can still share the logic: [`counter/web-nextjs`](./examples/counter/web-nex
 [`weather/web-nextjs`](./examples/weather/web-nextjs) have a UI in Next.js on top of a Rust
 core.
 
+## Compared with React Native and Flutter
+
+They are mature, and Everyrust is a prototype. Its difference is that you write only Rust, and
+people get the platform's own interface. See [the comparison](./docs/comparison.md), with
+measurements of all three on one phone.
+
 ## How it works
 
 ```text
