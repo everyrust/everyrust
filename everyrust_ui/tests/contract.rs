@@ -141,7 +141,7 @@ fn check(name: &str, reply: &[u8]) {
 #[test]
 fn replies_match_the_fixtures() {
     let theme = Theme::new()
-        .accent(Color::hex(0x3A56C5))
+        .accent(Color::hex(0x003A_56C5))
         .buttons(Corners::Square);
     let mut host = Host::<Gallery>::default().theme(theme);
     check("start", &host.start());

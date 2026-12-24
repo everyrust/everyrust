@@ -19,6 +19,10 @@
   <a href="#contributing">Contributing</a>
 </p>
 
+<p align="center">
+  <img src="./docs/images/everyrust-demo.svg" width="100%" alt="A crab sits on Rust code for a counter. The same counter appears with SwiftUI on iOS, Jetpack Compose on Android and HTML on the web. When Add is pressed, all three count up.">
+</p>
+
 Everyrust is a framework for building iOS, Android and web apps in Rust. You write the
 logic and the UI once, and each platform draws it with its own native components:
 SwiftUI on iOS, Jetpack Compose on Android, and HTML on the web.
@@ -108,6 +112,26 @@ Use it like any other: `Column::new().child(price_row("Mint tea", "$3", Event::A
 If the platforms have a native control that Everyrust lacks, add it to the framework. A
 widget is a description in Rust, and a few lines in each of the three renderers.
 [Add a widget](./CONTRIBUTING.md#add-a-widget) goes through every file, with an example.
+
+## When to use it for the web
+
+Everyrust is for apps first. On the web, your Rust runs as WebAssembly and creates real
+HTML elements, so one codebase gives you a web version of your mobile app.
+
+| You are building                                         | Use                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------- |
+| A mobile app that also runs in the browser               | Everyrust                                            |
+| A dashboard or a tool that people open to work in        | Everyrust                                            |
+| A public site, such as a landing page, a blog or a shop  | A web framework, with your logic in Rust if you like |
+
+A public site needs things that Everyrust doesn't have yet. The page is empty until the
+WebAssembly is loaded, because nothing is rendered on a server. Screens have no addresses of
+their own, so nobody can link to one. The other [limits](./everyrust_ui/README.md#limits) are
+in the UI guide.
+
+You can still share the logic: [`counter/web-nextjs`](./examples/counter/web-nextjs) and
+[`weather/web-nextjs`](./examples/weather/web-nextjs) have a UI in Next.js on top of a Rust
+core.
 
 ## How it works
 

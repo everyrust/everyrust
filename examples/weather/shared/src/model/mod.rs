@@ -1,4 +1,6 @@
 pub mod active;
+// `Deserialize` generates an empty enum for its events, because it skips all of them.
+#[allow(clippy::empty_enums)]
 pub mod initializing;
 pub mod onboard;
 pub(crate) mod outcome;

@@ -246,7 +246,7 @@ pub enum IconName {
 type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
 
 /// Turns what the user did into one of the app's events.
-pub(crate) enum Handler<Event> {
+pub enum Handler<Event> {
     Press(Box<dyn Fn() -> Event + Send + Sync>),
     Change(With<String, Event>),
     Select(With<usize, Event>),
@@ -849,7 +849,7 @@ impl<Event> From<List<Event>> for Node<Event> {
 /// The app's top-level sections.
 pub struct Tabs<Event> {
     selected: usize,
-    tabs: Vec<Node<Event>>,
+    children: Vec<Node<Event>>,
     on_select: With<usize, Event>,
 }
 
@@ -860,7 +860,7 @@ impl<Event> Tabs<Event> {
     ) -> Self {
         Self {
             selected,
-            tabs: Vec::new(),
+            children: Vec::new(),
             on_select: Box::new(on_select),
         }
     }
@@ -877,7 +877,7 @@ impl<Event> Tabs<Event> {
             icon,
         });
         tab.children.push(content.into());
-        self.tabs.push(tab);
+        self.children.push(tab);
         self
     }
 }
@@ -888,7 +888,7 @@ impl<Event> From<Tabs<Event>> for Node<Event> {
             selected: tabs.selected,
         });
         node.handler = Some(Handler::Select(tabs.on_select));
-        node.children = tabs.tabs;
+        node.children = tabs.children;
         node
     }
 }
