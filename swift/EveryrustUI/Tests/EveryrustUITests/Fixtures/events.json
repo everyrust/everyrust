@@ -1,0 +1,7 @@
+[
+  { "node": 7, "action": { "type": "press" } },
+  { "node": 7, "action": { "type": "change", "text": "ü" } },
+  { "node": 7, "action": { "type": "select", "index": 2 } },
+  { "node": 7, "action": { "type": "back", "depth": 1 } },
+  { "node": 7, "action": { "type": "delete", "row": 9 } }
+]

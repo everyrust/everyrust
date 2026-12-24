@@ -1,0 +1,30 @@
+name: NotesApp
+options:
+  bundleIdPrefix: com.everyrust.examples
+packages:
+  EveryrustUI:
+    path: ../../../swift/EveryrustUI
+targets:
+  NotesApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [NotesApp]
+    dependencies:
+      - package: EveryrustUI
+        product: EveryrustHost
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Notes
+      # The script below runs cargo, which reads files all over the repository.
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+      LIBRARY_SEARCH_PATHS: $(inherited) "$(BUILT_PRODUCTS_DIR)/rust"
+      OTHER_LDFLAGS: $(inherited) -lnotes_native
+    preBuildScripts:
+      - name: Build Rust
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/build-rust.sh"
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/rust/libnotes_native.a

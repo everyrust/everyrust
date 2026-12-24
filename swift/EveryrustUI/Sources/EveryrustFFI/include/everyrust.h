@@ -1,0 +1,19 @@
+#ifndef EVERYRUST_H
+#define EVERYRUST_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+// These functions are defined by the Rust macro `everyrust_ui::export_app!`.
+
+// Bytes owned by Rust. Give them back with `everyrust_free`.
+typedef struct EveryrustBytes {
+    uint8_t *data;
+    size_t len;
+} EveryrustBytes;
+
+EveryrustBytes everyrust_start(void);
+EveryrustBytes everyrust_dispatch(const uint8_t *data, size_t len);
+void everyrust_free(EveryrustBytes bytes);
+
+#endif

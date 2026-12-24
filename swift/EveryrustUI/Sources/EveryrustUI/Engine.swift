@@ -1,0 +1,197 @@
+import Foundation
+import Observation
+import OSLog
+import SwiftUI
+
+/// Sends events to the Rust app, and returns its replies.
+///
+/// The calls are synchronous, so a text field never shows a value that the app
+/// has not seen yet.
+@MainActor
+public protocol Transport {
+    func start() -> Data
+    func dispatch(_ event: Data) -> Data
+}
+
+/// A node on screen. SwiftUI redraws only the views that read what changed.
+@MainActor
+@Observable
+final class UINode: Identifiable {
+    nonisolated let id: NodeID
+    var widget: Widget
+    var children: [UINode]
+
+    init(id: NodeID, widget: Widget, children: [UINode]) {
+        self.id = id
+        self.widget = widget
+        self.children = children
+    }
+}
+
+extension UINode: Hashable {
+    nonisolated static func == (lhs: UINode, rhs: UINode) -> Bool { lhs === rhs }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// Holds the UI tree of a Rust app, and keeps it up to date.
+@MainActor
+@Observable
+public final class Engine {
+    private(set) var root: UINode?
+    /// Set if the app and the renderer don't understand each other.
+    private(set) var failure: String?
+
+    @ObservationIgnored private var nodes: [NodeID: UINode] = [:]
+    @ObservationIgnored private let transport: any Transport
+    @ObservationIgnored private let log = Logger(subsystem: "everyrust", category: "ui")
+
+    public init(transport: any Transport) {
+        self.transport = transport
+        receive(transport.start())
+    }
+
+    func send(_ node: UINode, _ action: UIEvent.Action) {
+        do {
+            let event = try JSONEncoder().encode(UIEvent(node: node.id, action: action))
+            receive(transport.dispatch(event))
+        } catch {
+            fail(error)
+        }
+    }
+
+    private func receive(_ data: Data) {
+        do {
+            let reply = try JSONDecoder().decode(Reply.self, from: data)
+            if let error = reply.error {
+                // For example a tap on a row that is being removed.
+                log.warning("The app rejected an event: \(error)")
+            }
+            if root != nil, reply.patches.contains(where: \.changesStructure) {
+                try withAnimation { try apply(reply.patches) }
+            } else {
+                try apply(reply.patches)
+            }
+        } catch {
+            fail(error)
+        }
+    }
+
+    private func fail(_ error: any Error) {
+        log.error("The UI can't be updated: \(error)")
+        failure = String(describing: error)
+    }
+
+    private func node(_ id: NodeID) throws -> UINode {
+        guard let node = nodes[id] else { throw UnknownNode(id: id) }
+        return node
+    }
+
+    private func apply(_ patches: [Patch]) throws {
+        // Collect the changes to each list of children, so that a view that shows
+        // the list is told once and not for each row.
+        var edits: [NodeID: ChildrenEdit] = [:]
+        func edit(_ parent: NodeID, _ change: (inout ChildrenEdit) throws -> Void) throws {
+            var edit = try edits.removeValue(forKey: parent) ?? ChildrenEdit(node(parent))
+            try change(&edit)
+            edits[parent] = edit
+        }
+
+        for patch in patches {
+            switch patch {
+            case .root(let wire):
+                nodes.removeAll()
+                edits.removeAll()
+                root = mount(wire)
+            case .update(let id, let widget):
+                try node(id).widget = widget
+            case .insert(let parent, let before, let wire):
+                let node = mount(wire)
+                try edit(parent) { try $0.place(node, before: before) }
+            case .move(let parent, let id, let before):
+                let node = try node(id)
+                try edit(parent) { try $0.move(node, before: before) }
+            case .remove(let parent, let id):
+                let node = try node(id)
+                try edit(parent) { $0.remove(node) }
+                forget(node)
+            }
+        }
+        for var edit in edits.values {
+            edit.commit()
+        }
+    }
+
+    private func mount(_ wire: WireNode) -> UINode {
+        let node = UINode(id: wire.id, widget: wire.widget, children: wire.children.map(mount))
+        nodes[wire.id] = node
+        return node
+    }
+
+    private func forget(_ node: UINode) {
+        nodes[node.id] = nil
+        node.children.forEach(forget)
+    }
+}
+
+private struct UnknownNode: Error { let id: NodeID }
+
+/// The new children of one node, while a reply is applied.
+@MainActor
+private struct ChildrenEdit {
+    private let parent: UINode
+    private var children: [UINode]
+    private var removed: Set<UINode> = []
+    /// Where the last child was placed. Rust places children from last to first,
+    /// so the next position is here or to the left.
+    private var cursor: Int
+
+    init(_ parent: UINode) {
+        self.parent = parent
+        children = parent.children
+        cursor = children.count
+    }
+
+    mutating func remove(_ node: UINode) {
+        removed.insert(node)
+    }
+
+    mutating func move(_ node: UINode, before: NodeID?) throws {
+        finishRemoving()
+        guard let index = children.firstIndex(of: node) else { throw UnknownNode(id: node.id) }
+        children.remove(at: index)
+        try place(node, before: before)
+    }
+
+    mutating func place(_ node: UINode, before: NodeID?) throws {
+        finishRemoving()
+        if let before {
+            let end = min(cursor + 1, children.count)
+            guard
+                let index = children[..<end].lastIndex(where: { $0.id == before })
+                    ?? children.firstIndex(where: { $0.id == before })
+            else { throw UnknownNode(id: before) }
+            cursor = index
+        } else {
+            cursor = children.count
+        }
+        children.insert(node, at: cursor)
+    }
+
+    mutating func commit() {
+        finishRemoving()
+        parent.children = children
+    }
+
+    private mutating func finishRemoving() {
+        guard !removed.isEmpty else { return }
+        children.removeAll(where: removed.contains)
+        removed.removeAll()
+        cursor = children.count
+    }
+}
+
+extension Patch {
+    fileprivate var changesStructure: Bool {
+        if case .update = self { false } else { true }
+    }
+}

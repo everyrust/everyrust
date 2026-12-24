@@ -6,6 +6,7 @@ members = [
     "everyrust_kv",
     "everyrust_macros",
     "everyrust_time",
+    "everyrust_ui",
     "doctest_support",
     "examples_support/api_server",
 ]

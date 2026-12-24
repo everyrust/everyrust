@@ -1,0 +1,305 @@
+{
+  "error": null,
+  "patches": [
+    {
+      "node": {
+        "children": [
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "id": 7,
+                                "widget": {
+                                  "label": "",
+                                  "name": "note",
+                                  "type": "icon"
+                                }
+                              },
+                              {
+                                "children": [],
+                                "id": 8,
+                                "widget": {
+                                  "style": "headline",
+                                  "type": "text",
+                                  "value": "a"
+                                }
+                              }
+                            ],
+                            "id": 6,
+                            "widget": {
+                              "type": "row"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "id": 10,
+                                "widget": {
+                                  "label": "",
+                                  "name": "note",
+                                  "type": "icon"
+                                }
+                              },
+                              {
+                                "children": [],
+                                "id": 11,
+                                "widget": {
+                                  "style": "headline",
+                                  "type": "text",
+                                  "value": "b"
+                                }
+                              }
+                            ],
+                            "id": 9,
+                            "widget": {
+                              "type": "row"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "id": 13,
+                                "widget": {
+                                  "label": "",
+                                  "name": "note",
+                                  "type": "icon"
+                                }
+                              },
+                              {
+                                "children": [],
+                                "id": 14,
+                                "widget": {
+                                  "style": "headline",
+                                  "type": "text",
+                                  "value": "c"
+                                }
+                              }
+                            ],
+                            "id": 12,
+                            "widget": {
+                              "type": "row"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "id": 16,
+                                "widget": {
+                                  "label": "",
+                                  "name": "note",
+                                  "type": "icon"
+                                }
+                              },
+                              {
+                                "children": [],
+                                "id": 17,
+                                "widget": {
+                                  "style": "headline",
+                                  "type": "text",
+                                  "value": "old"
+                                }
+                              }
+                            ],
+                            "id": 15,
+                            "widget": {
+                              "type": "row"
+                            }
+                          }
+                        ],
+                        "id": 5,
+                        "widget": {
+                          "deletable": true,
+                          "type": "list"
+                        }
+                      },
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "id": 19,
+                            "widget": {
+                              "icon": "add",
+                              "label": "Add",
+                              "style": "standard",
+                              "type": "button"
+                            }
+                          }
+                        ],
+                        "id": 18,
+                        "widget": {
+                          "type": "toolbar"
+                        }
+                      }
+                    ],
+                    "id": 4,
+                    "widget": {
+                      "title": "Items",
+                      "type": "screen"
+                    }
+                  },
+                  {
+                    "children": [
+                      {
+                        "children": [
+                          {
+                            "children": [],
+                            "id": 22,
+                            "widget": {
+                              "style": "title",
+                              "type": "text",
+                              "value": "Before"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "id": 23,
+                            "widget": {
+                              "style": "body",
+                              "type": "text",
+                              "value": "Body"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "id": 24,
+                            "widget": {
+                              "style": "caption",
+                              "type": "text",
+                              "value": "Caption"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "id": 25,
+                            "widget": {
+                              "label": "Name",
+                              "multiline": true,
+                              "type": "textField",
+                              "value": "Ünï \"quoted\"\n"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "id": 26,
+                            "widget": {
+                              "icon": "edit",
+                              "label": "Save",
+                              "style": "primary",
+                              "type": "button"
+                            }
+                          },
+                          {
+                            "children": [],
+                            "id": 27,
+                            "widget": {
+                              "icon": null,
+                              "label": "Delete",
+                              "style": "destructive",
+                              "type": "button"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [],
+                                "id": 29,
+                                "widget": {
+                                  "style": "body",
+                                  "type": "text",
+                                  "value": "Content"
+                                }
+                              }
+                            ],
+                            "id": 28,
+                            "widget": {
+                              "icon": null,
+                              "label": "Open",
+                              "style": "standard",
+                              "type": "button"
+                            }
+                          }
+                        ],
+                        "id": 21,
+                        "widget": {
+                          "type": "column"
+                        }
+                      }
+                    ],
+                    "id": 20,
+                    "widget": {
+                      "title": "Form",
+                      "type": "screen"
+                    }
+                  }
+                ],
+                "id": 3,
+                "widget": {
+                  "type": "navigation"
+                }
+              }
+            ],
+            "id": 2,
+            "widget": {
+              "icon": "list",
+              "title": "List",
+              "type": "tab"
+            }
+          },
+          {
+            "children": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "id": 32,
+                    "widget": {
+                      "label": "Bin",
+                      "name": "delete",
+                      "type": "icon"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "id": 33,
+                    "widget": {
+                      "label": "Find",
+                      "name": "search",
+                      "type": "icon"
+                    }
+                  }
+                ],
+                "id": 31,
+                "widget": {
+                  "type": "row"
+                }
+              }
+            ],
+            "id": 30,
+            "widget": {
+              "icon": "settings",
+              "title": "Icons",
+              "type": "tab"
+            }
+          }
+        ],
+        "id": 1,
+        "widget": {
+          "selected": 0,
+          "type": "tabs"
+        }
+      },
+      "op": "root"
+    }
+  ]
+}

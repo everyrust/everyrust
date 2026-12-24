@@ -1,0 +1,22 @@
+[package]
+name = "notes_native"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+everyrust_core.workspace = true
+everyrust_ui.workspace = true
+
+[dev-dependencies]
+everyrust_core = { workspace = true, features = ["testing"] }
+
+[lints.clippy]
+pedantic = "warn"
+nursery = "warn"

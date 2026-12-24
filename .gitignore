@@ -9,3 +9,4 @@ build
 .bacon-locations
 .idea
 .env
+*.xcodeproj

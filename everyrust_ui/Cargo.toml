@@ -1,0 +1,20 @@
+[package]
+name = "everyrust_ui"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+description = "Declarative UI in Rust, rendered with each platform's native components"
+readme = "README.md"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = "1.0"
+thiserror.workspace = true
+
+[lints]
+workspace = true

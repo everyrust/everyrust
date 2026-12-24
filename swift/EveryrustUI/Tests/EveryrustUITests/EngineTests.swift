@@ -1,0 +1,142 @@
+import Foundation
+import Testing
+
+@testable import EveryrustUI
+
+/// Replies with fixtures that the Rust tests in `everyrust_ui/tests/contract.rs`
+/// hold up to date.
+@MainActor
+private final class FixtureTransport: Transport {
+    var events: [Data] = []
+    var reply = "change"
+
+    func start() -> Data { fixture("start") }
+
+    func dispatch(_ event: Data) -> Data {
+        events.append(event)
+        return reply.hasPrefix("{") ? Data(reply.utf8) : fixture(reply)
+    }
+}
+
+private func fixture(_ name: String) -> Data {
+    let url = Bundle.module.url(
+        forResource: name, withExtension: "json", subdirectory: "Fixtures")!
+    return try! Data(contentsOf: url)
+}
+
+extension UINode {
+    fileprivate func first(where match: (Widget) -> Bool) -> UINode? {
+        if match(widget) { return self }
+        for child in children {
+            if let found = child.first(where: match) { return found }
+        }
+        return nil
+    }
+
+    fileprivate var texts: [String] {
+        if case .text(let value, _) = widget { return [value] }
+        return children.flatMap(\.texts)
+    }
+}
+
+@MainActor
+struct EngineTests {
+    private let transport = FixtureTransport()
+
+    private func list(_ engine: Engine) -> UINode {
+        engine.root!.first { if case .list = $0 { true } else { false } }!
+    }
+
+    @Test func showsTheFirstScreen() {
+        let engine = Engine(transport: transport)
+        #expect(engine.failure == nil)
+        #expect(engine.root?.widget == .tabs(selected: 0))
+        #expect(list(engine).texts == ["a", "b", "c", "old"])
+        let field = engine.root!.first { if case .textField = $0 { true } else { false } }
+        #expect(
+            field?.widget
+                == .textField(label: "Name", value: "Ünï \"quoted\"\n", multiline: true))
+    }
+
+    @Test func appliesEveryKindOfPatchAndKeepsNodes() throws {
+        let engine = Engine(transport: transport)
+        let list = list(engine)
+        let a = list.children[0]
+
+        engine.send(engine.root!, .press)
+
+        #expect(engine.failure == nil)
+        #expect(list.texts == ["b", "c", "a", "new"])
+        #expect(list.children[2] === a)
+        #expect(engine.root!.first { $0 == .text(value: "After", style: .title) } != nil)
+    }
+
+    @Test func aRejectedEventIsNotAFailure() {
+        let engine = Engine(transport: transport)
+        transport.reply = #"{"patches":[],"error":"node 7 is not in the UI tree"}"#
+        engine.send(engine.root!, .press)
+        #expect(engine.failure == nil)
+    }
+
+    @Test func aPatchForAnUnknownNodeIsAFailure() {
+        let engine = Engine(transport: transport)
+        transport.reply = #"{"patches":[{"op":"remove","parent":999,"id":1}],"error":null}"#
+        engine.send(engine.root!, .press)
+        #expect(engine.failure != nil)
+    }
+
+    @Test func eventsMatchTheFixtureThatRustReads() throws {
+        let actions: [UIEvent.Action] = [
+            .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
+        ]
+        let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
+        let actual = try JSONSerialization.jsonObject(with: json) as! NSArray
+        let expected = try JSONSerialization.jsonObject(with: fixture("events")) as! NSArray
+        #expect(actual == expected)
+    }
+}
+
+/// Filters a list of 10,000 rows and then clears the filter.
+@MainActor
+struct LongListTests {
+    private final class ListTransport: Transport {
+        var replies: [String]
+        init(_ replies: [String]) { self.replies = replies }
+        func start() -> Data { Data(replies.removeFirst().utf8) }
+        func dispatch(_ event: Data) -> Data { start() }
+    }
+
+    private func row(_ id: Int) -> String {
+        #"{"id":\#(id),"widget":{"type":"text","value":"\#(id)","style":"body"},"children":[]}"#
+    }
+
+    private func reply(_ patches: [String]) -> String {
+        #"{"patches":[\#(patches.joined(separator: ","))],"error":null}"#
+    }
+
+    @Test func filtersQuickly() {
+        let ids = Array(2...10_001)
+        let hidden = ids.filter { !String($0).contains("1") }
+        let removes = hidden.map { #"{"op":"remove","parent":1,"id":\#($0)}"# }
+        // From last to first, as Rust sends them.
+        let inserts = hidden.reversed().map { id in
+            let before = id == 10_001 ? "null" : String(id + 1)
+            return #"{"op":"insert","parent":1,"before":\#(before),"node":\#(row(id))}"#
+        }
+        let rows = ids.map(row).joined(separator: ",")
+        let root = #"{"id":1,"widget":{"type":"list","deletable":false},"children":[\#(rows)]}"#
+        let engine = Engine(
+            transport: ListTransport([
+                reply([#"{"op":"root","node":\#(root)}"#]), reply(removes), reply(inserts),
+            ]))
+        let list = engine.root!
+
+        let clock = ContinuousClock()
+        let filter = clock.measure { engine.send(list, .press) }
+        #expect(list.children.map { Int($0.id) } == ids.filter { !hidden.contains($0) })
+        let clear = clock.measure { engine.send(list, .press) }
+        #expect(list.children.map { Int($0.id) } == ids)
+        #expect(engine.failure == nil)
+        print("TIMING filter \(filter), clear \(clear)")
+    }
+}

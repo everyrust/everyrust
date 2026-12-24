@@ -1,0 +1,56 @@
+{
+  "error": null,
+  "patches": [
+    {
+      "id": 15,
+      "op": "remove",
+      "parent": 5
+    },
+    {
+      "before": null,
+      "node": {
+        "children": [
+          {
+            "children": [],
+            "id": 35,
+            "widget": {
+              "label": "",
+              "name": "note",
+              "type": "icon"
+            }
+          },
+          {
+            "children": [],
+            "id": 36,
+            "widget": {
+              "style": "headline",
+              "type": "text",
+              "value": "new"
+            }
+          }
+        ],
+        "id": 34,
+        "widget": {
+          "type": "row"
+        }
+      },
+      "op": "insert",
+      "parent": 5
+    },
+    {
+      "before": 34,
+      "id": 6,
+      "op": "move",
+      "parent": 5
+    },
+    {
+      "id": 22,
+      "op": "update",
+      "widget": {
+        "style": "title",
+        "type": "text",
+        "value": "After"
+      }
+    }
+  ]
+}

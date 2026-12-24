@@ -730,6 +730,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_ui"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "facet"
 version = "0.31.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
