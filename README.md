@@ -13,6 +13,16 @@ Jetpack Compose on Android, and HTML on the web.
 > a Chromium browser. The rest of the repository is a renamed copy of [Crux](https://github.com/redbadger/crux)
 > 0.20.0. Nothing is published to crates.io.
 
+## Create an app
+
+```sh
+cargo install --path everyrust_cli
+everyrust new my-app
+```
+
+The new folder has an app for iOS, Android and the web, and a README that says how to run
+it on each.
+
 ## Crates
 
 | Crate              | What it does                                                    |
@@ -23,6 +33,8 @@ Jetpack Compose on Android, and HTML on the web.
 | `everyrust_kv`     | Key-value store capability                                      |
 | `everyrust_time`   | Time capability                                                 |
 | `everyrust_ui`     | UI in Rust, drawn with native components (prototype)            |
+| `everyrust_web`    | Builds and serves an app for browsers                           |
+| `everyrust_cli`    | The command `everyrust new`                                     |
 
 ## Build and test
 

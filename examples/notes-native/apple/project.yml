@@ -1,22 +1,23 @@
-name: NotesApp
-options:
-  bundleIdPrefix: com.everyrust.examples
+name: "NotesApp"
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI
 targets:
-  NotesApp:
+  "NotesApp":
     type: application
     platform: iOS
     deploymentTarget: "18.0"
-    sources: [NotesApp]
+    sources: [App]
     dependencies:
       - package: EveryrustUI
         product: EveryrustHost
     settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.NotesApp
+      # So that no app name is also the name of a Swift module.
+      PRODUCT_MODULE_NAME: AppShell
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
-      INFOPLIST_KEY_CFBundleDisplayName: Notes
+      INFOPLIST_KEY_CFBundleDisplayName: "Notes"
       # The script below runs cargo, which reads files all over the repository.
       ENABLE_USER_SCRIPT_SANDBOXING: NO
       EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64

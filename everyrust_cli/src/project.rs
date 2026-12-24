@@ -1,0 +1,290 @@
+//! Writes the files of a new app.
+//!
+//! The files for the platforms are those of `examples/notes-native`, with other names.
+//! That app is built and tried, so a new app gets files that work.
+
+use std::{
+    env, fs, io,
+    path::{Component, Path, PathBuf},
+};
+
+use anyhow::{Context, Result, bail, ensure};
+
+use crate::name::Names;
+
+macro_rules! template {
+    ($path:literal) => {
+        include_str!(concat!("../template/", $path))
+    };
+}
+
+macro_rules! notes {
+    ($path:literal) => {
+        include_str!(concat!("../../examples/notes-native/", $path))
+    };
+}
+
+const GRADLE_WRAPPER: &[u8] =
+    include_bytes!("../../examples/notes-native/android/gradle/wrapper/gradle-wrapper.jar");
+
+/// Create the app in `folder`, which must not exist or be empty.
+pub fn create(folder: &Path, names: &Names) -> Result<()> {
+    match fs::read_dir(folder) {
+        Ok(mut files) => ensure!(
+            files.next().is_none(),
+            "{} is not empty. Choose a new folder",
+            folder.display()
+        ),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => bail!("could not use {}: {error}", folder.display()),
+    }
+    fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
+
+    let everyrust = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let everyrust = everyrust.canonicalize().with_context(|| {
+        format!(
+            "Everyrust is no longer at {}. Install this command again from its new place",
+            everyrust.display()
+        )
+    })?;
+    let everyrust = relative(&folder.canonicalize()?, &everyrust)?;
+
+    for (path, text) in files(names, &everyrust) {
+        write(&folder.join(path), text.as_bytes())?;
+    }
+    write(
+        &folder.join("android/gradle/wrapper/gradle-wrapper.jar"),
+        GRADLE_WRAPPER,
+    )?;
+    make_executable(&folder.join("android/gradlew"))?;
+    if let Some(sdk) = android_sdk() {
+        // Gradle finds the SDK here. The file is not for other computers, so Git ignores it.
+        let path = sdk.replace('\\', "\\\\").replace(':', "\\:");
+        write(
+            &folder.join("android/local.properties"),
+            format!("sdk.dir={path}\n").as_bytes(),
+        )?;
+    }
+    Ok(())
+}
+
+/// The text files of the app, with their paths. `everyrust` is the way from the app's
+/// folder to Everyrust.
+fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
+    let Names {
+        display,
+        library,
+        project,
+        id,
+    } = names;
+    let fill = |text: &str| {
+        text.replace("{{display}}", display)
+            .replace("{{crate}}", library)
+            .replace("{{type}}", project)
+            .replace("{{id}}", id)
+            .replace("{{everyrust}}", everyrust)
+    };
+    // From the folders `apple` and `android`.
+    let repository = &format!("../{everyrust}");
+    let activity = format!(
+        "android/app/src/main/kotlin/{}/MainActivity.kt",
+        id.replace('.', "/")
+    );
+    let library_name = ("notes_native", library.as_str());
+    let android_id = ("com.everyrust.examples.notes", id.as_str());
+
+    let files: Vec<(&str, String)> = vec![
+        ("Cargo.toml", fill(template!("workspace.toml"))),
+        ("rust-toolchain.toml", template!("toolchain.toml").into()),
+        (".gitignore", template!("gitignore").into()),
+        ("README.md", fill(template!("README.md"))),
+        ("shared/Cargo.toml", fill(template!("shared.toml"))),
+        ("shared/src/lib.rs", fill(template!("lib.rs"))),
+        ("web/Cargo.toml", fill(template!("web.toml"))),
+        (
+            "web/src/main.rs",
+            rename(notes!("web/src/main.rs"), &[library_name]),
+        ),
+        (
+            "web/page/index.html",
+            rename(
+                notes!("web/page/index.html"),
+                &[library_name, (">Notes<", &format!(">{display}<"))],
+            ),
+        ),
+        (
+            "apple/project.yml",
+            rename(
+                notes!("apple/project.yml"),
+                &[
+                    library_name,
+                    ("com.everyrust.examples.NotesApp", id),
+                    ("NotesApp", project),
+                    ("\"Notes\"", &format!("\"{display}\"")),
+                    ("../../..", repository),
+                ],
+            ),
+        ),
+        (
+            "apple/build-rust.sh",
+            rename(notes!("apple/build-rust.sh"), &[library_name]),
+        ),
+        (
+            "apple/App/AppMain.swift",
+            notes!("apple/App/AppMain.swift").into(),
+        ),
+        (
+            "android/settings.gradle.kts",
+            rename(
+                notes!("android/settings.gradle.kts"),
+                &[("NotesNative", project), ("../../..", repository)],
+            ),
+        ),
+        (
+            "android/build.gradle.kts",
+            notes!("android/build.gradle.kts").into(),
+        ),
+        (
+            "android/gradle.properties",
+            notes!("android/gradle.properties").into(),
+        ),
+        ("android/gradlew", notes!("android/gradlew").into()),
+        ("android/gradlew.bat", notes!("android/gradlew.bat").into()),
+        (
+            "android/gradle/wrapper/gradle-wrapper.properties",
+            notes!("android/gradle/wrapper/gradle-wrapper.properties").into(),
+        ),
+        (
+            "android/app/build.gradle.kts",
+            rename(
+                notes!("android/app/build.gradle.kts"),
+                &[library_name, android_id],
+            ),
+        ),
+        (
+            "android/app/src/main/AndroidManifest.xml",
+            rename(
+                notes!("android/app/src/main/AndroidManifest.xml"),
+                &[("\"Notes\"", &format!("\"{display}\""))],
+            ),
+        ),
+        (
+            &activity,
+            rename(
+                notes!("android/app/src/main/kotlin/com/everyrust/examples/notes/MainActivity.kt"),
+                &[library_name, android_id],
+            ),
+        ),
+    ];
+    files
+        .into_iter()
+        .map(|(path, text)| (path.to_owned(), text))
+        .collect()
+}
+
+/// Replace the names of the notes app.
+fn rename(text: &str, names: &[(&str, &str)]) -> String {
+    names.iter().fold(text.to_owned(), |text, (old, new)| {
+        // The files are part of this program, so the tests find this.
+        assert!(text.contains(old), "the notes app has no {old:?} here");
+        text.replace(old, new)
+    })
+}
+
+/// The way from one folder to another. A relative path also works for other people who
+/// have both folders in the same places.
+fn relative(from: &Path, to: &Path) -> Result<String> {
+    let mut from_rest = from.components().peekable();
+    let mut to_rest = to.components().peekable();
+    while from_rest.peek().is_some() && from_rest.peek() == to_rest.peek() {
+        from_rest.next();
+        to_rest.next();
+    }
+    let path: PathBuf = from_rest
+        .map(|_| Component::ParentDir)
+        .chain(to_rest)
+        .collect();
+    let path = path.to_str().context("the path to Everyrust is not text")?;
+    ensure!(
+        !path.is_empty(),
+        "an app can't be in Everyrust's own folder"
+    );
+    ensure!(
+        !path.contains(['"', '\\', '$', '\n']),
+        "the path to Everyrust has a character that build files can't have: {path}"
+    );
+    Ok(path.to_owned())
+}
+
+/// Only needed if the environment doesn't say where it is.
+fn android_sdk() -> Option<String> {
+    if env::var_os("ANDROID_HOME").is_some() {
+        return None;
+    }
+    let home = env::home_dir()?;
+    ["Library/Android/sdk", "Android/Sdk"]
+        .iter()
+        .map(|folder| home.join(folder))
+        .find(|sdk| sdk.is_dir())?
+        .to_str()
+        .map(Into::into)
+}
+
+fn write(path: &Path, content: &[u8]) -> Result<()> {
+    let folder = path.parent().context("a file is in a folder")?;
+    fs::create_dir_all(folder)
+        .and_then(|()| fs::write(path, content))
+        .with_context(|| format!("could not write {}", path.display()))
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)]
+const fn make_executable(_: &Path) -> Result<()> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_file_keeps_a_name_of_the_notes_app() {
+        let names = Names::new(Path::new("my-app"), Some("bt.shop.app")).unwrap();
+        let files = files(&names, "../everyrust");
+        for (path, text) in &files {
+            for old in ["{{", "notes", "Notes", "examples"] {
+                assert!(
+                    !text.contains(old) && !path.contains(old),
+                    "{old} in {path}"
+                );
+            }
+        }
+        let text = |path: &str| &files.iter().find(|file| file.0 == path).unwrap().1;
+        assert!(text("Cargo.toml").contains("\"../everyrust/everyrust_ui\""));
+        assert!(text("apple/project.yml").contains("path: ../../everyrust/swift/EveryrustUI"));
+        assert!(
+            text("android/settings.gradle.kts")
+                .contains("\"../../everyrust/android/everyrust-ui\"")
+        );
+        assert!(
+            text("android/app/src/main/kotlin/bt/shop/app/MainActivity.kt")
+                .starts_with("package bt.shop.app\n")
+        );
+    }
+
+    #[test]
+    fn relative_paths() {
+        let path = |from: &str, to: &str| relative(Path::new(from), Path::new(to)).ok();
+        assert_eq!(path("/a/b/app", "/a/lib").as_deref(), Some("../../lib"));
+        assert_eq!(path("/a/lib/x/app", "/a/lib").as_deref(), Some("../.."));
+        assert_eq!(path("/a", "/a"), None);
+        assert_eq!(path("/a", "/$b"), None);
+    }
+}

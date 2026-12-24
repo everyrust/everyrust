@@ -1,12 +1,14 @@
 [workspace]
 resolver = "3"
 members = [
+    "everyrust_cli",
     "everyrust_core",
     "everyrust_http",
     "everyrust_kv",
     "everyrust_macros",
     "everyrust_time",
     "everyrust_ui",
+    "everyrust_web",
     "doctest_support",
     "examples_support/api_server",
 ]

@@ -10,9 +10,7 @@ publish = false
 
 [dependencies]
 anyhow = "1.0"
-# Has to be the same version as `wasm-bindgen` in the app. One `Cargo.lock` for both
-# makes sure of that.
-wasm-bindgen-cli-support = "0.2"
+everyrust_web.workspace = true
 
 [lints.clippy]
 pedantic = "warn"

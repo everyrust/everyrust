@@ -205,6 +205,10 @@ private struct TabsNodeView: View {
     }
 }
 
+extension EnvironmentValues {
+    @Entry fileprivate var isInNavigation = false
+}
+
 private struct NavigationNodeView: View {
     let node: UINode
     @State private var path: [UINode] = []
@@ -222,6 +226,7 @@ private struct NavigationNodeView: View {
                     .navigationDestination(for: UINode.self) { NodeView(node: $0) }
             }
         }
+        .environment(\.isInNavigation, true)
         .onChange(of: screens, initial: true) { path = screens }
         .onChange(of: path) {
             guard path.count < screens.count else { return }
@@ -234,6 +239,7 @@ private struct NavigationNodeView: View {
 private struct ScreenNodeView: View {
     let node: UINode
     let title: String
+    @Environment(\.isInNavigation) private var isInNavigation
 
     private var content: UINode? { node.children.first }
     private var actions: [UINode] {
@@ -241,6 +247,15 @@ private struct ScreenNodeView: View {
     }
 
     var body: some View {
+        // SwiftUI shows the title and the toolbar only in a navigation stack.
+        if isInNavigation {
+            screen
+        } else {
+            NavigationStack { screen }
+        }
+    }
+
+    private var screen: some View {
         Group {
             if let content {
                 if content.scrollsItself {

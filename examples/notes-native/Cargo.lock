@@ -350,6 +350,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_web"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "wasm-bindgen-cli-support",
+]
+
+[[package]]
 name = "facet"
 version = "0.46.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -861,7 +869,7 @@ name = "notes_web"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "wasm-bindgen-cli-support",
+ "everyrust_web",
 ]
 
 [[package]]

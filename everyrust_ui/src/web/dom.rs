@@ -308,6 +308,8 @@ impl Dom {
                 let screen = self.create("section", "er-screen");
                 let header = self.create("header", "er-header");
                 let back = self.icon_button("er-back", "Back", BACK);
+                // A navigation shows it if there is a screen to go back to.
+                set_hidden(&back, true);
                 append(&header, &back);
                 let title = self.create("h1", "er-title");
                 // Lets us move the focus here when the screen opens.
@@ -517,8 +519,11 @@ impl Dom {
     }
 
     fn visible_screen(&self) -> Option<NodeId> {
-        let (_, navigation) = self.visible_navigation()?;
-        id(&navigation.last_element_child()?)
+        // A screen doesn't have to be in a navigation.
+        let screen = self
+            .document
+            .query_selector(".er-screen:not([hidden], [hidden] *)");
+        id(&screen.expect("the selector is valid")?)
     }
 
     /// The navigation that the user sees, and how many screens can be closed.

@@ -1,0 +1,17 @@
+[package]
+name = "everyrust_web"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Builds an Everyrust app for browsers, and serves it during development"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+wasm-bindgen-cli-support = "0.2"
+
+[lints]
+workspace = true

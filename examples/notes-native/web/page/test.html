@@ -83,6 +83,10 @@
           const request = indexedDB.deleteDatabase(database);
           request.onsuccess = done;
           request.onerror = request.onblocked = fail;
+        }).catch((error) => {
+          document.title = "Failed: close other tabs with this address, and reload";
+          document.querySelector("h1").textContent = document.title;
+          throw error;
         });
         await load();
 

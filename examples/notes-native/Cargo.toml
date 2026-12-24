@@ -11,14 +11,6 @@ license = "Apache-2.0"
 [workspace.dependencies]
 everyrust_core = { path = "../../everyrust_core" }
 everyrust_ui = { path = "../../everyrust_ui" }
+everyrust_web = { path = "../../everyrust_web" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-
-# For the browser, where the size of the file matters most.
-[profile.web]
-inherits = "release"
-opt-level = "s"
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = "debuginfo"

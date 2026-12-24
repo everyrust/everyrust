@@ -1,0 +1,26 @@
+[package]
+name = "everyrust_cli"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Creates Everyrust apps for iOS, Android and the web"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+# It copies files from the rest of the repository.
+publish = false
+
+[[bin]]
+name = "everyrust"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
