@@ -480,6 +480,9 @@ fn pictures(shuffles: u32) -> Screen<Event> {
 
 /// Loaded only when the user asks for it.
 const INTERNET_IMAGE: &str = "https://avatars.githubusercontent.com/u/9919?s=200";
+/// Free for every use (CC0).
+const INTERNET_VIDEO: &str =
+    "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
 
 const SEASONS: [(&str, &str); 4] = [
     ("Spring", "Everything starts to grow"),
@@ -519,12 +522,14 @@ fn widgets(demo: &Demo, now: Option<Now>, width: Width) -> Screen<Event> {
                 .child(Text::new("The same image, small").fill()),
         )
         .child(Toggle::new(
-            "Show an image from the internet",
+            "Show media from the internet",
             demo.internet,
             Event::InternetToggled,
         ));
     if demo.internet {
-        content = content.child(Image::new(INTERNET_IMAGE, "The GitHub logo").medium());
+        content = content
+            .child(Image::new(INTERNET_IMAGE, "The GitHub logo").medium())
+            .child(Video::new(INTERNET_VIDEO, "A flower opens"));
     }
     let cards = SEASONS
         .into_iter()

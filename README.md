@@ -137,7 +137,8 @@ core.
 
 They are mature, and Everyrust is a prototype. Its difference is that you write only Rust, and
 people get the platform's own interface. See [the comparison](./docs/comparison.md), with
-measurements of all three on one phone.
+measurements of all three on one phone. [What comes next](./docs/roadmap.md) lists the features
+that we build now.
 
 ## How it works
 

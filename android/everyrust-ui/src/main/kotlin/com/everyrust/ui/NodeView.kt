@@ -215,6 +215,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Navigation -> NavigationView(node, modifier)
         is Widget.Screen -> ScreenView(node, widget.title, modifier)
         is Widget.Image -> ImageView(widget, modifier)
+        is Widget.Video -> VideoView(widget, modifier)
         is Widget.Toggle -> ToggleView(node, widget, modifier)
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
         is Widget.Stepper -> StepperView(node, widget, modifier)

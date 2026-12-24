@@ -848,6 +848,13 @@ summary.er-input::-webkit-details-marker {
   min-width: 0;
 }
 
+.er-video {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: black;
+}
+
 .er-small,
 .er-medium {
   flex: none;

@@ -256,9 +256,14 @@
           same([large.alt, small.alt], ["Mountains at sunset", ""]);
           same(small.getBoundingClientRect().width, 48);
           const toggle = all(".er-switch")[0];
-          same([toggle.labels[0].textContent, toggle.checked], ["Show an image from the internet", false]);
+          same([toggle.labels[0].textContent, toggle.checked], ["Show media from the internet", false]);
           toggle.labels[0].click();
           same([toggle.checked, all(".er-image").length], [true, 3]);
+          const video = all(".er-video")[0];
+          await until(() => video.readyState >= 1);
+          same([video.ariaLabel, video.controls, video.paused], ["A flower opens", true, true]);
+          const shape = video.getBoundingClientRect();
+          same(Math.round((shape.width / shape.height) * 9), 16);
           toggle.click();
           same([toggle.checked, all(".er-image").length], [false, 2]);
         });

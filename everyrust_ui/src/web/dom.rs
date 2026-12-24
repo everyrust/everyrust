@@ -450,6 +450,15 @@ impl Dom {
                 set(&image, "decoding", "async");
                 image
             }
+            Widget::Video { .. } => {
+                let video = self.create("video", "er-video");
+                set(&video, "controls", "");
+                // Safari on an iPhone would open it in full screen.
+                set(&video, "playsinline", "");
+                // The length and the first picture, and not the whole file.
+                set(&video, "preload", "metadata");
+                video
+            }
             Widget::Toggle { .. } => {
                 let label = self.create("label", "er-toggle");
                 append(&label, &self.create("span", "er-toggle-label"));
@@ -715,6 +724,23 @@ impl Dom {
                 };
                 element.set_class_name(class);
                 set(element, "style", &style);
+            }
+            Widget::Video {
+                url,
+                label,
+                width,
+                height,
+            } => {
+                let is_same = matches!(old, Some(Widget::Video { url: old, .. }) if old == url);
+                if !is_same {
+                    set(element, "src", url);
+                }
+                set(element, "aria-label", label);
+                set(
+                    element,
+                    "style",
+                    &format!("aspect-ratio: {width} / {height}"),
+                );
             }
             Widget::Toggle { label, on } => {
                 part(element, "er-toggle-label").set_text_content(Some(label));

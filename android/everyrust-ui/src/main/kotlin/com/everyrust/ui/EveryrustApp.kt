@@ -95,7 +95,7 @@ private fun FastestScreen() {
     }
 }
 
-private tailrec fun Context.activity(): Activity? =
+internal tailrec fun Context.activity(): Activity? =
     when (this) {
         is Activity -> this
         is ContextWrapper -> baseContext.activity()
@@ -121,8 +121,11 @@ private fun MessageEffect(engine: Engine, messages: SnackbarHostState) {
  * 12 and later.
  */
 @Composable
-private fun EveryrustTheme(theme: Theme?, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+internal fun EveryrustTheme(
+    theme: Theme?,
+    dark: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val accent = theme?.accent
     val colors =

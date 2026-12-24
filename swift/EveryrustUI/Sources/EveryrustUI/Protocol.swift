@@ -22,6 +22,7 @@ enum Widget: Equatable {
     case toolbar
     case search(label: String, value: String)
     case image(source: String, label: String, size: ImageSize)
+    case video(url: String, label: String, width: Int, height: Int)
     case toggle(label: String, on: Bool)
     case checkbox(label: String, on: Bool)
     case stepper(Stepper)
@@ -124,6 +125,7 @@ extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
         case gap, align, source, size, on, message, close, press, columns, actions, open, badge
+        case url, width, height
     }
 
     init(from decoder: any Decoder) throws {
@@ -183,6 +185,12 @@ extension Widget: Decodable {
                 source: c.decode(String.self, forKey: .source),
                 label: c.decode(String.self, forKey: .label),
                 size: c.decode(ImageSize.self, forKey: .size))
+        case "video":
+            self = try .video(
+                url: c.decode(String.self, forKey: .url),
+                label: c.decode(String.self, forKey: .label),
+                width: c.decode(Int.self, forKey: .width),
+                height: c.decode(Int.self, forKey: .height))
         case "toggle":
             self = try .toggle(
                 label: c.decode(String.self, forKey: .label),

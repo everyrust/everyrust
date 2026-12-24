@@ -97,6 +97,12 @@ pub enum Widget {
         label: String,
         size: ImageSize,
     },
+    Video {
+        url: String,
+        label: String,
+        width: u16,
+        height: u16,
+    },
     Toggle {
         label: String,
         on: bool,
@@ -454,8 +460,8 @@ pub trait View<Event>: Into<Node<Event>> {
     /// fill share the width equally. A row or column with a child that fills also
     /// fills. A [`TextField`], a [`DatePicker`], a [`DateRangePicker`], a [`TimePicker`], a [`Select`], a
     /// [`MultiSelect`], a [`Toggle`], a
-    /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with
-    /// content always do.
+    /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`Video`], a [`List`] and
+    /// a button with content always do.
     fn fill(self) -> Node<Event> {
         let mut node = self.into();
         node.fill = true;
@@ -609,6 +615,60 @@ impl Image {
         );
         self.size = ImageSize::Wide { width, height };
         self
+    }
+}
+
+/// A video, in the player of the platform with its own buttons.
+///
+/// It starts when the user presses play. The app doesn't know how far it is.
+#[derive(Debug, Clone)]
+pub struct Video {
+    url: String,
+    label: String,
+    width: u16,
+    height: u16,
+}
+
+impl Video {
+    /// `url` is an `https` URL of a file that every platform can play, such as MP4 with
+    /// H.264. `label` is what assistive technology reads.
+    pub fn new(url: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            url: url.into(),
+            label: label.into(),
+            width: 16,
+            height: 9,
+        }
+    }
+
+    /// The shape of the player, which takes all the free width. The default is `ratio(16, 9)`.
+    /// A video with another shape has black bars.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a number is 0.
+    #[must_use]
+    pub const fn ratio(mut self, width: u16, height: u16) -> Self {
+        assert!(
+            width > 0 && height > 0,
+            "a video needs a width and a height"
+        );
+        self.width = width;
+        self.height = height;
+        self
+    }
+}
+
+impl<Event> From<Video> for Node<Event> {
+    fn from(video: Video) -> Self {
+        let mut node = Self::new(Widget::Video {
+            url: video.url,
+            label: video.label,
+            width: video.width,
+            height: video.height,
+        });
+        node.fill = true;
+        node
     }
 }
 

@@ -6,4 +6,7 @@
     <string name="everyrust_less">%1$s: one less</string>
     <string name="everyrust_menu">More options</string>
     <string name="everyrust_more">%1$s: one more</string>
+    <string name="everyrust_fullscreen">Full screen</string>
+    <string name="everyrust_fullscreen_exit">Leave full screen</string>
+    <string name="everyrust_video_controls">Show or hide the controls</string>
 </resources>

@@ -1,0 +1,103 @@
+# What comes next
+
+These five features are musts for real apps. Each one is done when it works on iOS, Android
+and the web, and uses the platform's own control where there is one
+([native first](../CLAUDE.md)). [All native libraries that apps need](#every-native-library-that-apps-need)
+are below.
+
+| | iOS | Android | Browser | State |
+| --- | --- | --- | --- | --- |
+| 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
+| 2. Hot reload | The same for all | The same for all | The same for all | Next |
+| 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Planned |
+| 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
+| 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
+
+A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
+browsers have no control, so we look at the options first.
+
+## Hot reload
+
+The renderers get only JSON, so the Rust code doesn't need to run on the phone while you develop.
+It can run on your computer and send the same JSON over the network. After a change, only the Rust
+code is built again, and the app stays open.
+
+The open question is how the model survives, such as the text in a form. We could send the past
+events again, or save the model, which then has to support it.
+
+## Camera and photos
+
+An effect like HTTP: the app asks for a photo and gets the file, or nothing if the user closes the
+camera. The system camera needs no camera code in the app. A live camera picture inside a screen,
+such as for scanning a code, is a separate feature.
+
+## Animations
+
+The app says what changes and how, such as "fade" or "move", and the platform draws each frame.
+Rust doesn't send a message for each frame. Free drawing, such as a chart, is a separate feature.
+
+## Maps
+
+- **Android:** Google Maps needs a key from Google for each app, and Google Play services.
+- **Browser:** there is no map control. We need a library, such as MapLibre, and a server that
+  sends the map. This breaks "native first", so we decide it before we build it.
+
+## Every native library that apps need
+
+What common apps use, and what each platform has for it. "Add-on" means that it is not a part of
+the framework, and only the apps that need it get it. This keeps other apps small, and their
+privacy forms short.
+
+### Have
+
+| | iOS | Android | Browser |
+| --- | --- | --- | --- |
+| Calls to a server | URLSession | OkHttp | `fetch` |
+| Small storage | A file of the app | A file of the app | IndexedDB |
+| Secrets | Keychain | Keystore | None |
+| Images | ImageIO | Coil | `<img>` |
+| Video | AVKit | Media3 | `<video>` |
+
+### Must have
+
+| | iOS | Android | Browser | Where |
+| --- | --- | --- | --- | --- |
+| Camera, one photo | UIImagePickerController | System camera | File field | Built in |
+| Pick photos and videos | PhotosPicker | Photo Picker | File field | Built in |
+| Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
+| Share | ShareLink | Sharesheet | Web Share | Built in |
+| Open a link, mail, phone or map app | openURL | Intent | Link | Built in |
+| Links that open the app | Universal Links | App Links | Address of the page | Built in |
+| Copy and paste | UIPasteboard | ClipboardManager | Clipboard API | Built in |
+| Permissions | Each framework | Activity Result | Permissions API | Built in |
+| Haptics | sensoryFeedback | HapticFeedback | None on an iPhone | Built in |
+| Location | Core Location | Fused Location | Geolocation | Add-on |
+| Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
+| Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
+| Notifications of the app itself | UserNotifications | NotificationManager | Notifications API | Add-on |
+| Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
+| Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |
+| Web page in the app, sign in with a browser | WKWebView, ASWebAuthenticationSession | WebView, Custom Tabs | `<iframe>`, redirect | Add-on |
+| Database | SQLite | SQLite | SQLite in WebAssembly | Add-on, in Rust |
+
+### Later
+
+| | iOS | Android | Browser |
+| --- | --- | --- | --- |
+| Selling digital goods | StoreKit | Play Billing | A payment service |
+| Paying for real goods | Apple Pay | Google Pay | Payment Request |
+| Ads | Google Mobile Ads | Google Mobile Ads | AdSense |
+| Live camera and scanning codes | AVFoundation, VisionKit | CameraX, ML Kit | `getUserMedia` |
+| Play and record sound | AVFoundation | Media3, AudioRecord | Web Audio |
+| Work in the background | BackgroundTasks | WorkManager | Service worker |
+| Widgets on the home screen | WidgetKit | Glance | None |
+| Contacts and calendar | Contacts, EventKit | Contacts and Calendar Provider | None that works everywhere |
+| Bluetooth and NFC | Core Bluetooth, Core NFC | Bluetooth, NFC | Chrome only |
+| Health data | HealthKit | Health Connect | None |
+| Sensors | Core Motion | SensorManager | Device events |
+| Charts | Swift Charts | None | None |
+| Crash reports and statistics | MetricKit, or a service | Play Vitals, or a service | A service |
+
+**What comes before the add-ons:** a way for an app to add its own native view and its own native
+call, in Swift and Kotlin, without a change to Everyrust. Then anybody can write an add-on, and we
+don't have to build all of this ourselves.
