@@ -427,6 +427,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - There is no secure storage in a browser, and none that asks for a fingerprint or a face.
 - There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
+- The [frame rate](../docs/frame-rate.md) has not been measured on real phones yet.
 
 ## Changing the protocol
 
