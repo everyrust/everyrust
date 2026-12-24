@@ -2,6 +2,8 @@ name: "TeaShop"
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI
+  EveryrustShare:
+    path: ../../../swift/EveryrustShare
 targets:
   "TeaShop":
     type: application
@@ -11,6 +13,7 @@ targets:
     dependencies:
       - package: EveryrustUI
         product: EveryrustHost
+      - package: EveryrustShare
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.teashop
       # So that no app name is also the name of a Swift module.
