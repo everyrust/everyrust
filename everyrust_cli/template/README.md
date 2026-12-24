@@ -44,6 +44,16 @@ the app go in `assets/images`.
 Git doesn't keep empty folders, so some have a file `.gitkeep`. Delete it when there is
 something else in the folder.
 
+## App icon
+
+The app has the icon of Everyrust until you replace these files with your own:
+
+| Platform | File                                                                                    |
+| -------- | --------------------------------------------------------------------------------------- |
+| iOS      | `apple/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, 1024 × 1024, not transparent |
+| Android  | `ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml` in `android/app/src/main/res/drawable`. In Android Studio, choose New, Image Asset |
+| Web      | `web/page/icon.svg` and `web/page/apple-touch-icon.png`, 180 × 180                      |
+
 ## Run
 
 **Web**, at `http://localhost:8080`:
@@ -92,7 +102,7 @@ cargo test --test notes     # one file
 
 - The app's id is `{{id}}`. Choose your own before you publish the app. It is in
   `apple/project.yml`, `android/app/build.gradle.kts` and `MainActivity.kt`.
-- There is no app icon or release signing yet.
+- There is no release signing yet.
 - What `core/storage.rs` and `core/cache.rs` save is not encrypted. Passwords and tokens belong
   in `core/security`, which uses the Keychain of iOS and the Keystore of Android. A browser has
   no such place, so there it gives an error.
