@@ -50,6 +50,7 @@ pub enum Event {
     GreetingSent,
     ResetPressed,
     ResetConfirmed,
+    ResetUndone,
     AlertClosed,
     SectionChanged(Option<usize>),
 }
@@ -83,6 +84,7 @@ pub struct Model {
     idea: Idea,
     filter: String,
     demo: Demo,
+    demo_before_reset: Demo,
     /// When the app started.
     now: Option<Now>,
 }
@@ -308,7 +310,16 @@ impl App for Notes {
                 model.demo.alert = Some(DemoAlert::Hello);
             }
             Event::ResetPressed => model.demo.alert = Some(DemoAlert::Reset),
-            Event::ResetConfirmed => model.demo = Demo::default(),
+            Event::ResetConfirmed => {
+                model.demo.alert = None;
+                model.demo_before_reset = std::mem::take(&mut model.demo);
+                return render().and(
+                    Message::new("The tab is reset")
+                        .action("Undo", Event::ResetUndone)
+                        .show(),
+                );
+            }
+            Event::ResetUndone => model.demo = std::mem::take(&mut model.demo_before_reset),
             Event::AlertClosed => model.demo.alert = None,
             Event::SectionChanged(open) => model.demo.section = open,
         }

@@ -1,4 +1,4 @@
-//! HTTP with `fetch`, storage with IndexedDB, the clock, and short messages.
+//! HTTP with `fetch`, storage with IndexedDB, and the clock.
 
 use std::cell::OnceCell;
 
@@ -11,7 +11,7 @@ use web_sys::{
     IdbTransactionMode, Request, RequestCache, RequestCredentials, RequestInit, Response,
 };
 
-use super::{dates, dom, window};
+use super::{dates, window};
 use crate::effects::{Bytes, Effect, EffectResult, Reason};
 
 const STORE: &str = "values";
@@ -60,11 +60,6 @@ impl Effects {
             Work::Waiting(Effect::Now) => {
                 let (date, time) = dates::now();
                 Ok(EffectResult::Now { date, time })
-            }
-            // A browser has no control for this, so only a screen reader gets it.
-            Work::Waiting(Effect::Message { text, .. }) => {
-                dom::say(&text);
-                Ok(EffectResult::Message { pressed: false })
             }
             // These continue in the order in which they came, and before any later one,
             // because all of them wait for the same promise.
@@ -170,7 +165,7 @@ impl Stored {
     }
 }
 
-fn promise(setup: impl Fn(&Function, &Function)) -> Promise {
+pub fn promise(setup: impl Fn(&Function, &Function)) -> Promise {
     Promise::new(&mut |resolve, reject| setup(&resolve, &reject))
 }
 

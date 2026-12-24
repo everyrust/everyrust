@@ -523,6 +523,35 @@
           button("Reset").click();
           all("dialog .er-destructive")[0].click();
           same([all("dialog").length, all(".er-switch")[0].checked], [0, false]);
+        });
+
+        await test("a message undoes, gives way to the next one, and goes away", async () => {
+          const status = () => texts(".er-status");
+          same(texts(".er-message"), ["The tab is reset Undo"]);
+          same(status(), ["The tab is reset"]);
+          same(all(".er-message:popover-open").length, 1);
+          // Above the tabs, and it can be pressed there.
+          const undo = button("Undo");
+          const { x, y, width, height } = undo.getBoundingClientRect();
+          same(page().elementFromPoint(x + width / 2, y + height / 2) === undo, true);
+          undo.click();
+          same([texts(".er-message"), status()], [[], [""]]);
+          same(all(".er-switch")[0].checked, true);
+
+          const reset = () => {
+            button("Reset").click();
+            all("dialog .er-destructive")[0].click();
+          };
+          reset();
+          reset();
+          same(texts(".er-message").length, 1);
+          const start = performance.now();
+          while (texts(".er-message").length) {
+            if (performance.now() - start > 12_000) throw Error("it stays");
+            await new Promise((done) => setTimeout(done, 100));
+          }
+          same(performance.now() - start > 9_500, true);
+          same(all(".er-switch")[0].checked, false);
           await click("Notes");
         });
 

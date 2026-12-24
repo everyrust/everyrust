@@ -3,6 +3,7 @@
 mod dates;
 mod dom;
 mod effects;
+mod message;
 mod popup;
 
 use std::cell::{Cell, RefCell};
@@ -15,7 +16,7 @@ use web_sys::{
     PopStateEvent, Window,
 };
 
-use crate::effects::{EffectRequest, EffectResponse};
+use crate::effects::{Effect, EffectRequest, EffectResponse, EffectResult};
 use crate::ffi::Reply;
 use crate::{Action, Host, Node, NodeId, UiEffect, UiEvent};
 use dom::Dom;
@@ -39,6 +40,7 @@ where
         host: RefCell::new(host),
         dom: RefCell::new(Dom::new()),
         effects: Effects::new(name),
+        message: RefCell::new(None),
         history: PageHistory::new(),
     });
     runner.listen();
@@ -52,6 +54,8 @@ struct Runner<A: App> {
     host: RefCell<Host<A>>,
     dom: RefCell<Dom>,
     effects: Effects,
+    /// The short message that the user sees now.
+    message: RefCell<Option<message::Shown>>,
     history: PageHistory,
 }
 
@@ -171,7 +175,9 @@ where
         let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
             return;
         };
-        if button.matches(".er-back").is_ok_and(|yes| yes) {
+        if message::has(&button) {
+            self.close_message(true);
+        } else if button.matches(".er-back").is_ok_and(|yes| yes) {
             let screens = self.dom.borrow().screens_above_root();
             if let Some((navigation, depth @ 1..)) = screens {
                 self.send(navigation, Action::Back { depth: depth - 1 });
@@ -363,16 +369,55 @@ where
         self.dom.borrow_mut().apply(reply.patches);
         self.update_history();
         for EffectRequest { id, effect } in reply.effects {
+            if let Effect::Message { text, action } = effect {
+                self.show_message(id, &text, action.as_deref());
+                continue;
+            }
             let runner = Rc::clone(self);
             let work = self.effects.begin(effect);
             wasm_bindgen_futures::spawn_local(async move {
                 let result = runner.effects.finish(work).await;
-                let reply = runner
-                    .host
-                    .borrow_mut()
-                    .respond(EffectResponse { id, result });
-                runner.receive(reply);
+                runner.respond(id, result);
             });
+        }
+    }
+
+    fn respond(self: &Rc<Self>, id: u64, result: EffectResult) {
+        let response = EffectResponse { id, result };
+        let reply = self.host.borrow_mut().respond(response);
+        self.receive(reply);
+    }
+
+    fn show_message(self: &Rc<Self>, id: u64, text: &str, action: Option<&str>) {
+        self.close_message(false);
+        let Some(message) = message::Shown::new(id, text, action) else {
+            self.respond(id, EffectResult::Message { pressed: false });
+            return;
+        };
+        let mut milliseconds = message.milliseconds;
+        self.message.replace(Some(message));
+        let runner = Rc::clone(self);
+        wasm_bindgen_futures::spawn_local(async move {
+            loop {
+                message::wait(milliseconds).await;
+                let is_in_use = match &*runner.message.borrow() {
+                    Some(message) if message.id == id => message.is_in_use(),
+                    _ => return,
+                };
+                if !is_in_use {
+                    break;
+                }
+                milliseconds = 1_000;
+            }
+            runner.close_message(false);
+        });
+    }
+
+    /// The time of the message is over, or the user pressed its button.
+    fn close_message(self: &Rc<Self>, pressed: bool) {
+        if let Some(message) = self.message.take() {
+            message.remove();
+            self.respond(message.id, EffectResult::Message { pressed });
         }
     }
 

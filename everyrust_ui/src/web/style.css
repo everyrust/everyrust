@@ -1056,3 +1056,16 @@ summary.er-input::-webkit-details-marker {
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* The browser draws it. This is only its place: below everything, but above the tabs. */
+.er-message {
+  position: fixed;
+  inset-block: auto calc(1rem + env(safe-area-inset-bottom));
+  max-width: calc(100% - 2rem);
+}
+
+@media (max-width: 47.99rem) {
+  body:has(> .er-tabs) > .er-message {
+    inset-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

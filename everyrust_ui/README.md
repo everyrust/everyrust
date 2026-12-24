@@ -372,9 +372,11 @@ Event::NoteDeleted(id) => {
 - On Android it is Material's snackbar, in a `Screen`.
 - Apple has no control for it. On iOS 26.1 and later, it is in the bar above the tabs, if
   `Tabs` are the root of the app.
-- With an older iOS or without tabs, an iPhone only vibrates, and in a browser nothing is
-  seen. Screen readers say the text, but **there is no button**.
-- A sheet hides it, so close the sheet first.
+- With an older iOS or without tabs, an iPhone only vibrates and a screen reader says the
+  text, but **there is no button**.
+- Browsers have no control for it either. It is a popover, which looks as the browser draws
+  it, and it waits while the pointer or the focus is on it. Your page can style `.er-message`.
+- A sheet hides it or blocks its button, so close the sheet first.
 
 So a message is never the only sign of what happened, or the only way to do something. For
 what the user has to know, use an `Alert`.

@@ -46,8 +46,8 @@ cargo test
 We made this app to find out, and rebuilt it when there were more widgets. The most
 important is first.
 
-1. **A short message can't be seen everywhere.** In a browser, and before iOS 26.1, only the
-   number on the cart shows that "Order again" did something.
+1. **A short message can't be seen everywhere.** Before iOS 26.1, only the number on the
+   cart shows that "Order again" did something.
 2. **Few icons,** and an app can't bring its own.
 3. **No button with only an icon,** outside a toolbar, such as a star next to the name of
    a tea.
