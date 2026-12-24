@@ -152,6 +152,7 @@
                             "fill": false,
                             "id": 19,
                             "widget": {
+                              "disabled": false,
                               "icon": "add",
                               "label": "Add",
                               "style": "standard",
@@ -212,6 +213,8 @@
                             "fill": true,
                             "id": 25,
                             "widget": {
+                              "error": null,
+                              "kind": "text",
                               "label": "Name",
                               "multiline": true,
                               "type": "textField",
@@ -220,9 +223,23 @@
                           },
                           {
                             "children": [],
-                            "fill": false,
+                            "fill": true,
                             "id": 26,
                             "widget": {
+                              "error": null,
+                              "kind": "email",
+                              "label": "Email",
+                              "multiline": false,
+                              "type": "textField",
+                              "value": ""
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": false,
+                            "id": 27,
+                            "widget": {
+                              "disabled": false,
                               "icon": "edit",
                               "label": "Save",
                               "style": "primary",
@@ -232,8 +249,9 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 27,
+                            "id": 28,
                             "widget": {
+                              "disabled": false,
                               "icon": null,
                               "label": "Delete",
                               "style": "destructive",
@@ -245,7 +263,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 29,
+                                "id": 30,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -254,8 +272,9 @@
                               }
                             ],
                             "fill": true,
-                            "id": 28,
+                            "id": 29,
                             "widget": {
+                              "disabled": false,
                               "icon": null,
                               "label": "Open",
                               "style": "standard",
@@ -267,7 +286,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 31,
+                                "id": 32,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -277,7 +296,7 @@
                               {
                                 "children": [],
                                 "fill": false,
-                                "id": 32,
+                                "id": 33,
                                 "widget": {
                                   "style": "body",
                                   "type": "text",
@@ -286,7 +305,7 @@
                               }
                             ],
                             "fill": false,
-                            "id": 30,
+                            "id": 31,
                             "widget": {
                               "align": "end",
                               "gap": "small",
@@ -296,7 +315,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 33,
+                            "id": 34,
                             "widget": {
                               "label": "Apples",
                               "size": {
@@ -311,7 +330,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 34,
+                            "id": 35,
                             "widget": {
                               "label": "",
                               "size": {
@@ -324,7 +343,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 35,
+                            "id": 36,
                             "widget": {
                               "label": "Gift",
                               "on": false,
@@ -371,7 +390,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 38,
+                    "id": 39,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -381,7 +400,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 39,
+                    "id": 40,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -390,7 +409,7 @@
                   }
                 ],
                 "fill": false,
-                "id": 37,
+                "id": 38,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -399,7 +418,7 @@
               }
             ],
             "fill": false,
-            "id": 36,
+            "id": 37,
             "widget": {
               "icon": "settings",
               "title": "Icons",

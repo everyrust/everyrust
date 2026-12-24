@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `TextField::kind`, `TextField::error` and `Button::disabled` to `everyrust_ui`. On
+  iOS, the label of a field stays when it has text.
 - Added the example `tea-shop`. On iOS, text buttons are now large enough for a finger,
   buttons in a sheet follow the theme, and what is around a list has its background.
 - Added `Image`, `Toggle` and `Alert` to `everyrust_ui`, and `Screen::sheet` and

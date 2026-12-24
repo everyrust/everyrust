@@ -10,8 +10,8 @@ use web_sys::{
 
 use super::window;
 use crate::{
-    Align, ButtonStyle, Corners, Gap, IconName, ImageSize, NodeId, Patch, TextStyle, Theme, Widget,
-    WireNode,
+    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, TextStyle,
+    Theme, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -335,10 +335,14 @@ impl Dom {
                 button
             }
             Widget::TextField { multiline, .. } => {
-                let label = self.create("label", "er-field");
-                append(&label, &self.create("span", "er-field-label"));
-                append(&label, &self.field(*multiline));
-                label
+                let field = self.create("div", "er-field");
+                append(&field, &self.create("label", "er-field-label"));
+                append(&field, &self.field(*multiline));
+                let error = self.create("div", "er-error");
+                // Read when it appears, after what the user is typing.
+                set(&error, "aria-live", "polite");
+                append(&field, &error);
+                field
             }
             Widget::Icon { .. } => self.create("span", "er-icon"),
             Widget::Row { .. } => self.create("div", "er-line"),
@@ -468,21 +472,32 @@ impl Dom {
                     let _ = element.remove_attribute("aria-level");
                 }
             }
-            Widget::Button { label, icon, style } => {
+            Widget::Button {
+                label,
+                icon,
+                style,
+                disabled,
+            } => {
                 element.set_class_name(match style {
                     ButtonStyle::Standard => "er-button",
                     ButtonStyle::Primary => "er-button er-primary",
                     ButtonStyle::Destructive => "er-button er-destructive",
                 });
                 set(element, "aria-label", label);
+                element
+                    .toggle_attribute_with_force("disabled", *disabled)
+                    .expect("the attribute name is valid");
                 self.paint_label(&part(element, "er-label"), label, *icon);
             }
             Widget::TextField {
                 label,
                 value,
                 multiline,
+                kind,
+                error,
             } => {
-                part(element, "er-field-label").set_text_content(Some(label));
+                let title = part(element, "er-field-label");
+                title.set_text_content(Some(label));
                 let mut input = part(element, "er-input");
                 if matches!(old, Some(Widget::TextField { multiline: old, .. }) if old != multiline)
                 {
@@ -491,6 +506,24 @@ impl Dom {
                         .replace_with_with_node_1(&new)
                         .expect("the field is on screen");
                     input = new;
+                }
+                let id = element.get_attribute(ID).expect("every node has an id");
+                input.set_id(&format!("er-input-{id}"));
+                set(&title, "for", &input.id());
+                set_kind(&input, *kind, *multiline);
+
+                let problem = part(element, "er-error");
+                problem.set_id(&format!("er-error-{id}"));
+                let text = error.as_deref().unwrap_or("");
+                if problem.text_content().as_deref() != Some(text) {
+                    problem.set_text_content(Some(text));
+                }
+                if error.is_some() {
+                    set(&input, "aria-invalid", "true");
+                    set(&input, "aria-describedby", &problem.id());
+                } else {
+                    let _ = input.remove_attribute("aria-invalid");
+                    let _ = input.remove_attribute("aria-describedby");
                 }
                 set_value(&input, value);
             }
@@ -736,6 +769,39 @@ impl Dom {
 }
 
 /// Change the text of a field only if it is different, and keep the cursor.
+/// The keyboard of a phone, and what the browser can fill in. The type of the input stays
+/// "text", because an "email" input hides spaces from the app and has no cursor position.
+fn set_kind(input: &Element, kind: FieldKind, multiline: bool) {
+    let (keyboard, autocomplete) = match kind {
+        FieldKind::Text => (None, None),
+        FieldKind::Name => (None, Some("name")),
+        FieldKind::Email => (Some("email"), Some("email")),
+        FieldKind::Phone => (Some("tel"), Some("tel")),
+        // Only a field with several lines can hold a whole address.
+        FieldKind::Address if multiline => (None, Some("street-address")),
+        FieldKind::Address => (None, Some("address-line1")),
+        FieldKind::Number => (Some("decimal"), None),
+    };
+    let capitals = match kind {
+        FieldKind::Name => Some("words"),
+        FieldKind::Email => Some("none"),
+        _ => None,
+    };
+    let spelling = matches!(kind, FieldKind::Name | FieldKind::Email).then_some("false");
+    for (name, value) in [
+        ("inputmode", keyboard),
+        ("autocomplete", autocomplete),
+        ("autocapitalize", capitals),
+        ("spellcheck", spelling),
+    ] {
+        if let Some(value) = value {
+            set(input, name, value);
+        } else {
+            let _ = input.remove_attribute(name);
+        }
+    }
+}
+
 fn set_value(field: &Element, value: &str) {
     if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
         if input.value() != value {

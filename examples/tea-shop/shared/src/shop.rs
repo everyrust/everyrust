@@ -158,7 +158,37 @@ impl Cart {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Customer {
     pub name: String,
+    /// Not in data from before the form had it.
+    #[serde(default)]
+    pub email: String,
     pub address: String,
+}
+
+/// What is wrong with the texts of a [`Customer`].
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Problems {
+    pub name: Option<&'static str>,
+    pub email: Option<&'static str>,
+    pub address: Option<&'static str>,
+}
+
+impl Customer {
+    pub fn problems(&self) -> Problems {
+        let missing = |text: &str, problem| text.trim().is_empty().then_some(problem);
+        // Only finds typing mistakes. Whether an address exists shows when it gets mail.
+        let is_email = |text: &str| {
+            text.split_once('@').is_some_and(|(name, domain)| {
+                !name.is_empty() && domain.contains('.') && !text.contains(char::is_whitespace)
+            })
+        };
+        let email = self.email.trim();
+        Problems {
+            name: missing(&self.name, "Write your name"),
+            email: missing(email, "Write your email")
+                .or_else(|| (!is_email(email)).then_some("Write it like name@example.com")),
+            address: missing(&self.address, "Write where the tea should go"),
+        }
+    }
 }
 
 /// An order keeps its texts and its total, because teas and prices change.

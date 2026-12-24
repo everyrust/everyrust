@@ -42,21 +42,21 @@ cargo test
 
 ## What Everyrust is missing
 
-We made this app to find out. The most important is first.
+We made this app to find out. The most important is first. Forms were on top of the
+list, and now have errors, keyboards and disabled buttons.
 
-1. **A form can't guide people.** A field can't show a problem, choose a keyboard (email,
-   phone, number), fill in a name or address, or start with the focus. A button can't be
-   disabled. On iOS, a field loses its label when it has text.
-2. **No date or time.** An app can't ask for today's date, so orders have only a number.
-3. **Few icons.** There are seven, and none for a cart, so the cart has a plus.
-4. **No button with only an icon,** outside a toolbar. "−" and "+" are texts, and a screen
+1. **No date or time.** An app can't ask for today's date, so orders have only a number.
+2. **Few icons.** There are seven, and none for a cart, so the cart has a plus.
+3. **No button with only an icon,** outside a toolbar. "−" and "+" are texts, and a screen
    reader can't say "One more".
-5. **No badge on a tab.** The count is in its title: "Cart (2)".
-6. **No chosen row.** Next to an open tea, the list doesn't show which one it is.
-7. **No format for money and dates** of the user's country, and no translations.
-8. **No short message** that goes away, such as "Added to cart".
-9. **The web server for development always uses port 8080,** so two apps can't run at the
+4. **No badge on a tab.** The count is in its title: "Cart (2)".
+5. **No chosen row.** Next to an open tea, the list doesn't show which one it is.
+6. **No format for money and dates** of the user's country, and no translations.
+7. **No short message** that goes away, such as "Added to cart".
+8. **The web server for development always uses port 8080,** so two apps can't run at the
    same time.
+9. **A field can't take the focus** from the app, and the return key doesn't go to the
+   next field. There is no field for passwords.
 
 Real orders also need payment, sign-in and secure storage.
 

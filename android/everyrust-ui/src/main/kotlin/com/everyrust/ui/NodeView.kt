@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -78,6 +79,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -88,9 +91,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -110,6 +118,9 @@ private val LocalBack = compositionLocalOf<(() -> Unit)?> { null }
 private val LocalTextAlign = compositionLocalOf { TextAlign.Start }
 
 private val Spacing = 8.dp
+
+/** What Material uses for things that can't be used now. */
+private const val DisabledAlpha = 0.38f
 private val Margin = 16.dp
 
 @Composable
@@ -190,6 +201,7 @@ private fun TextView(widget: Widget.Text, modifier: Modifier) {
 private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) {
     val engine = LocalEngine.current
     val press = { engine.send(node, Action.Press) }
+    val enabled = !widget.disabled
     val theme = LocalTheme.current
     val shape = theme?.buttons?.shape ?: ButtonDefaults.shape
     val label: @Composable () -> Unit = {
@@ -200,18 +212,20 @@ private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) 
         node.children.isNotEmpty() ->
             Box(
                 modifier
-                    .clickable(onClickLabel = widget.label, role = Role.Button, onClick = press)
+                    .clickable(enabled, widget.label, Role.Button, onClick = press)
+                    .alpha(if (enabled) 1f else DisabledAlpha)
                     .padding(horizontal = Margin, vertical = 12.dp)
             ) {
                 AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
             }
         widget.style == ButtonStyle.Primary ->
-            Button(press, modifier, shape = shape, colors = primaryColors(theme)) { label() }
+            Button(press, modifier, enabled, shape, primaryColors(theme)) { label() }
         widget.style == ButtonStyle.Destructive ->
             TextButton(
                 press,
                 modifier,
-                shape = shape,
+                enabled,
+                shape,
                 colors =
                     ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -219,7 +233,7 @@ private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) 
             ) {
                 label()
             }
-        else -> TextButton(press, modifier, shape = shape) { label() }
+        else -> TextButton(press, modifier, enabled, shape) { label() }
     }
 }
 
@@ -252,12 +266,44 @@ private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modi
                 engine.send(node, Action.Change(text))
             }
         },
-        modifier = modifier,
+        modifier =
+            modifier.semantics {
+                widget.kind.content?.let { contentType = it }
+                widget.error?.let { error(it) }
+            },
         label = { Text(widget.label) },
+        supportingText = widget.error?.let { { Text(it) } },
+        isError = widget.error != null,
+        keyboardOptions = widget.kind.keyboard,
         singleLine = !widget.multiline,
         minLines = if (widget.multiline) 3 else 1,
     )
 }
+
+private val FieldKind.keyboard: KeyboardOptions
+    get() =
+        when (this) {
+            FieldKind.Text -> KeyboardOptions.Default
+            FieldKind.Name ->
+                KeyboardOptions(KeyboardCapitalization.Words, autoCorrectEnabled = false)
+            FieldKind.Email ->
+                KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Email)
+            FieldKind.Phone -> KeyboardOptions(keyboardType = KeyboardType.Phone)
+            FieldKind.Address -> KeyboardOptions(KeyboardCapitalization.Words)
+            FieldKind.Number -> KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        }
+
+/** What Android offers to fill in. */
+private val FieldKind.content: ContentType?
+    get() =
+        when (this) {
+            FieldKind.Text,
+            FieldKind.Number -> null
+            FieldKind.Name -> ContentType.PersonFullName
+            FieldKind.Email -> ContentType.EmailAddress
+            FieldKind.Phone -> ContentType.PhoneNumber
+            FieldKind.Address -> ContentType.PostalAddress
+        }
 
 @Composable
 private fun ToggleView(node: UiNode, widget: Widget.Toggle, modifier: Modifier) {
@@ -581,7 +627,7 @@ private fun ToolbarButton(node: UiNode) {
     if (widget?.icon == null) {
         NodeView(node)
     } else {
-        IconButton({ engine.send(node, Action.Press) }) {
+        IconButton({ engine.send(node, Action.Press) }, enabled = !widget.disabled) {
             Icon(widget.icon.vector(), widget.label)
         }
     }
@@ -591,15 +637,19 @@ private fun ToolbarButton(node: UiNode) {
 private fun MainButton(node: UiNode) {
     val engine = LocalEngine.current
     val widget = node.widget as? Widget.Button ?: return
-    val press = { engine.send(node, Action.Press) }
+    val press = { if (!widget.disabled) engine.send(node, Action.Press) }
     val shape = LocalTheme.current?.buttons?.shape
+    // Material has no floating button that is disabled.
+    val modifier =
+        if (widget.disabled) Modifier.alpha(DisabledAlpha).semantics { disabled() } else Modifier
     if (widget.icon == null) {
         ExtendedFloatingActionButton(
             press,
+            modifier,
             shape = shape ?: FloatingActionButtonDefaults.extendedFabShape,
         ) { Text(widget.label) }
     } else {
-        FloatingActionButton(press, shape = shape ?: FloatingActionButtonDefaults.shape) {
+        FloatingActionButton(press, modifier, shape ?: FloatingActionButtonDefaults.shape) {
             Icon(widget.icon.vector(), widget.label)
         }
     }

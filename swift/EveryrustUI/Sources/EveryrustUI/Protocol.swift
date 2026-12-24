@@ -7,8 +7,8 @@ public typealias NodeID = UInt64
 
 enum Widget: Equatable {
     case text(value: String, style: TextStyle)
-    case button(label: String, icon: IconName?, style: ButtonStyle)
-    case textField(label: String, value: String, multiline: Bool)
+    case button(label: String, icon: IconName?, style: ButtonStyle, disabled: Bool)
+    case textField(TextField)
     case icon(name: IconName, label: String)
     case row(gap: Gap, align: Align)
     case column(gap: Gap, align: Align)
@@ -23,6 +23,15 @@ enum Widget: Equatable {
     case sheet
     case alert(title: String, message: String, close: String)
 
+    struct TextField: Decodable, Equatable {
+        let label: String
+        var value: String
+        let multiline: Bool
+        let kind: FieldKind
+        let error: String?
+    }
+
+    enum FieldKind: String, Decodable { case text, name, email, phone, address, number }
     enum TextStyle: String, Decodable { case title, headline, body, caption }
     enum ButtonStyle: String, Decodable { case standard, primary, destructive }
     enum Gap: String, Decodable { case none, small, standard, large }
@@ -33,7 +42,7 @@ enum Widget: Equatable {
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
-        case type, value, style, label, icon, multiline, name, deletable, selected, title
+        case type, value, style, label, icon, disabled, name, deletable, selected, title
         case gap, align, source, size, on, message, close
     }
 
@@ -49,12 +58,9 @@ extension Widget: Decodable {
             self = try .button(
                 label: c.decode(String.self, forKey: .label),
                 icon: c.decodeIfPresent(IconName.self, forKey: .icon),
-                style: c.decode(ButtonStyle.self, forKey: .style))
-        case "textField":
-            self = try .textField(
-                label: c.decode(String.self, forKey: .label),
-                value: c.decode(String.self, forKey: .value),
-                multiline: c.decode(Bool.self, forKey: .multiline))
+                style: c.decode(ButtonStyle.self, forKey: .style),
+                disabled: c.decode(Bool.self, forKey: .disabled))
+        case "textField": self = try .textField(TextField(from: decoder))
         case "icon":
             self = try .icon(
                 name: c.decode(IconName.self, forKey: .name),

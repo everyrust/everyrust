@@ -11,7 +11,7 @@ mod ui;
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{prelude::*, storage::DataResult};
 
-use shop::Saved;
+use shop::{Problems, Saved};
 
 everyrust_ui::export_app!(
     TeaShop,
@@ -75,6 +75,7 @@ pub enum Event {
     OrderPressed,
     OrderClosed,
     NameChanged(String),
+    EmailChanged(String),
     AddressChanged(String),
     GiftChanged(bool),
     MessageChanged(String),
@@ -122,6 +123,9 @@ impl App for TeaShop {
             Event::OrderClosed => model.form = None,
             Event::NameChanged(name) => {
                 return change(model, |saved| saved.customer.name = name);
+            }
+            Event::EmailChanged(email) => {
+                return change(model, |saved| saved.customer.email = email);
             }
             Event::AddressChanged(address) => {
                 return change(model, |saved| saved.customer.address = address);
@@ -173,10 +177,7 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
     let (Some(form), Some(saved)) = (&mut model.form, &model.saved) else {
         return Command::done();
     };
-    let is_complete = [&saved.customer.name, &saved.customer.address]
-        .iter()
-        .all(|text| !text.trim().is_empty());
-    if !is_complete || saved.cart.is_empty() {
+    if saved.customer.problems() != Problems::default() || saved.cart.is_empty() {
         form.is_checked = true;
         return render();
     }
@@ -233,21 +234,31 @@ mod tests {
     }
 
     #[test]
-    fn an_order_needs_a_name_and_an_address() {
+    fn an_order_needs_to_know_who_gets_it() {
         let mut model = shop([
             add("butter"),
             add("butter"),
             Event::OrderPressed,
             Event::NameChanged("Tashi".into()),
+            Event::EmailChanged("tashi@".into()),
             Event::AddressChanged("  ".into()),
             Event::GiftChanged(true),
             Event::MessageChanged("Enjoy!".into()),
             Event::OrderSent,
         ]);
         assert!(model.form.as_ref().is_some_and(|form| form.is_checked));
-        assert!(model.saved.as_ref().unwrap().orders.is_empty());
+        let saved = model.saved.as_ref().unwrap();
+        assert!(saved.orders.is_empty());
+        let problems = saved.customer.problems();
+        assert_eq!(problems.name, None);
+        assert_eq!(problems.email, Some("Write it like name@example.com"));
+        assert_eq!(problems.address, Some("Write where the tea should go"));
 
-        for event in [Event::AddressChanged("Paro".into()), Event::OrderSent] {
+        for event in [
+            Event::EmailChanged("tashi@example.com ".into()),
+            Event::AddressChanged("Paro".into()),
+            Event::OrderSent,
+        ] {
             let _ = TeaShop.update(event, &mut model);
         }
 

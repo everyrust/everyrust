@@ -23,7 +23,8 @@ pub fn tea_summary(tea: &Tea, text: impl Into<String>) -> Row<Event> {
 pub fn tea_count(tea: &Tea, count: u32) -> Row<Event> {
     Row::new()
         .gap(Gap::Small)
-        .child(Button::new("−", Event::TeaTaken(tea.id.into())))
+        // The last pack goes with a swipe in the cart, so that nobody removes it by mistake.
+        .child(Button::new("−", Event::TeaTaken(tea.id.into())).disabled(count == 1))
         .child(Text::new(count.to_string()))
         .child(Button::new("+", Event::TeaAdded(tea.id.into())))
 }

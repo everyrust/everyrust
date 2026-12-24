@@ -83,10 +83,11 @@ struct NodeView: View {
         switch node.widget {
         case .text(let value, let style):
             styledText(value, style)
-        case .button(let label, let icon, let style):
+        case .button(let label, let icon, let style, let disabled):
             ButtonNodeView(node: node, label: label, icon: icon, style: style)
-        case .textField(let label, let value, let multiline):
-            TextFieldNodeView(node: node, label: label, value: value, multiline: multiline)
+                .disabled(disabled)
+        case .textField(let field):
+            TextFieldNodeView(node: node, field: field)
         case .icon(let name, let label):
             Image(systemName: name.symbol)
                 .accessibilityLabel(label)
@@ -178,6 +179,7 @@ private struct ButtonNodeView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.isInRow) private var isInRow
     @Environment(\.isInToolbar) private var isInToolbar
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         // Here and not around the whole app, because a sheet doesn't inherit it.
@@ -229,10 +231,10 @@ private struct ButtonNodeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
                     .multilineTextAlignment(.leading)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
             } else {
                 Group {
-                    if style == .primary, let accent = engine.theme?.accent {
+                    if style == .primary, isEnabled, let accent = engine.theme?.accent {
                         labelView.foregroundStyle(Color(rgb: accent.onFill))
                     } else {
                         // The button's style decides.
@@ -252,28 +254,94 @@ private struct ButtonNodeView: View {
 
 private struct TextFieldNodeView: View {
     let node: UINode
-    let label: String
-    let value: String
-    let multiline: Bool
+    let field: Widget.TextField
     @Environment(Engine.self) private var engine
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField(label, text: text, axis: multiline ? .vertical : .horizontal)
-            .textFieldStyle(.roundedBorder)
-            .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 4) {
+            // A placeholder would go away with the first letter.
+            Text(field.label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .onTapGesture { isFocused = true }
+                .accessibilityHidden(true)
+            input
+                .textFieldStyle(.roundedBorder)
+                .focused($isFocused)
+                .accessibilityLabel(field.label)
+                .overlay {
+                    if field.error != nil {
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(.red)
+                            .allowsHitTesting(false)
+                    }
+                }
+            if let error = field.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var input: some View {
+        TextField(
+            field.label, text: text, prompt: Text(verbatim: ""),
+            axis: field.multiline ? .vertical : .horizontal
+        )
+        .autocorrectionDisabled(field.kind == .name || field.kind == .email)
+        #if os(iOS)
+            .keyboardType(field.kind.keyboard)
+            .textContentType(field.kind.content)
+            .textInputAutocapitalization(field.kind.capitals)
+        #endif
     }
 
     private var text: Binding<String> {
         Binding {
-            value
+            field.value
         } set: { text in
-            guard text != value else { return }
+            guard text != field.value else { return }
             // Rust assumes that the field shows this until it says otherwise.
-            node.widget = .textField(label: label, value: text, multiline: multiline)
+            var shown = field
+            shown.value = text
+            node.widget = .textField(shown)
             engine.send(node, .change(text: text))
         }
     }
 }
+
+#if os(iOS)
+    extension Widget.FieldKind {
+        fileprivate var keyboard: UIKeyboardType {
+            switch self {
+            case .text, .name, .address: .default
+            case .email: .emailAddress
+            case .phone: .phonePad
+            case .number: .decimalPad
+            }
+        }
+
+        /// What the keyboard offers to fill in.
+        fileprivate var content: UITextContentType? {
+            switch self {
+            case .text, .number: nil
+            case .name: .name
+            case .email: .emailAddress
+            case .phone: .telephoneNumber
+            case .address: .fullStreetAddress
+            }
+        }
+
+        fileprivate var capitals: TextInputAutocapitalization? {
+            switch self {
+            case .name: .words
+            case .email: .never
+            case .text, .phone, .address, .number: nil
+            }
+        }
+    }
+#endif
 
 private struct ListNodeView: View {
     let node: UINode
@@ -480,13 +548,16 @@ private struct AlertModifier: ViewModifier {
 
     @ViewBuilder
     private func button(_ node: UINode) -> some View {
-        if case .button(let label, _, let style) = node.widget {
+        if case .button(let label, _, let style, let disabled) = node.widget {
             let press = { engine.send(node, .press) }
-            switch style {
-            case .standard: Button(label, action: press)
-            case .primary: Button(label, action: press).keyboardShortcut(.defaultAction)
-            case .destructive: Button(label, role: .destructive, action: press)
+            Group {
+                switch style {
+                case .standard: Button(label, action: press)
+                case .primary: Button(label, action: press).keyboardShortcut(.defaultAction)
+                case .destructive: Button(label, role: .destructive, action: press)
+                }
             }
+            .disabled(disabled)
         }
     }
 }

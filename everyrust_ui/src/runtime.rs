@@ -327,6 +327,42 @@ mod tests {
     }
 
     #[test]
+    fn a_disabled_button_can_not_be_pressed() {
+        #[derive(Default)]
+        struct Once;
+        impl App for Once {
+            type Event = ();
+            type Model = u8;
+            type ViewModel = Node<()>;
+            type Effect = UiEffect;
+            fn update(&self, (): (), presses: &mut u8) -> Command<UiEffect, ()> {
+                *presses += 1;
+                render()
+            }
+            fn view(&self, presses: &u8) -> Node<()> {
+                Button::new("Send", ()).disabled(*presses > 0).into()
+            }
+        }
+        let mut ui = UiRuntime::<Once>::default();
+        ui.start();
+        let press = || UiEvent {
+            node: 1,
+            action: Action::Press,
+        };
+        assert!(matches!(
+            &ui.dispatch(press()).unwrap().patches[..],
+            [Patch::Update {
+                widget: Widget::Button { disabled: true, .. },
+                ..
+            }]
+        ));
+        assert!(matches!(
+            ui.dispatch(press()),
+            Err(UiError::UnsupportedAction(1))
+        ));
+    }
+
+    #[test]
     fn deleting_a_row_sends_its_key() {
         let mut ui = started();
         send(&mut ui, FIELD, change("AB"));
