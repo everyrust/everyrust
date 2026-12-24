@@ -27,6 +27,7 @@ kotlin { jvmToolchain(21) }
 dependencies {
     implementation(project(":everyrust-ui"))
     implementation(project(":everyrust-share"))
+    implementation(project(":everyrust-photos"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 

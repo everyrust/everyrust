@@ -51,6 +51,17 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
                 Event::MessageChanged,
             ))
             .child(PasteButton::node("Paste", Event::MessagePasted));
+        content = match &form.photo {
+            None => content.child(Button::new("Add a photo", Event::PhotoPressed)),
+            Some(photo) => content.child(photo.image("Your photo for the card")).child(
+                Row::new()
+                    .child(Button::new("Change photo", Event::PhotoPressed))
+                    .child(Button::new("Remove photo", Event::PhotoRemoved).destructive()),
+            ),
+        };
+        if let Some(problem) = &form.photo_problem {
+            content = content.child(Text::new(problem).caption());
+        }
     }
     let content = content
         .child(Checkbox::new(

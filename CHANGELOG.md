@@ -30,6 +30,9 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added the plugin `everyrust_photos`, to pick photos with the picker of each platform. It needs no
+  permission. On iOS, `Image` can now also show a file of the app.
+- On iOS, buttons in a row between the fields of a form have their own color again.
 - An app can know when the user leaves it and comes back, and which link opened it:
   `export_app!` takes `phase` and `link`. For links, an app that you already have needs
   `android:launchMode="singleTask"` in its Android manifest, and `<base href="/">` in its page.

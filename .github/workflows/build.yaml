@@ -71,6 +71,6 @@ jobs:
           cargo nextest run -p everyrust_http --features everyrust_http/http-types
           cargo test --doc -p everyrust_http --features everyrust_http/http-types
 
-      - name: Check everyrust_http and everyrust_share for wasm32-unknown-unknown
+      - name: Check the crates for browsers for wasm32-unknown-unknown
         shell: bash
-        run: cargo check -p everyrust_http -p everyrust_share --target wasm32-unknown-unknown
+        run: cargo check -p everyrust_http -p everyrust_share -p everyrust_photos --target wasm32-unknown-unknown

@@ -9,7 +9,7 @@ are below.
 | --- | --- | --- | --- | --- |
 | 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
-| 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Planned |
+| 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Photo picker done, camera next |
 | 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
 | 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
 
@@ -26,7 +26,8 @@ browsers have no control, so we look at the options first.
    [goes to the background](../everyrust_ui/README.md#the-app-in-the-background) and comes back,
    and a [link](links.md) opens the right screen. Not tried yet: the links of a website on iOS and
    Android, which need a website and a signed app.
-3. **Photo picker,** then the camera. This brings permissions.
+3. **Photo picker (done,** [`everyrust_photos`](../everyrust_photos)**),** then the camera. The picker
+   needs no permission, so the camera brings the first one.
 4. **The other must-haves,** in this order: device information (version, language, online),
    haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
    and passkeys, and face or fingerprint.
@@ -42,9 +43,10 @@ measured.
 
 ## Camera and photos
 
-An effect like HTTP: the app asks for a photo and gets the file, or nothing if the user closes the
-camera. The system camera needs no camera code in the app. A live camera picture inside a screen,
-such as for scanning a code, is a separate feature.
+The photo picker is the plugin [`everyrust_photos`](../everyrust_photos). The camera comes in the
+same way: the app asks for a photo and gets the file, or nothing if the user closes the camera. The
+system camera needs no camera code in the app. A live camera picture inside a screen, such as for
+scanning a code, is a separate feature.
 
 ## Animations
 
@@ -77,6 +79,7 @@ privacy forms short.
 | Open a link, mail, phone or map app (plugin) | UIApplication | Intent | Link |
 | Links that open the app | URL scheme, Universal Links | Intent filter, App Links | Address of the page |
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
+| Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
 ### Must have
@@ -84,7 +87,7 @@ privacy forms short.
 | | iOS | Android | Browser | Where |
 | --- | --- | --- | --- | --- |
 | Camera, one photo | UIImagePickerController | System camera | File field | Built in |
-| Pick photos and videos | PhotosPicker | Photo Picker | File field | Built in |
+| Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
 | Version, language, online | Bundle, Locale, NWPathMonitor | PackageManager, Locale, ConnectivityManager | `navigator` | Plugin |

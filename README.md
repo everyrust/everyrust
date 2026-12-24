@@ -168,6 +168,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`swift/EveryrustUI`](./swift/EveryrustUI)     | The SwiftUI renderer                                       |
 | [`android/everyrust-ui`](./android/everyrust-ui) | The Jetpack Compose renderer                             |
 | [`everyrust_share`](./everyrust_share)         | Share, copy, paste and open links ([a plugin](./docs/plugins.md)) |
+| [`everyrust_photos`](./everyrust_photos)       | Pick photos (a plugin)                                     |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
