@@ -147,6 +147,10 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
             notes!("apple/App/AppMain.swift").into(),
         ),
         (
+            "apple/App/Info.plist",
+            notes!("apple/App/Info.plist").into(),
+        ),
+        (
             "android/settings.gradle.kts",
             rename(
                 notes!("android/settings.gradle.kts"),

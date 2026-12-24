@@ -423,6 +423,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - There is no secure storage, such as the Keychain.
 - There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
+- The [frame rate](../docs/frame-rate.md) has not been measured on real phones yet.
 
 ## Changing the protocol
 
