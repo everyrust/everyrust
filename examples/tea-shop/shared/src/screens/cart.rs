@@ -49,6 +49,7 @@ pub fn cart(model: &Model) -> Screen<Event> {
             Alert::new("Empty your cart?", "Keep", Event::QuestionClosed)
                 .action(app_delete_button("Empty", Event::CartEmptied)),
         ),
-        None => screen,
+        // The screen with the orders shows it.
+        Some(Question::NotSold) | None => screen,
     }
 }

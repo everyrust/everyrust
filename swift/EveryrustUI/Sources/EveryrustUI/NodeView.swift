@@ -511,6 +511,10 @@ private struct MultiSelectNodeView: View {
                         Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                     }
                     .frame(minHeight: 44)
+                    #if !os(macOS)
+                        // As in the menu of a `Picker`, so that both end at the same place.
+                        .padding(.trailing, 12)
+                    #endif
                     .contentShape(.rect)
                 }
                 .accessibilityLabel(select.label)

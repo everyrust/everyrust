@@ -3,12 +3,114 @@
 use everyrust_ui::ImageSource;
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Black,
+    Green,
+    White,
+    Herbal,
+}
+
+impl Kind {
+    pub const ALL: [Self; 4] = [Self::Black, Self::Green, Self::White, Self::Herbal];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Black => "Black",
+            Self::Green => "Green",
+            Self::White => "White",
+            Self::Herbal => "Herbal",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sort {
+    #[default]
+    Featured,
+    Cheapest,
+    Name,
+}
+
+impl Sort {
+    pub const ALL: [Self; 3] = [Self::Featured, Self::Cheapest, Self::Name];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Featured => "Featured",
+            Self::Cheapest => "Lowest price",
+            Self::Name => "Name",
+        }
+    }
+}
+
+/// Which teas the customer wants to see.
+#[derive(Debug, Default)]
+pub struct Filter {
+    /// In the name or the origin.
+    pub text: String,
+    /// Empty for all kinds.
+    pub kinds: Vec<Kind>,
+    pub sort: Sort,
+}
+
+impl Filter {
+    /// What is chosen, apart from the text. `None` if that is nothing.
+    pub fn summary(&self) -> Option<String> {
+        let mut parts = Vec::new();
+        if !self.kinds.is_empty() {
+            let names: Vec<_> = self.kinds.iter().map(|kind| kind.name()).collect();
+            parts.push(names.join(", "));
+        }
+        if self.sort != Sort::default() {
+            parts.push(format!("Sorted by {}", self.sort.name().to_lowercase()));
+        }
+        (!parts.is_empty()).then(|| parts.join(" · "))
+    }
+
+    pub fn teas(&self) -> Vec<&'static Tea> {
+        let text = self.text.trim().to_lowercase();
+        let mut teas: Vec<_> = TEAS
+            .iter()
+            .filter(|tea| self.kinds.is_empty() || self.kinds.contains(&tea.kind))
+            .filter(|tea| {
+                tea.name.to_lowercase().contains(&text) || tea.origin.to_lowercase().contains(&text)
+            })
+            .collect();
+        match self.sort {
+            Sort::Featured => {}
+            Sort::Cheapest => teas.sort_by_key(|tea| tea.cents),
+            Sort::Name => teas.sort_by_key(|tea| tea.name),
+        }
+        teas
+    }
+}
+
+/// Where the shop often sends tea. The customer can write another town.
+pub const TOWNS: [&str; 12] = [
+    "Bumthang",
+    "Gelephu",
+    "Haa",
+    "Lhuentse",
+    "Mongar",
+    "Paro",
+    "Phuentsholing",
+    "Punakha",
+    "Samdrup Jongkhar",
+    "Thimphu",
+    "Trashigang",
+    "Trongsa",
+];
+
 pub struct Tea {
     /// Never change it, because the carts and orders on people's devices have it.
     pub id: &'static str,
     pub name: &'static str,
     pub origin: &'static str,
     pub about: &'static str,
+    pub kind: Kind,
+    pub brewing: &'static str,
+    pub contents: &'static str,
     /// For 100 grams.
     pub cents: u32,
     image: &'static [u8],
@@ -25,8 +127,10 @@ pub static TEAS: [Tea; 6] = [
         id: "black",
         name: "Mountain black",
         origin: "Assam, India",
-        about: "Strong and a little sweet, with a smell of malt. Good with milk. \
-                Four minutes in boiling water.",
+        about: "Strong and a little sweet, with a smell of malt. Good with milk.",
+        kind: Kind::Black,
+        brewing: "Four minutes in boiling water.",
+        contents: "Whole black leaves. A lot of caffeine.",
         cents: 850,
         image: include_bytes!("../assets/black.png"),
     },
@@ -34,8 +138,10 @@ pub static TEAS: [Tea; 6] = [
         id: "green",
         name: "Spring green",
         origin: "Uji, Japan",
-        about: "Fresh and grassy, from the first leaves of the year. Two minutes in \
-                water of 75 °C.",
+        about: "Fresh and grassy, from the first leaves of the year.",
+        kind: Kind::Green,
+        brewing: "Two minutes in water of 75 °C. Hotter water makes it bitter.",
+        contents: "Steamed green leaves. Some caffeine.",
         cents: 1200,
         image: include_bytes!("../assets/green.png"),
     },
@@ -43,8 +149,10 @@ pub static TEAS: [Tea; 6] = [
         id: "butter",
         name: "Butter tea",
         origin: "Paro, Bhutan",
-        about: "Pressed leaves for suja, the salty tea with butter that keeps you warm. \
-                Boil it for ten minutes, and churn it with butter and salt.",
+        about: "Pressed leaves for suja, the salty tea with butter that keeps you warm.",
+        kind: Kind::Black,
+        brewing: "Boil it for ten minutes, and churn it with butter and salt.",
+        contents: "Pressed dark leaves. A lot of caffeine. Butter and salt are not in the pack.",
         cents: 990,
         image: include_bytes!("../assets/butter.png"),
     },
@@ -52,7 +160,10 @@ pub static TEAS: [Tea; 6] = [
         id: "mint",
         name: "Garden mint",
         origin: "Meknes, Morocco",
-        about: "Whole mint leaves without caffeine. Five minutes in boiling water.",
+        about: "Whole mint leaves, as fresh as from the garden.",
+        kind: Kind::Herbal,
+        brewing: "Five minutes in boiling water.",
+        contents: "Dried mint leaves. No caffeine.",
         cents: 600,
         image: include_bytes!("../assets/mint.png"),
     },
@@ -61,6 +172,9 @@ pub static TEAS: [Tea; 6] = [
         name: "Red hibiscus",
         origin: "Aswan, Egypt",
         about: "Sour like a berry, and as red as it looks. Also good with ice.",
+        kind: Kind::Herbal,
+        brewing: "Six minutes in boiling water. For ice tea, let it get cold first.",
+        contents: "Dried hibiscus flowers. No caffeine.",
         cents: 725,
         image: include_bytes!("../assets/hibiscus.png"),
     },
@@ -68,8 +182,10 @@ pub static TEAS: [Tea; 6] = [
         id: "white",
         name: "Silver needle",
         origin: "Fuding, China",
-        about: "Only buds, dried in the sun. Soft and light, with a taste of melon. \
-                Three minutes in water of 80 °C.",
+        about: "Only buds, dried in the sun. Soft and light, with a taste of melon.",
+        kind: Kind::White,
+        brewing: "Three minutes in water of 80 °C.",
+        contents: "White tea buds. A little caffeine.",
         cents: 2450,
         image: include_bytes!("../assets/white.png"),
     },
@@ -77,14 +193,6 @@ pub static TEAS: [Tea; 6] = [
 
 pub fn tea(id: &str) -> Option<&'static Tea> {
     TEAS.iter().find(|tea| tea.id == id)
-}
-
-/// The teas with this text in the name or the origin.
-pub fn search(text: &str) -> impl Iterator<Item = &'static Tea> {
-    let text = text.trim().to_lowercase();
-    TEAS.iter().filter(move |tea| {
-        tea.name.to_lowercase().contains(&text) || tea.origin.to_lowercase().contains(&text)
-    })
 }
 
 pub fn price(cents: u32) -> String {
@@ -132,12 +240,12 @@ impl Cart {
         self.teas().map(|(tea, count)| tea.cents * count).sum()
     }
 
-    pub fn add(&mut self, id: &str) {
+    pub fn add(&mut self, id: &str, count: u32) {
         match self.lines.iter_mut().find(|line| line.tea == id) {
-            Some(line) => line.count = (line.count + 1).min(MOST),
+            Some(line) => line.count = (line.count + count).min(MOST),
             None => self.lines.push(Line {
                 tea: id.into(),
-                count: 1,
+                count: count.min(MOST),
             }),
         }
     }
@@ -162,6 +270,9 @@ pub struct Customer {
     #[serde(default)]
     pub email: String,
     pub address: String,
+    /// Not in data from before the form had it.
+    #[serde(default)]
+    pub town: String,
 }
 
 /// What is wrong with the texts of a [`Customer`].
@@ -170,6 +281,7 @@ pub struct Problems {
     pub name: Option<&'static str>,
     pub email: Option<&'static str>,
     pub address: Option<&'static str>,
+    pub town: Option<&'static str>,
 }
 
 impl Customer {
@@ -187,6 +299,7 @@ impl Customer {
             email: missing(email, "Write your email")
                 .or_else(|| (!is_email(email)).then_some("Write it like name@example.com")),
             address: missing(&self.address, "Write where the tea should go"),
+            town: missing(&self.town, "Write your town"),
         }
     }
 }
@@ -198,6 +311,9 @@ pub struct Order {
     pub customer: Customer,
     pub gift: Option<String>,
     pub packs: Vec<String>,
+    /// To order the same again. Empty in data from before the shop had that.
+    #[serde(default)]
+    pub lines: Vec<Line>,
     pub cents: u32,
 }
 
@@ -224,8 +340,22 @@ impl Saved {
                 .map(|(tea, count)| format!("{count} × {}", tea.name))
                 .collect(),
             cents: cart.total(),
+            lines: cart.lines,
         };
         self.orders.insert(0, order);
         &self.orders[0]
+    }
+
+    /// Puts the teas of an order in the cart, and says whether the shop still sells any.
+    pub fn repeat(&mut self, number: u32) -> bool {
+        let Some(order) = self.orders.iter().find(|order| order.number == number) else {
+            return false;
+        };
+        let mut is_sold = false;
+        for line in order.lines.iter().filter(|line| tea(&line.tea).is_some()) {
+            self.cart.add(&line.tea, line.count);
+            is_sold = true;
+        }
+        is_sold
     }
 }

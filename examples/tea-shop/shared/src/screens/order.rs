@@ -2,8 +2,8 @@ use everyrust_ui::prelude::*;
 
 use crate::{
     Event, Form,
-    shop::{Problems, Saved},
-    ui::{app_button, app_total},
+    shop::{Problems, Saved, TOWNS},
+    ui::{app_autocomplete, app_button, app_total},
 };
 
 pub fn order(form: &Form, saved: &Saved) -> Screen<Event> {
@@ -30,6 +30,10 @@ pub fn order(form: &Form, saved: &Saved) -> Screen<Event> {
                 .kind(FieldKind::Address)
                 .error(problems.address),
         )
+        .child(
+            app_autocomplete("Town", &customer.town, TOWNS, Event::TownChanged)
+                .error(problems.town),
+        )
         .child(Toggle::new("It's a gift", form.is_gift, Event::GiftChanged));
     if form.is_gift {
         content = content.child(TextField::new(
@@ -39,6 +43,11 @@ pub fn order(form: &Form, saved: &Saved) -> Screen<Event> {
         ));
     }
     let content = content
+        .child(Checkbox::new(
+            "Keep my name and address for the next order",
+            form.is_kept,
+            Event::KeepChanged,
+        ))
         .child(app_total(saved.cart.total()))
         .child(app_button("Send order", Event::OrderSent).fill());
     Screen::new("Your order", content)
