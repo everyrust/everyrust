@@ -4,6 +4,8 @@
 #![allow(clippy::must_use_candidate)]
 // It also generates enums without variants.
 #![allow(clippy::empty_enums)]
+// And it writes docs with the names of the parameters, without backticks.
+#![allow(clippy::doc_markdown)]
 
 mod components;
 mod core;
