@@ -19,6 +19,10 @@
   <a href="#contributing">Contributing</a>
 </p>
 
+<p align="center">
+  <img src="./docs/images/everyrust-demo.svg" width="100%" alt="A crab sits on Rust code for a counter. The same counter appears with SwiftUI on iOS, Jetpack Compose on Android and HTML on the web. When Add is pressed, all three count up.">
+</p>
+
 Everyrust is a framework for building iOS, Android and web apps in Rust. You write the
 logic and the UI once, and each platform draws it with its own native components:
 SwiftUI on iOS, Jetpack Compose on Android, and HTML on the web.
