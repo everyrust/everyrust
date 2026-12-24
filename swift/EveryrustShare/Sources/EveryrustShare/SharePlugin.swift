@@ -32,7 +32,7 @@ public struct SharePlugin: Plugin {
             guard let url = URL(string: link) else { throw NotALink() }
             items.append(url)
         }
-        guard let screen = topScreen() else { throw PluginUnavailable() }
+        guard let screen = PluginRegistry.screen else { throw PluginUnavailable() }
         let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
         // An iPad shows it as a popover, which has to come from somewhere.
         if let popover = sheet.popoverPresentationController {
@@ -44,15 +44,6 @@ public struct SharePlugin: Plugin {
         await withCheckedContinuation { continuation in
             screen.present(sheet, animated: true) { continuation.resume() }
         }
-    }
-
-    /// What the user sees now, such as a sheet of the app.
-    private func topScreen() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        var screen = scene?.keyWindow?.rootViewController
-        while let next = screen?.presentedViewController, !next.isBeingDismissed { screen = next }
-        return screen
     }
 }
 

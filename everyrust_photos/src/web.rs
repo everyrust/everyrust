@@ -1,0 +1,103 @@
+//! What the plugin does in a browser.
+
+use everyrust_ui::plugin::PluginError;
+use js_sys::{Array, Promise, Uint8Array};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{
+    Blob, CanvasRenderingContext2d, Document, HtmlCanvasElement, HtmlInputElement, ImageBitmap,
+    Response, Url, Window,
+};
+
+use crate::{File, Photo, PickPhotos, ReadPhoto};
+
+fn window() -> Window {
+    web_sys::window().expect("the UI runs in a page")
+}
+
+fn document() -> Document {
+    window().document().expect("a window has a page")
+}
+
+pub async fn pick(pick: PickPhotos) -> Result<Vec<Photo>, PluginError> {
+    let mut photos = Vec::new();
+    // The browser can't stop the user from choosing more.
+    for file in choose(pick.max > 1).await?.iter().take(pick.max.into()) {
+        photos.push(copy(&file.unchecked_into(), pick.side).await?);
+    }
+    Ok(photos)
+}
+
+/// The files that the user chooses. A phone shows its photos for this.
+async fn choose(several: bool) -> Result<Array, JsValue> {
+    let input: HtmlInputElement = document().create_element("input")?.unchecked_into();
+    input.set_type("file");
+    input.set_accept("image/*");
+    input.set_multiple(several);
+    let closed = Promise::new(&mut |done, _| {
+        let done = Closure::once_into_js(move || done.call0(&JsValue::NULL));
+        for event in ["change", "cancel"] {
+            let _ = input.add_event_listener_with_callback(event, done.unchecked_ref());
+        }
+    });
+    input.click();
+    JsFuture::from(closed).await?;
+    Ok(input.files().map_or_else(Array::new, |f| Array::from(&f)))
+}
+
+/// An upright and smaller copy as a JPEG file.
+async fn copy(file: &Blob, side: u16) -> Result<Photo, PluginError> {
+    let image = window().create_image_bitmap_with_blob(file)?;
+    let image = JsFuture::from(image)
+        .await
+        .map_err(|_| PluginError::Failed("the browser can't read this photo".into()))?;
+    let image: ImageBitmap = image.unchecked_into();
+    let (width, height) = fit(image.width(), image.height(), side);
+
+    let canvas: HtmlCanvasElement = document().create_element("canvas")?.unchecked_into();
+    canvas.set_width(width.into());
+    canvas.set_height(height.into());
+    let context = canvas.get_context("2d")?;
+    let context = context.ok_or_else(|| PluginError::Failed("the photo is too large".into()))?;
+    let context: CanvasRenderingContext2d = context.unchecked_into();
+    let (w, h) = (f64::from(width), f64::from(height));
+    // A JPEG file has nothing that you can see through.
+    context.set_fill_style_str("white");
+    context.fill_rect(0.0, 0.0, w, h);
+    context.draw_image_with_image_bitmap_and_dw_and_dh(&image, 0.0, 0.0, w, h)?;
+    image.close();
+
+    let mut failed = None;
+    let blob = Promise::new(&mut |done, _| {
+        let quality = JsValue::from_f64(0.85);
+        failed = canvas
+            .to_blob_with_type_and_encoder_options(&done, "image/jpeg", &quality)
+            .err();
+    });
+    if let Some(error) = failed {
+        return Err(error.into());
+    }
+    let blob = JsFuture::from(blob).await?.dyn_into::<Blob>()?;
+    Ok(Photo::new(
+        Url::create_object_url_with_blob(&blob)?,
+        width,
+        height,
+    ))
+}
+
+/// The size with the same shape, and no side longer than `side`.
+fn fit(width: u32, height: u32, side: u16) -> (u16, u16) {
+    let longer = width.max(height).max(1);
+    let side = u32::from(side).min(longer);
+    let scale = |length: u32| {
+        let length = (u64::from(length) * u64::from(side) / u64::from(longer)).max(1);
+        u16::try_from(length).unwrap_or(u16::MAX)
+    };
+    (scale(width), scale(height))
+}
+
+pub async fn read(photo: ReadPhoto) -> Result<File, PluginError> {
+    let file = JsFuture::from(window().fetch_with_str(&photo.url)).await?;
+    let bytes = JsFuture::from(file.unchecked_into::<Response>().array_buffer()?).await?;
+    Ok(File(Uint8Array::new(&bytes).to_vec()))
+}

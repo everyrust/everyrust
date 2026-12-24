@@ -270,13 +270,18 @@ private struct ButtonNodeView: View {
             // The whole row is the button.
             button(role: .destructive)
         case .destructive:
-            button(role: .destructive).buttonStyle(.borderless)
+            button(role: .destructive).buttonStyle(.borderless).foregroundStyle(textColor(.red))
         case .standard where isInRow:
             // Otherwise a tap anywhere on a list row presses every button in it.
-            button().buttonStyle(.borderless)
+            button().buttonStyle(.borderless).foregroundStyle(textColor(.tint))
         case .standard:
             button()
         }
+    }
+
+    /// Otherwise a button between the rows of a form has the color of the text there.
+    private func textColor(_ color: some ShapeStyle) -> AnyShapeStyle {
+        isEnabled ? AnyShapeStyle(color) : AnyShapeStyle(.tertiary)
     }
 
     @ViewBuilder

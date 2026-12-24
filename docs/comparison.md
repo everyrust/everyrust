@@ -32,7 +32,7 @@ Everyrust. We make Everyrust, so check what matters to you.
 | Windows, macOS, Linux | [Separate projects][rn-other] | [Yes][fl-faq] | No |
 | See a change without a restart | Yes | [Yes][fl-faq] | Yes, but not on an iPhone with a cable |
 | Your own drawing and animations | Yes | Yes, its strongest side | **No**, only those of the platform |
-| Libraries for maps, camera, payment and so on | Many | Many | [Plugins](plugins.md), but only one so far. You write the others in Swift and Kotlin |
+| Libraries for maps, camera, payment and so on | Many | Many | [Plugins](plugins.md), but only two so far. You write the others in Swift and Kotlin |
 | Built in | Views, lists, HTTP | A large set of widgets | [Widgets][ours], HTTP, storage, secure storage, dates |
 | Public website that search engines read | Use a web framework | [Not suitable][fl-web] | Not suitable |
 
