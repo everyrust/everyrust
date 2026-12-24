@@ -6,7 +6,7 @@
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
-    Action, Host, Now, SecureStorageError, UiEvent,
+    Action, DatabaseError, Host, Now, SecureStorageError, UiEvent,
     prelude::*,
     storage::{DataResult, ListResult, StatusResult},
 };
@@ -303,6 +303,8 @@ fn an_app_is_told_only_when_the_kind_of_width_changes() {
     assert_eq!(shown(500).as_deref(), Some("Narrow 2"));
 }
 
+const SHOP: Database = Database::new("shop", &["CREATE TABLE tea (id INTEGER PRIMARY KEY)"]);
+
 /// Asks for every kind of effect, and shows the results as text.
 #[derive(Default)]
 struct Effects;
@@ -316,6 +318,8 @@ enum Got {
     Now(Now),
     Secret(Result<Option<Vec<u8>>, SecureStorageError>),
     Changed(Result<(), SecureStorageError>),
+    Rows(Result<Vec<(i64, f64, String, Vec<u8>, Option<i64>)>, DatabaseError>),
+    Counts(Result<Vec<u64>, DatabaseError>),
     Pressed(&'static str),
 }
 
@@ -349,6 +353,17 @@ impl App for Effects {
                     SecureStorage::get("token").then_send(Got::Secret),
                     // This one fails.
                     SecureStorage::delete("token").then_send(Got::Changed),
+                    SHOP.query(
+                        "SELECT ?, ?, ?, ?, ?",
+                        params![i64::MAX, 5.0, "ཀ", vec![0_u8, 255], None::<i64>],
+                    )
+                    .then_send(Got::Rows),
+                    // This one breaks a rule.
+                    SHOP.transaction([
+                        Statement::new("DELETE FROM tea", params![]),
+                        Statement::new("INSERT INTO tea VALUES (?)", params![true]),
+                    ])
+                    .then_send(Got::Counts),
                     Message::new("Saved")
                         .action("View", Got::Pressed("view"))
                         .show(),
@@ -371,6 +386,8 @@ impl App for Effects {
             Got::Now(now) => format!("{} {}", now.date, now.time),
             Got::Secret(result) => format!("secret {:?}", result.unwrap()),
             Got::Changed(result) => format!("changed {result:?}"),
+            Got::Rows(result) => format!("rows {:?}", result.unwrap()),
+            Got::Counts(result) => format!("counts {result:?}"),
             Got::Pressed(label) => format!("pressed {label}"),
         });
         render()
@@ -414,6 +431,8 @@ fn effects_match_the_fixtures() {
             "changed Ok(())",
             "secret Some([0, 255])",
             "changed Err(Failed(\"locked\"))",
+            "rows [(9223372036854775807, 5.0, \"ཀ\", [0, 255], None)]",
+            "counts Err(Constraint(\"NOT NULL\"))",
             "pressed undo",
         ]
     );
@@ -430,13 +449,13 @@ fn effects_match_the_fixtures() {
 fn a_wrong_kind_of_result_is_an_error_for_the_app_and_not_a_panic() {
     let mut host = Host::<Effects>::default().on_start(Got::Started);
     host.start();
-    for id in [1, 2, 10] {
+    for id in [1, 2, 10, 13, 14] {
         let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
         let reply = String::from_utf8(host.resolve(result.as_bytes())).unwrap();
         assert!(reply.contains("the wrong kind of answer"), "{reply}");
     }
     // There is nothing to tell the app, so only the native side gets an error.
-    for id in [9, 13] {
+    for id in [9, 15] {
         let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
         let reply: Value = serde_json::from_slice(&host.resolve(result.as_bytes())).unwrap();
         let error = format!("no effect with the id {id} waits for a result");

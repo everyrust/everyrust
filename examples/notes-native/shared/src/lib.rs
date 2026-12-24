@@ -700,6 +700,7 @@ mod tests {
                     }
                     UiEffect::Message(request) => panic!("{request:?}"),
                     UiEffect::SecureStorage(request) => panic!("{request:?}"),
+                    UiEffect::Database(request) => panic!("{request:?}"),
                     UiEffect::Http(mut request) => {
                         self.requests.push(request.operation.url.clone());
                         self.ui.resolve(&mut request, self.idea.clone())

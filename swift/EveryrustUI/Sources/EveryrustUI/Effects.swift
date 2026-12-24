@@ -18,6 +18,8 @@ public enum Effect: Equatable, Sendable {
     case secureWrite(key: String, value: Data)
     /// The result is no value.
     case secureDelete(key: String)
+    /// Do the new migrations, and then all statements or none. The result is what each gave.
+    case database(name: String, migrations: [String], statements: [SQLStatement])
     /// The result is the date and time where the user is.
     case now
     /// A short text that goes away, with the label of its button. The result is whether the
@@ -48,11 +50,12 @@ public enum EffectResult: Equatable, Sendable {
     case response(status: Int, headers: [HTTPHeader], body: Data)
     case value(Data?)
     case keys([String])
+    case rows([SQLRows])
     case now(date: LocalDate, time: LocalTime)
     case message(pressed: Bool)
     case failed(reason: FailureReason, message: String)
 
-    public enum FailureReason: String, Sendable, Encodable { case io, timeout, url }
+    public enum FailureReason: String, Sendable, Encodable { case io, timeout, url, constraint }
 }
 
 /// Does the work that the Rust app asks for.
@@ -63,13 +66,16 @@ public protocol EffectRunner {
     func run(_ effect: Effect, done: @escaping @MainActor @Sendable (EffectResult) -> Void)
 }
 
-/// Uses `URLSession`, files, the Keychain and the clock.
+/// Uses `URLSession`, files, the Keychain, SQLite and the clock.
 public final class NativeEffects: EffectRunner {
     private let session: URLSession
     private let storage: Storage
     private let keychain: Keychain
+    private let databases: Databases
     /// Serial, so that a read sees the writes before it.
     private let queue = DispatchQueue(label: "everyrust.storage", qos: .userInitiated)
+    /// Another one, so that a long query doesn't hold up the rest.
+    private let databaseQueue = DispatchQueue(label: "everyrust.database", qos: .userInitiated)
 
     public convenience init() {
         // No cookies or cache, so that a request does the same on each platform.
@@ -86,6 +92,7 @@ public final class NativeEffects: EffectRunner {
     init(configuration: URLSessionConfiguration, directory: URL, keychainService: String) {
         session = URLSession(configuration: configuration)
         storage = Storage(directory: directory)
+        databases = Databases(directory: directory.appending(path: "databases"))
         keychain = Keychain(
             service: keychainService,
             marker: directory.appendingPathComponent("keychain-in-use", isDirectory: false))
@@ -101,6 +108,13 @@ public final class NativeEffects: EffectRunner {
             let now = Date.now
             let result = EffectResult.now(date: LocalDate(now), time: LocalTime(now))
             return DispatchQueue.main.async { done(result) }
+        }
+        if case .database(let name, let migrations, let statements) = effect {
+            return databaseQueue.async { [databases] in
+                let result = databases.run(
+                    name: name, migrations: migrations, statements: statements)
+                DispatchQueue.main.async { done(result) }
+            }
         }
         queue.async { [storage, keychain] in
             let result =
@@ -258,7 +272,7 @@ private struct Storage {
                 return .value(previous)
             case .storageKeys:
                 return try .keys(keys())
-            case .http, .secureRead, .secureWrite, .secureDelete, .now, .message:
+            case .http, .secureRead, .secureWrite, .secureDelete, .database, .now, .message:
                 return .failed(reason: .io, message: "not a storage effect")
             }
         } catch {

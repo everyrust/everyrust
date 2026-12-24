@@ -298,7 +298,9 @@ enum Patch: Decodable {
 }
 
 extension Effect: Decodable {
-    private enum Keys: String, CodingKey { case type, key, value, text, action }
+    private enum Keys: String, CodingKey {
+        case type, key, value, text, action, name, migrations, statements
+    }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -318,6 +320,11 @@ extension Effect: Decodable {
                 key: c.decode(String.self, forKey: .key),
                 value: c.decode(Data.self, forKey: .value))
         case "secureDelete": self = try .secureDelete(key: c.decode(String.self, forKey: .key))
+        case "database":
+            self = try .database(
+                name: c.decode(String.self, forKey: .name),
+                migrations: c.decode([String].self, forKey: .migrations),
+                statements: c.decode([SQLStatement].self, forKey: .statements))
         case "now": self = .now
         case "message":
             self = try .message(
@@ -326,6 +333,47 @@ extension Effect: Decodable {
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type, in: c, debugDescription: "unknown effect \(type)")
+        }
+    }
+}
+
+/// `"null"`, or an object with the type as its only key.
+extension SQLValue: Codable {
+    private enum Keys: String, CodingKey { case integer, real, text, blob }
+
+    public init(from decoder: any Decoder) throws {
+        guard let c = try? decoder.container(keyedBy: Keys.self) else {
+            let text = try decoder.singleValueContainer().decode(String.self)
+            guard text == "null" else {
+                throw DecodingError.dataCorrupted(
+                    .init(codingPath: decoder.codingPath, debugDescription: "unknown value"))
+            }
+            self = .null
+            return
+        }
+        switch c.allKeys.first {
+        case .integer: self = try .integer(c.decode(Int64.self, forKey: .integer))
+        case .real: self = try .real(c.decode(Double.self, forKey: .real))
+        case .text: self = try .text(c.decode(String.self, forKey: .text))
+        case .blob: self = try .blob(c.decode(Data.self, forKey: .blob))
+        case nil:
+            throw DecodingError.dataCorrupted(
+                .init(codingPath: decoder.codingPath, debugDescription: "unknown value"))
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        if self == .null {
+            var c = encoder.singleValueContainer()
+            return try c.encode("null")
+        }
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .null: break
+        case .integer(let value): try c.encode(value, forKey: .integer)
+        case .real(let value): try c.encode(value, forKey: .real)
+        case .text(let value): try c.encode(value, forKey: .text)
+        case .blob(let value): try c.encode(value, forKey: .blob)
         }
     }
 }
@@ -343,6 +391,7 @@ struct EffectResponse: Encodable {
 extension EffectResult: Encodable {
     private enum Keys: String, CodingKey {
         case type, status, headers, body, value, keys, date, time, pressed, reason, message
+        case results
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -366,6 +415,9 @@ extension EffectResult: Encodable {
         case .message(let pressed):
             try c.encode("message", forKey: .type)
             try c.encode(pressed, forKey: .pressed)
+        case .rows(let results):
+            try c.encode("rows", forKey: .type)
+            try c.encode(results, forKey: .results)
         case .failed(let reason, let message):
             try c.encode("failed", forKey: .type)
             try c.encode(reason, forKey: .reason)

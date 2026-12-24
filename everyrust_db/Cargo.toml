@@ -1,0 +1,29 @@
+[package]
+name = "everyrust_db"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+description = "A database on the device for apps made with everyrust_core"
+readme = "README.md"
+license.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+base64 = "0.22"
+everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
+
+[dev-dependencies]
+everyrust_db = { path = ".", features = ["testing"] }
+serde_json = "1.0"
+
+[features]
+# A real database for the tests of an app.
+testing = ["dep:rusqlite"]
+
+[lints]
+workspace = true

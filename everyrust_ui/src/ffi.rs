@@ -179,6 +179,7 @@ where
             Some(Answered::SecureStorage(mut request, result)) => {
                 self.ui.resolve(&mut request, result)
             }
+            Some(Answered::Database(mut request, result)) => self.ui.resolve(&mut request, result),
             Some(Answered::Clock(mut request, now)) => self.ui.resolve(&mut request, now),
             Some(Answered::Message(mut request, is_pressed)) => {
                 self.ui.resolve(&mut request, is_pressed)

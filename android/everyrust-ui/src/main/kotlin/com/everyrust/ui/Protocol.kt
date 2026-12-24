@@ -9,12 +9,21 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 // The Kotlin side of the types in `everyrust_ui`: `Widget`, `Patch`, `UiEvent` and the
 // effects.
@@ -358,6 +367,15 @@ internal sealed interface Effect {
     /** The result is no value. */
     @Serializable @SerialName("secureDelete") class SecureDelete(val key: String) : Effect
 
+    /** Do the new migrations, and then all statements or none. The result is what each gave. */
+    @Serializable
+    @SerialName("database")
+    class Database(
+        val name: String,
+        val migrations: List<String>,
+        val statements: List<SqlStatement>,
+    ) : Effect
+
     /** The result is the date and time where the user is. */
     @Serializable @SerialName("now") data object Now : Effect
 
@@ -368,6 +386,70 @@ internal sealed interface Effect {
     @Serializable
     @SerialName("message")
     class Message(val text: String, val action: String?) : Effect
+}
+
+/** The [params] are the values for the `?` in the SQL. */
+@Serializable internal data class SqlStatement(val sql: String, val params: List<SqlValue>)
+
+/** What a statement gave, and the number of rows that it inserted, updated or deleted. */
+@Serializable
+internal data class SqlRows(
+    val columns: List<String>,
+    val rows: List<List<SqlValue>>,
+    val changed: Long,
+)
+
+/** What a column of a database can hold. */
+@Serializable(SqlValueSerializer::class)
+internal sealed interface SqlValue {
+    data object Null : SqlValue
+
+    data class Integer(val value: Long) : SqlValue
+
+    data class Real(val value: Double) : SqlValue
+
+    data class Text(val value: String) : SqlValue
+
+    class Blob(val value: ByteArray) : SqlValue {
+        override fun equals(other: Any?) = other is Blob && value.contentEquals(other.value)
+
+        override fun hashCode() = value.contentHashCode()
+    }
+}
+
+/** `"null"`, or an object with the type as its only key. */
+internal object SqlValueSerializer : KSerializer<SqlValue> {
+    override val descriptor = JsonElement.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: SqlValue) {
+        val element =
+            when (value) {
+                SqlValue.Null -> JsonPrimitive("null")
+                is SqlValue.Integer -> JsonObject(mapOf("integer" to JsonPrimitive(value.value)))
+                is SqlValue.Real -> JsonObject(mapOf("real" to JsonPrimitive(value.value)))
+                is SqlValue.Text -> JsonObject(mapOf("text" to JsonPrimitive(value.value)))
+                is SqlValue.Blob -> {
+                    val base64 = Base64.getEncoder().encodeToString(value.value)
+                    JsonObject(mapOf("blob" to JsonPrimitive(base64)))
+                }
+            }
+        (encoder as JsonEncoder).encodeJsonElement(element)
+    }
+
+    override fun deserialize(decoder: Decoder): SqlValue {
+        val element = (decoder as JsonDecoder).decodeJsonElement()
+        if (element == JsonPrimitive("null")) return SqlValue.Null
+        val (type, value) =
+            (element as? JsonObject)?.entries?.singleOrNull()
+                ?: throw SerializationException("unknown value")
+        return when (type) {
+            "integer" -> SqlValue.Integer(value.jsonPrimitive.long)
+            "real" -> SqlValue.Real(value.jsonPrimitive.double)
+            "text" -> SqlValue.Text(value.jsonPrimitive.content)
+            "blob" -> SqlValue.Blob(Base64.getDecoder().decode(value.jsonPrimitive.content))
+            else -> throw SerializationException("unknown value")
+        }
+    }
 }
 
 @Serializable internal data class HttpHeader(val name: String, val value: String)
@@ -383,6 +465,8 @@ internal sealed interface EffectResult {
 
     @Serializable @SerialName("keys") class Keys(val keys: List<String>) : EffectResult
 
+    @Serializable @SerialName("rows") class Rows(val results: List<SqlRows>) : EffectResult
+
     @Serializable @SerialName("now") class Now(val date: Day, val time: Minute) : EffectResult
 
     @Serializable @SerialName("message") class Message(val pressed: Boolean) : EffectResult
@@ -397,6 +481,7 @@ internal enum class FailureReason {
     @SerialName("io") Io,
     @SerialName("timeout") Timeout,
     @SerialName("url") Url,
+    @SerialName("constraint") Constraint,
 }
 
 @Serializable internal class EffectRequest(val id: Long, val effect: Effect)

@@ -11,7 +11,9 @@
   { "id": 10, "result": { "type": "value", "value": null } },
   { "id": 11, "result": { "type": "value", "value": "AP8=" } },
   { "id": 12, "result": { "type": "failed", "reason": "io", "message": "locked" } },
-  { "id": 13, "result": { "type": "message", "pressed": false } },
-  { "id": 14, "result": { "type": "message", "pressed": false } },
-  { "id": 15, "result": { "type": "message", "pressed": true } }
+  { "id": 13, "result": { "type": "rows", "results": [{ "columns": ["?", "?", "?", "?", "?"], "rows": [[{ "integer": 9223372036854775807 }, { "real": 5.0 }, { "text": "ཀ" }, { "blob": "AP8=" }, "null"]], "changed": 0 }] } },
+  { "id": 14, "result": { "type": "failed", "reason": "constraint", "message": "NOT NULL" } },
+  { "id": 15, "result": { "type": "message", "pressed": false } },
+  { "id": 16, "result": { "type": "message", "pressed": false } },
+  { "id": 17, "result": { "type": "message", "pressed": true } }
 ]

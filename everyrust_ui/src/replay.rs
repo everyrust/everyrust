@@ -75,7 +75,14 @@ impl Recorder {
 }
 
 fn describe(request: &EffectRequest) -> Value {
-    serde_json::to_value(&request.effect).expect("an effect has only types that JSON supports")
+    let mut effect =
+        serde_json::to_value(&request.effect).expect("an effect has only types that JSON supports");
+    if let Value::Object(fields) = &mut effect {
+        // New code can have more of them. The request must still find its answer, because
+        // otherwise a statement that inserts something would do it once more.
+        fields.remove("migrations");
+    }
+    effect
 }
 
 /// The entry for an event, before the app gets it.
@@ -467,6 +474,22 @@ mod tests {
         assert_eq!(screen(&reply), ["Bre", "Eggs", "Loaded 1"]);
         // The press, and the delete of the row that it made.
         assert!(reply.error.unwrap().contains("2 earlier events"));
+    }
+
+    #[test]
+    fn a_statement_finds_its_answer_after_a_new_migration() {
+        let request = |migrations| EffectRequest {
+            id: 1,
+            effect: crate::effects::Effect::Database {
+                name: "shop",
+                migrations,
+                statements: vec![everyrust_db::Statement::new("INSERT", Vec::new())],
+            },
+        };
+        assert_eq!(
+            describe(&request(&["CREATE a"])),
+            describe(&request(&["CREATE a", "CREATE b"]))
+        );
     }
 
     #[test]

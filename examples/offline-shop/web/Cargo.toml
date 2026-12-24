@@ -1,0 +1,10 @@
+[package]
+name = "offline_shop_web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1.0"
+everyrust_web.workspace = true

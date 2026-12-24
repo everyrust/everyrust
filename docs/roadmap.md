@@ -27,7 +27,7 @@ browsers have no control, so we look at the options first.
 3. **Photo picker,** then the camera. This brings permissions.
 4. **The other must-haves,** in this order: device information (version, language, online),
    haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
-   and passkeys, face or fingerprint, and a database.
+   and passkeys, and face or fingerprint.
 
 Everything under [Later](#later), and location with maps, comes after these. Animations don't
 depend on plugins, so they can come at any time.
@@ -68,6 +68,7 @@ privacy forms short.
 | Calls to a server | URLSession | OkHttp | `fetch` |
 | Small storage | A file of the app | A file of the app | IndexedDB |
 | Secrets | Keychain | Keystore | None |
+| Database | SQLite of the system | SQLite, in the app | None yet, needs SQLite in WebAssembly |
 | Images | ImageIO | Coil | `<img>` |
 | Video | AVKit | Media3 | `<video>` |
 
@@ -93,7 +94,6 @@ privacy forms short.
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
 | Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |
 | Web page in the app, sign in with a browser | WKWebView, ASWebAuthenticationSession | WebView, Custom Tabs | `<iframe>`, redirect | Add-on |
-| Database | SQLite | SQLite | SQLite in WebAssembly | Add-on, in Rust |
 
 ### Later
 

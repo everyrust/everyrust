@@ -35,11 +35,14 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-ui-compose-material3:1.11.2")
+    implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    // The same SQLite for the computer that runs the tests.
+    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.7.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

@@ -13,6 +13,7 @@ categories.workspace = true
 [dependencies]
 base64 = "0.22"
 everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
+everyrust_db = { version = "0.1.0", path = "../everyrust_db" }
 everyrust_http = { version = "0.20.0", path = "../everyrust_http" }
 everyrust_kv = { version = "0.14.0", path = "../everyrust_kv" }
 serde = { workspace = true, features = ["derive"] }

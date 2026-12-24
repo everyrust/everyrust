@@ -23,6 +23,10 @@
   browser. `UiEffect` has the new variant `Message`. In `tea-shop`, "Order again" shows one
   and no longer opens the cart, and a tea that was removed from the cart can come back.
 - Added `Video` to `everyrust_ui`, in the platform's own player.
+- Added `Database` to `everyrust_ui`, from the new crate `everyrust_db`: SQLite on iOS and Android,
+  with migrations, transactions, and rows as your own types. `UiEffect` has the new variant
+  `Database`. In a browser, it gives an error. `examples/offline-shop` sells 10,000 products
+  without a connection.
 - Added hot reload. `everyrust dev` gives the open app on iOS and Android the new Rust code after
   each change, and `cargo run -p <app>_web` does it for the open page. The app stays where it was.
 - On Android, an app now asks for the fastest rate of the screen, such as 120 Hz. Some phones
