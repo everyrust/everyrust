@@ -16,9 +16,11 @@ everyrust_core = { version = "0.20.0", path = "../everyrust_core" }
 everyrust_db = { version = "0.1.0", path = "../everyrust_db" }
 everyrust_http = { version = "0.20.0", path = "../everyrust_http" }
 everyrust_kv = { version = "0.14.0", path = "../everyrust_kv" }
+percent-encoding = "2.3"
 serde = { workspace = true, features = ["derive"] }
 serde_json = "1.0"
 thiserror.workspace = true
+url = "2.5"
 
 # Lets Kotlin call the functions that `export_app!` defines.
 [target.'cfg(target_os = "android")'.dependencies]
@@ -57,6 +59,7 @@ web-sys = { version = "0.3", features = [
     "IdbTransaction",
     "IdbTransactionMode",
     "KeyboardEvent",
+    "Location",
     "Node",
     "NodeList",
     "PopStateEvent",
@@ -68,6 +71,7 @@ web-sys = { version = "0.3", features = [
     "ScrollIntoViewOptions",
     "ScrollLogicalPosition",
     "Storage",
+    "Url",
     "Window",
     "console",
 ] }

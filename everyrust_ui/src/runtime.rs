@@ -68,6 +68,10 @@ pub enum Action {
     /// The window is now this wide. The renderer sends it to the root node, and
     /// [`Host`](crate::Host) handles it.
     Resize { width: u32 },
+    /// The app is now on screen, or no longer. It goes the same way as [`Resize`](Self::Resize).
+    Phase { foreground: bool },
+    /// A link opened the app. It goes the same way as [`Resize`](Self::Resize).
+    Link { url: String },
     /// The view of a plugin says what the user did, in JSON.
     Plugin { output: String },
 }

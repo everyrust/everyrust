@@ -93,6 +93,19 @@ public final class Engine {
         send(root, .resize(width: Int(width)))
     }
 
+    /// Tell the app that the user sees it, or no longer.
+    func change(to phase: ScenePhase) {
+        // `inactive` is for example while a system question is above the app.
+        guard let root, phase != .inactive else { return }
+        send(root, .phase(foreground: phase == .active))
+    }
+
+    /// The user opened a link to the app.
+    func open(_ url: URL) {
+        guard let root else { return }
+        send(root, .link(url: url.absoluteString))
+    }
+
     private func resolve(_ id: UInt64, _ result: EffectResult) {
         do {
             let response = try JSONEncoder().encode(EffectResponse(id: id, result: result))

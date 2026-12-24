@@ -60,6 +60,16 @@ internal class Engine(
         root?.let { send(it, Action.Resize(width)) }
     }
 
+    /** Tell the app that the user sees it, or no longer. */
+    fun changePhase(foreground: Boolean) {
+        root?.let { send(it, Action.Phase(foreground)) }
+    }
+
+    /** The user opened a link to the app. */
+    fun open(url: String) {
+        root?.let { send(it, Action.Link(url)) }
+    }
+
     private fun resolve(id: Long, result: EffectResult) {
         val response = json.encodeToString(EffectResponse(id, result))
         receive(transport.resolve(response.encodeToByteArray()))

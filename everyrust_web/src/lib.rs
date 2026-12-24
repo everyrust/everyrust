@@ -216,6 +216,8 @@ fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
     }
     let name = match path.split('?').next().unwrap_or_default() {
         "/" => "index.html",
+        // A link to a screen of the app. The app reads the address.
+        path if !path.contains('.') => "index.html",
         path => path.trim_start_matches('/'),
     };
     // Only files that are directly in the folder, so a path can't lead out of it.

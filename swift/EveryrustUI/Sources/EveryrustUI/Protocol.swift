@@ -484,10 +484,13 @@ struct UIEvent: Encodable {
         case pickDates(first: LocalDate, last: LocalDate)
         case pickTime(time: LocalTime)
         case close
+        case phase(foreground: Bool)
+        case link(url: String)
         case plugin(output: String)
 
         private enum Keys: String, CodingKey {
             case type, text, index, depth, row, width, on, value, date, first, last, time, output
+            case foreground, url
         }
 
         func encode(to encoder: any Encoder) throws {
@@ -532,6 +535,12 @@ struct UIEvent: Encodable {
                 try c.encode(time, forKey: .time)
             case .close:
                 try c.encode("close", forKey: .type)
+            case .phase(let foreground):
+                try c.encode("phase", forKey: .type)
+                try c.encode(foreground, forKey: .foreground)
+            case .link(let url):
+                try c.encode("link", forKey: .type)
+                try c.encode(url, forKey: .url)
             case .plugin(let output):
                 try c.encode("plugin", forKey: .type)
                 try c.encode(output, forKey: .output)

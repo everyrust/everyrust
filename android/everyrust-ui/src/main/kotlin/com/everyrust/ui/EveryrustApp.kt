@@ -3,8 +3,10 @@ package com.everyrust.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
@@ -20,6 +22,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -31,6 +34,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.core.util.Consumer
+import androidx.lifecycle.compose.LifecycleStartEffect
 import java.lang.ref.WeakReference
 
 // Rust has one instance of the app in each process, so the engine is kept for as
@@ -58,6 +63,8 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
     SideEffect { engine.plugins.activity = WeakReference(screen) }
     val density = LocalDensity.current
     FastestScreen()
+    PhaseEffect(engine)
+    LinkEffect(engine)
     EveryrustTheme(engine.theme) {
         Surface(
             Modifier.fillMaxSize().onSizeChanged { size ->
@@ -120,6 +127,40 @@ internal tailrec fun Context.activity(): Activity? =
         is ContextWrapper -> baseContext.activity()
         else -> null
     }
+
+/** Tells the app when the user leaves it, and when they come back. */
+@Composable
+private fun PhaseEffect(engine: Engine) {
+    val activity = LocalContext.current.activity()
+    LifecycleStartEffect(engine) {
+        engine.changePhase(foreground = true)
+        onStopOrDispose {
+            // Android only creates the activity again, for example on rotation.
+            if (activity?.isChangingConfigurations != true) engine.changePhase(foreground = false)
+        }
+    }
+}
+
+/** Tells the app about the link that started its activity, and about later ones. */
+@Composable
+private fun LinkEffect(engine: Engine) {
+    val activity = LocalContext.current.activity() as? ComponentActivity ?: return
+    DisposableEffect(activity, engine) {
+        fun open(intent: Intent) {
+            val url = intent.dataString
+            if (intent.action != Intent.ACTION_VIEW || url == null) return
+            // Android gives the first intent again to an activity that it creates again.
+            intent.data = null
+            // The user came back with the list of recent apps, and not with the link.
+            val isOld = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+            if (!isOld) engine.open(url)
+        }
+        val listener = Consumer<Intent>(::open)
+        activity.addOnNewIntentListener(listener)
+        activity.intent?.let(::open)
+        onDispose { activity.removeOnNewIntentListener(listener) }
+    }
+}
 
 /** Shows the short message of the app in the snackbar of its screen. */
 @Composable
