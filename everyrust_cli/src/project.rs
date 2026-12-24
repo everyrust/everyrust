@@ -18,6 +18,55 @@ macro_rules! template {
     };
 }
 
+macro_rules! sources {
+    ($($path:literal),* $(,)?) => {
+        &[$(($path, template!($path))),*]
+    };
+}
+
+/// The app itself, and its tests.
+const SOURCES: &[(&str, &str)] = sources![
+    "assets/images/.gitkeep",
+    "src/app.rs",
+    "src/core/api/client.rs",
+    "src/core/api/error.rs",
+    "src/core/api/mod.rs",
+    "src/core/cache.rs",
+    "src/core/constants/mod.rs",
+    "src/core/constants/storage_keys.rs",
+    "src/core/enums/language.rs",
+    "src/core/enums/mod.rs",
+    "src/core/i18n/de.rs",
+    "src/core/i18n/en.rs",
+    "src/core/i18n/mod.rs",
+    "src/core/logger.rs",
+    "src/core/mod.rs",
+    "src/core/security/.gitkeep",
+    "src/core/storage.rs",
+    "src/core/theme/colors.rs",
+    "src/core/theme/mod.rs",
+    "src/core/ui/button.rs",
+    "src/core/ui/mod.rs",
+    "src/core/ui/text.rs",
+    "src/core/utils/.gitkeep",
+    "src/features/mod.rs",
+    "src/features/notes/data.rs",
+    "src/features/notes/domain.rs",
+    "src/features/notes/mod.rs",
+    "src/features/notes/screen.rs",
+    "src/features/notes/state.rs",
+    "src/features/settings/data.rs",
+    "src/features/settings/mod.rs",
+    "src/features/settings/screen.rs",
+    "src/features/settings/state.rs",
+    "src/lib.rs",
+    "tests/api.rs",
+    "tests/cache.rs",
+    "tests/notes.rs",
+    "tests/settings.rs",
+    "tests/storage.rs",
+];
+
 macro_rules! notes {
     ($path:literal) => {
         include_str!(concat!("../../examples/notes-native/", $path))
@@ -98,20 +147,6 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
         ("rust-toolchain.toml", template!("toolchain.toml").into()),
         (".gitignore", template!("gitignore").into()),
         ("README.md", fill(template!("README.md"))),
-        ("shared/Cargo.toml", fill(template!("shared.toml"))),
-        ("shared/src/lib.rs", fill(template!("lib.rs"))),
-        ("shared/src/theme.rs", template!("theme.rs").into()),
-        ("shared/src/ui/mod.rs", template!("ui/mod.rs").into()),
-        ("shared/src/ui/button.rs", template!("ui/button.rs").into()),
-        ("shared/src/ui/text.rs", template!("ui/text.rs").into()),
-        (
-            "shared/src/screens/mod.rs",
-            template!("screens/mod.rs").into(),
-        ),
-        (
-            "shared/src/screens/home.rs",
-            fill(template!("screens/home.rs")),
-        ),
         ("web/Cargo.toml", fill(template!("web.toml"))),
         (
             "web/src/main.rs",
@@ -139,7 +174,10 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
         ),
         (
             "apple/build-rust.sh",
-            rename(notes!("apple/build-rust.sh"), &[library_name]),
+            rename(
+                notes!("apple/build-rust.sh"),
+                &[library_name, ("/../shared/", "/../")],
+            ),
         ),
         (
             "apple/App/AppMain.swift",
@@ -170,7 +208,7 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
             "android/app/build.gradle.kts",
             rename(
                 notes!("android/app/build.gradle.kts"),
-                &[library_name, android_id],
+                &[library_name, android_id, ("../../shared", "../..")],
             ),
         ),
         (
@@ -188,8 +226,10 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
             ),
         ),
     ];
+    let sources = SOURCES.iter().map(|(path, text)| (*path, fill(text)));
     files
         .into_iter()
+        .chain(sources)
         .map(|(path, text)| (path.to_owned(), text))
         .collect()
 }
@@ -271,7 +311,12 @@ mod tests {
         let names = Names::new(Path::new("my-app"), Some("bt.shop.app")).unwrap();
         let files = files(&names, "../everyrust");
         for (path, text) in &files {
-            for old in ["{{", "notes", "Notes", "examples"] {
+            assert!(!text.contains("{{"), "{path}");
+            // These have an example with notes too, but it is not from that app.
+            if path.starts_with("src/") || path.starts_with("tests/") || path == "README.md" {
+                continue;
+            }
+            for old in ["notes", "Notes", "examples", "shared/"] {
                 assert!(
                     !text.contains(old) && !path.contains(old),
                     "{old} in {path}"

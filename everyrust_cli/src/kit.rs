@@ -49,10 +49,11 @@ pub fn add(name: &str, here: &Path) -> Result<PathBuf> {
     };
     let Some(ui) = here
         .ancestors()
-        .map(|folder| folder.join("shared/src/ui"))
+        // Older apps have it in `shared`.
+        .flat_map(|folder| ["src/core/ui", "shared/src/ui"].map(|ui| folder.join(ui)))
         .find(|ui| ui.join("mod.rs").is_file())
     else {
-        bail!("run this in the folder of your app. It needs the file shared/src/ui/mod.rs");
+        bail!("run this in the folder of your app. It needs the file src/core/ui/mod.rs");
     };
     let index = ui.join("mod.rs");
     let modules = fs::read_to_string(&index)

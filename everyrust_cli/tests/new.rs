@@ -6,21 +6,53 @@ use std::{
     process::{Command, Output},
 };
 
-/// Uses all widgets, in a way that needs all of their code.
-const USE_WIDGETS: &str = r#"
+/// The tests of the widgets in `kit`. They are not copied with a widget, so they run here.
+const WIDGET_TESTS: &str = r#"
 #[cfg(test)]
 mod widgets {
-    use super::{Event, ui::{Tile, app_autocomplete, app_bento}};
-    use everyrust_ui::prelude::*;
+    use crate::core::ui::{Tile, app_autocomplete, app_bento};
+    use everyrust_ui::{Widget, prelude::*};
+
+    fn spans(width: Width, tiles: &str) -> Vec<u8> {
+        let tiles = tiles.chars().map(|size| {
+            let card = Card::new(Text::new("Tile"));
+            if size == 'w' { Tile::Wide(card) } else { Tile::Small(card) }
+        });
+        let grid = Node::from(app_bento::<()>(width, tiles));
+        let columns = |cell: &Node<()>| match cell.widget() {
+            Widget::Cell { columns } => *columns,
+            other => panic!("not a cell: {other:?}"),
+        };
+        grid.children().iter().map(columns).collect()
+    }
 
     #[test]
-    fn can_be_used() {
-        let field = Node::from(app_autocomplete("Tea", "g", ["Green", "Black"], |_| Event::AddPressed));
-        assert!(matches!(
-            field.widget(),
-            everyrust_ui::Widget::TextField { suggestions: Some(teas), .. } if teas == &["Green"]
-        ));
-        let _ = app_bento(Width::Wide, [Tile::Small(Card::new(Text::new("1")))]);
+    fn every_row_is_full() {
+        assert_eq!(spans(Width::Narrow, "wss"), [2, 1, 1]);
+        assert_eq!(spans(Width::Narrow, "sws"), [1, 1, 2]);
+        assert_eq!(spans(Width::Narrow, "sw"), [2, 2]);
+        assert_eq!(spans(Width::Wide, "wss"), [2, 1, 1]);
+        assert_eq!(spans(Width::Wide, "sww"), [1, 3, 4]);
+        assert!(spans(Width::Wide, "").is_empty());
+    }
+
+    fn find(text: &str, options: &[&str]) -> Vec<String> {
+        let field = Node::from(app_autocomplete("Tea", text, options.iter().copied(), |_| ()));
+        match field.widget() {
+            Widget::TextField { suggestions, .. } => suggestions.clone().unwrap_or_default(),
+            other => panic!("not a field: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_best_options_come_first() {
+        let teas = ["Iced tea", "Steamed milk", "Green", "Tea", "Teapot", "ÉTÉ"];
+        assert_eq!(find("te", &teas), ["Tea", "Teapot", "Iced tea", "Steamed milk"]);
+        assert_eq!(find(" TEA ", &teas), ["Teapot", "Iced tea", "Steamed milk"]);
+        assert_eq!(find("ét", &teas), ["ÉTÉ"]);
+        assert!(find("", &teas).is_empty());
+        assert!(find("x", &teas).is_empty());
+        assert_eq!(find("a", &["ab"; 9]).len(), 6);
     }
 }
 "#;
@@ -48,15 +80,15 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
     let output = new(&app);
     assert!(output.status.success(), "{output:?}");
 
-    let ui = app.join("shared/src/ui");
+    let ui = app.join("src/core/ui");
     for (widget, here) in [("autocomplete", &app), ("bento", &ui)] {
         let output = add(widget, here);
         assert!(output.status.success(), "{output:?}");
     }
     assert!(!add("nothing", &app).status.success());
     assert!(!add("bento", temporary.path()).status.success());
-    let code = app.join("shared/src/lib.rs");
-    let uses = fs::read_to_string(&code).unwrap() + USE_WIDGETS;
+    let code = app.join("src/lib.rs");
+    let uses = fs::read_to_string(&code).unwrap() + WIDGET_TESTS;
     fs::write(&code, uses).unwrap();
 
     let output = Command::new(env!("CARGO"))
@@ -66,7 +98,9 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains("4 passed"), "{output:?}");
+    assert!(output.status.success(), "{output:?}");
+    // Twelve of the app, and two of the widgets.
+    assert_eq!(text.matches("... ok").count(), 14, "{output:?}");
 
     let widget = ui.join("bento.rs");
     for file in [&code, &widget] {

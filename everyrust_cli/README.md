@@ -9,7 +9,8 @@ everyrust new my-app --id bt.example.myapp
 
 You can also run it without installing it: `cargo run -p everyrust_cli -- new ../my-app`.
 
-The app is a small counter that saves its number, with one test. The files for each
+The app has two features, notes and settings with a language, and tests for both. Its
+[README](./template/README.md) explains the folders. The files for each
 platform come from [`examples/notes-native`](../examples/notes-native), and the rest from
 [`template`](./template).
 
@@ -21,7 +22,7 @@ In the folder of your app:
 
 ```sh
 everyrust add        # says which widgets there are
-everyrust add bento  # creates shared/src/ui/bento.rs
+everyrust add bento  # creates src/core/ui/bento.rs
 ```
 
 | Widget         | What it is                                                        |

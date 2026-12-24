@@ -1,5 +1,5 @@
 //! The app's own widgets. Use these in the screens, so that a change here changes the
-//! whole app.
+//! whole app. `everyrust add` puts more of them here.
 
 mod button;
 mod text;

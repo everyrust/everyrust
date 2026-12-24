@@ -23,8 +23,8 @@ const TARGET: &str = "wasm32-unknown-unknown";
 /// Build the app, and then serve it unless the program's first argument is `build`.
 ///
 /// `here` is the folder of the program, `env!("CARGO_MANIFEST_DIR")`. Its folder `page`
-/// has the files to add to the site, and the app is in `shared` next to it. `library` is
-/// the name of the app's library.
+/// has the files to add to the site. The app is in `shared` next to it, or in the folder
+/// around it. `library` is the name of the app's library.
 ///
 /// # Errors
 ///
@@ -52,12 +52,18 @@ fn build(here: &Path, library: &str) -> Result<PathBuf> {
     let target = here.with_file_name("target").join("web");
     let site = target.join("site");
 
+    let shared = here.with_file_name("shared").join("Cargo.toml");
+    let manifest = if shared.is_file() {
+        shared
+    } else {
+        here.with_file_name("Cargo.toml")
+    };
     let status = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["rustc", "--lib", "--crate-type", "cdylib"])
         .args(["--profile", "web", "--target", TARGET])
         .args(PROFILE.iter().flat_map(|option| ["--config", option]))
         .arg("--manifest-path")
-        .arg(here.with_file_name("shared").join("Cargo.toml"))
+        .arg(manifest)
         .arg("--target-dir")
         .arg(&target)
         .status()
