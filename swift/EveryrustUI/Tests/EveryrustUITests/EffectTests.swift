@@ -14,6 +14,9 @@ private let results: [EffectResult] = [
     .failed(reason: .io, message: "disk full"),
     .failed(reason: .timeout, message: ""),
     .now(date: .init(year: 2026, month: 12, day: 24), time: .init(hour: 14, minute: 30)),
+    .message(pressed: false),
+    .message(pressed: false),
+    .message(pressed: true),
 ]
 
 @MainActor
@@ -40,6 +43,15 @@ struct EffectProtocolTests {
         let transport = EffectTransport()
         let fake = FakeEffects()
         let engine = Engine(transport: transport, effects: fake)
+
+        // Each one gives way to the next one.
+        let deleted = ShortMessage(id: 12, text: "Note deleted", action: "Undo")
+        let copied = ShortMessage(id: 11, text: "Copied", action: nil)
+        #expect(engine.message == deleted)
+        engine.close(copied, pressed: true)
+        #expect(engine.message == deleted)
+        engine.close(deleted, pressed: true)
+        #expect(engine.message == nil)
 
         #expect(engine.failure == nil)
         #expect(

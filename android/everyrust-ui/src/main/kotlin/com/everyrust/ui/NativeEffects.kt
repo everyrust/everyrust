@@ -144,7 +144,8 @@ private class Storage(private val directory: File) {
                 }
                 is Effect.StorageKeys -> EffectResult.Keys(keys())
                 is Effect.Http,
-                is Effect.Now -> error("not a storage effect")
+                is Effect.Now,
+                is Effect.Message -> error("not a storage effect")
             }
         } catch (e: IOException) {
             failed(e)

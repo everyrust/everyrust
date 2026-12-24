@@ -218,10 +218,11 @@ impl App for TeaShop {
                 let mut is_sold = false;
                 let command = change(model, |saved| is_sold = saved.repeat(number));
                 if is_sold {
-                    model.tab = CART;
-                } else {
-                    model.question = Some(Question::NotSold);
+                    let added = Message::new("Added to your cart")
+                        .action("View cart", Event::TabSelected(CART));
+                    return command.and(added.show());
                 }
+                model.question = Some(Question::NotSold);
                 return command;
             }
             Event::OrdersPressed => {
@@ -404,8 +405,9 @@ mod tests {
         assert!(matches!(model.question, Some(Question::NotSold)));
         assert_eq!(model.tab, 0);
 
-        let _ = TeaShop.update(Event::OrderRepeated("2".into()), &mut model);
-        assert_eq!(model.tab, CART);
+        let mut command = TeaShop.update(Event::OrderRepeated("2".into()), &mut model);
+        let message = command.effects().find_map(UiEffect::into_message).unwrap();
+        assert_eq!(message.operation.text, "Added to your cart");
         let cart = &model.saved.as_ref().unwrap().cart;
         assert_eq!(
             (cart.count_of("mint"), cart.count_of("black")),

@@ -352,6 +352,33 @@ has some in `ui`.
   if space is short. Two open tabs don't know about each other's changes, so the last
   write of a key wins.
 
+## Short messages
+
+Say that something was done, with a text that goes away by itself:
+
+```rust,ignore
+Event::NoteDeleted(id) => {
+    let note = model.delete(id);
+    return render().and(
+        Message::new("Note deleted")
+            .action("Undo", Event::UndoPressed(note))
+            .show(),
+    );
+}
+```
+
+- A message stays for 4 seconds, or 10 if it has a button. A new one takes its place. The
+  app gets an event only if the user presses the button.
+- On Android it is Material's snackbar, in a `Screen`.
+- Apple has no control for it. On iOS 26.1 and later, it is in the bar above the tabs, if
+  `Tabs` are the root of the app.
+- With an older iOS or without tabs, an iPhone only vibrates, and in a browser nothing is
+  seen. Screen readers say the text, but **there is no button**.
+- A sheet hides it, so close the sheet first.
+
+So a message is never the only sign of what happened, or the only way to do something. For
+what the user has to know, use an `Alert`.
+
 ## HTTP and storage
 
 Start a request in `update`, and get the result as an event:
@@ -385,7 +412,8 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - The SwiftUI renderer has been tried only on iOS, and the HTML one only in Chromium.
 - In a browser, a list creates elements for all of its rows. There is no rendering on
   the server, so the page is empty without WebAssembly.
-- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage and the clock. For
+- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage, the clock
+  and short messages. For
   other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.

@@ -345,6 +345,14 @@ internal sealed interface Effect {
 
     /** The result is the date and time where the user is. */
     @Serializable @SerialName("now") data object Now : Effect
+
+    /**
+     * A short text that goes away, with the label of its button. The result is whether the user
+     * pressed that. The [Engine] shows it itself, and does not ask its [EffectRunner].
+     */
+    @Serializable
+    @SerialName("message")
+    class Message(val text: String, val action: String?) : Effect
 }
 
 @Serializable internal data class HttpHeader(val name: String, val value: String)
@@ -361,6 +369,8 @@ internal sealed interface EffectResult {
     @Serializable @SerialName("keys") class Keys(val keys: List<String>) : EffectResult
 
     @Serializable @SerialName("now") class Now(val date: Day, val time: Minute) : EffectResult
+
+    @Serializable @SerialName("message") class Message(val pressed: Boolean) : EffectResult
 
     @Serializable
     @SerialName("failed")

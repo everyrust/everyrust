@@ -9,9 +9,11 @@ use thiserror::Error;
 
 use crate::date::{ClockOperation, Date, Days, Time};
 use crate::diff::{Mounted, NodeId, Patch, Tree};
+use crate::message::MessageOperation;
 use crate::node::{Handler, Node, Widget};
 
-/// What an app can ask for: a UI update, an HTTP request, stored data, or the date and time.
+/// What an app can ask for: a UI update, an HTTP request, stored data, the date and time, or a
+/// short message.
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
@@ -19,6 +21,7 @@ pub enum UiEffect {
     Http(HttpRequest),
     Storage(KeyValueOperation),
     Clock(ClockOperation),
+    Message(MessageOperation),
 }
 
 /// Something the user did, reported by the renderer.

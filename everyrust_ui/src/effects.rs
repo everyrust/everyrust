@@ -1,4 +1,4 @@
-//! What crosses the boundary when an app uses HTTP, storage or the clock.
+//! What crosses the boundary when an app uses HTTP, storage, the clock or short messages.
 //!
 //! The native side does the work and answers with the id of the request. It has
 //! only a few simple operations, and everything else is done here.
@@ -14,7 +14,7 @@ use everyrust_http::{
 use everyrust_kv::{KeyValueError, KeyValueOperation, KeyValueResponse, KeyValueResult};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
-use crate::{ClockOperation, Date, Now, Time, UiEffect};
+use crate::{ClockOperation, Date, MessageOperation, Now, Time, UiEffect};
 
 /// Bytes that are a base64 string in JSON.
 #[derive(Debug)]
@@ -62,6 +62,24 @@ pub enum Effect {
     StorageKeys,
     /// Answered with the date and time where the user is.
     Now,
+    /// Shown for a few seconds. Answered when it is gone.
+    Message {
+        text: String,
+        action: Option<String>,
+    },
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Effect {
+    pub fn is_storage(&self) -> bool {
+        matches!(
+            self,
+            Self::StorageRead { .. }
+                | Self::StorageWrite { .. }
+                | Self::StorageDelete { .. }
+                | Self::StorageKeys
+        )
+    }
 }
 
 /// The answer to an [`EffectRequest`].
@@ -89,6 +107,10 @@ pub enum EffectResult {
         date: Date,
         time: Time,
     },
+    Message {
+        /// The user pressed its button.
+        pressed: bool,
+    },
     Failed {
         reason: Reason,
         message: String,
@@ -108,12 +130,14 @@ pub enum Answered {
     Http(Request<HttpRequest>, HttpResult),
     Storage(Request<KeyValueOperation>, KeyValueResult),
     Clock(Request<ClockOperation>, Now),
+    Message(Request<MessageOperation>, bool),
 }
 
 enum Waiting {
     Http(Request<HttpRequest>),
     Storage(Request<KeyValueOperation>),
     Clock(Request<ClockOperation>),
+    Message(Request<MessageOperation>),
 }
 
 /// The requests that the native side has not answered yet.
@@ -140,6 +164,10 @@ impl Outstanding {
                         Waiting::Storage(request),
                     ),
                     UiEffect::Clock(request) => (Effect::Now, Waiting::Clock(request)),
+                    UiEffect::Message(request) => {
+                        let MessageOperation { text, action } = request.operation.clone();
+                        (Effect::Message { text, action }, Waiting::Message(request))
+                    }
                 };
                 self.last_id += 1;
                 self.requests.insert(self.last_id, waiting);
@@ -152,7 +180,7 @@ impl Outstanding {
     }
 
     /// Match an answer with its request. Gives `None` if no request waits for it, or if it
-    /// is not a time but the app asked for one: a clock has no errors to tell the app.
+    /// is of the wrong kind for the clock or a message: they have no errors to tell the app.
     pub fn answer(&mut self, response: EffectResponse) -> Option<Answered> {
         Some(match self.requests.remove(&response.id)? {
             Waiting::Http(request) => Answered::Http(request, http_result(response.result)),
@@ -162,6 +190,10 @@ impl Outstanding {
             }
             Waiting::Clock(request) => match response.result {
                 EffectResult::Now { date, time } => Answered::Clock(request, Now { date, time }),
+                _ => return None,
+            },
+            Waiting::Message(request) => match response.result {
+                EffectResult::Message { pressed } => Answered::Message(request, pressed),
                 _ => return None,
             },
         })

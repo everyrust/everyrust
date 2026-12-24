@@ -78,6 +78,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
@@ -150,6 +152,9 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine") }
+
+/** What each screen shows its short messages with. */
+internal val LocalMessages = staticCompositionLocalOf { SnackbarHostState() }
 
 internal val LocalTheme = staticCompositionLocalOf<Theme?> { null }
 
@@ -978,6 +983,7 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
                 )
             }
         },
+        snackbarHost = { SnackbarHost(LocalMessages.current) },
         floatingActionButton = { main.forEach { MainButton(it) } },
     ) { padding ->
         val body = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()

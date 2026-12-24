@@ -290,7 +290,7 @@ enum Patch: Decodable {
 }
 
 extension Effect: Decodable {
-    private enum Keys: String, CodingKey { case type, key, value }
+    private enum Keys: String, CodingKey { case type, key, value, text, action }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -305,6 +305,10 @@ extension Effect: Decodable {
         case "storageDelete": self = try .storageDelete(key: c.decode(String.self, forKey: .key))
         case "storageKeys": self = .storageKeys
         case "now": self = .now
+        case "message":
+            self = try .message(
+                text: c.decode(String.self, forKey: .text),
+                action: c.decodeIfPresent(String.self, forKey: .action))
         default:
             throw DecodingError.dataCorruptedError(
                 forKey: .type, in: c, debugDescription: "unknown effect \(type)")
@@ -324,7 +328,7 @@ struct EffectResponse: Encodable {
 
 extension EffectResult: Encodable {
     private enum Keys: String, CodingKey {
-        case type, status, headers, body, value, keys, date, time, reason, message
+        case type, status, headers, body, value, keys, date, time, pressed, reason, message
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -345,6 +349,9 @@ extension EffectResult: Encodable {
             try c.encode("now", forKey: .type)
             try c.encode(date, forKey: .date)
             try c.encode(time, forKey: .time)
+        case .message(let pressed):
+            try c.encode("message", forKey: .type)
+            try c.encode(pressed, forKey: .pressed)
         case .failed(let reason, let message):
             try c.encode("failed", forKey: .type)
             try c.encode(reason, forKey: .reason)

@@ -646,6 +646,7 @@ mod tests {
                         };
                         self.ui.resolve(&mut request, now)
                     }
+                    UiEffect::Message(request) => panic!("{request:?}"),
                     UiEffect::Http(mut request) => {
                         self.requests.push(request.operation.url.clone());
                         self.ui.resolve(&mut request, self.idea.clone())

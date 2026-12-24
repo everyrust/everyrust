@@ -1,4 +1,4 @@
-//! HTTP with `fetch`, storage with IndexedDB, and the clock.
+//! HTTP with `fetch`, storage with IndexedDB, the clock, and short messages.
 
 use std::cell::OnceCell;
 
@@ -11,7 +11,7 @@ use web_sys::{
     IdbTransactionMode, Request, RequestCache, RequestCredentials, RequestInit, Response,
 };
 
-use super::{dates, window};
+use super::{dates, dom, window};
 use crate::effects::{Bytes, Effect, EffectResult, Reason};
 
 const STORE: &str = "values";
@@ -42,9 +42,7 @@ impl Effects {
     /// returns, so the user can close the page right after it.
     pub fn begin(&self, effect: Effect) -> Work {
         match self.open.get() {
-            Some(database) if !matches!(effect, Effect::Http { .. } | Effect::Now) => {
-                Work::Stored(Stored::begin(database, &effect))
-            }
+            Some(database) if effect.is_storage() => Work::Stored(Stored::begin(database, &effect)),
             _ => Work::Waiting(effect),
         }
     }
@@ -62,6 +60,11 @@ impl Effects {
             Work::Waiting(Effect::Now) => {
                 let (date, time) = dates::now();
                 Ok(EffectResult::Now { date, time })
+            }
+            // A browser has no control for this, so only a screen reader gets it.
+            Work::Waiting(Effect::Message { text, .. }) => {
+                dom::say(&text);
+                Ok(EffectResult::Message { pressed: false })
             }
             // These continue in the order in which they came, and before any later one,
             // because all of them wait for the same promise.
@@ -122,7 +125,9 @@ impl Stored {
             Effect::StorageRead { key }
             | Effect::StorageWrite { key, .. }
             | Effect::StorageDelete { key } => store.get(&key.into())?,
-            Effect::Http { .. } | Effect::Now => unreachable!("not a storage effect"),
+            Effect::Http { .. } | Effect::Now | Effect::Message { .. } => {
+                unreachable!("not a storage effect")
+            }
         };
         match effect {
             Effect::StorageWrite { key, value } => {

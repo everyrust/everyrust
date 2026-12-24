@@ -13,6 +13,10 @@ public enum Effect: Equatable, Sendable {
     case storageKeys
     /// The result is the date and time where the user is.
     case now
+    /// A short text that goes away, with the label of its button. The result is whether the
+    /// user pressed that. An ``Engine`` shows it itself, and does not ask its
+    /// ``EffectRunner``.
+    case message(text: String, action: String?)
 }
 
 public struct HTTPRequest: Equatable, Sendable, Decodable {
@@ -38,6 +42,7 @@ public enum EffectResult: Equatable, Sendable {
     case value(Data?)
     case keys([String])
     case now(date: LocalDate, time: LocalTime)
+    case message(pressed: Bool)
     case failed(reason: FailureReason, message: String)
 
     public enum FailureReason: String, Sendable, Encodable { case io, timeout, url }
@@ -160,7 +165,7 @@ private struct Storage {
                 return .value(previous)
             case .storageKeys:
                 return try .keys(keys())
-            case .http, .now:
+            case .http, .now, .message:
                 return .failed(reason: .io, message: "not a storage effect")
             }
         } catch {

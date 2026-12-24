@@ -7,5 +7,8 @@
   { "id": 6, "result": { "type": "keys", "keys": ["n2", "other", "n1"] } },
   { "id": 7, "result": { "type": "failed", "reason": "io", "message": "disk full" } },
   { "id": 8, "result": { "type": "failed", "reason": "timeout", "message": "" } },
-  { "id": 9, "result": { "type": "now", "date": "2026-12-24", "time": "14:30" } }
+  { "id": 9, "result": { "type": "now", "date": "2026-12-24", "time": "14:30" } },
+  { "id": 10, "result": { "type": "message", "pressed": false } },
+  { "id": 11, "result": { "type": "message", "pressed": false } },
+  { "id": 12, "result": { "type": "message", "pressed": true } }
 ]

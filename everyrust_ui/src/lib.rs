@@ -48,6 +48,7 @@ mod date;
 mod diff;
 mod effects;
 mod ffi;
+mod message;
 mod node;
 mod runtime;
 mod theme;
@@ -69,6 +70,7 @@ pub use everyrust_kv as storage;
 pub use date::{Clock, ClockOperation, Date, Days, Now, ParseDateError, Time};
 pub use diff::{NodeId, Patch, WireNode};
 pub use ffi::Host;
+pub use message::{Message, MessageOperation};
 pub use node::{
     Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, DatePicker,
     DateRangePicker, FieldKind, Gap, Grid, Icon, IconName, Image, ImageSize, ImageSource, List,
@@ -92,12 +94,13 @@ pub type Http<Event> = everyrust_http::Http<UiEffect, Event>;
 /// here.
 pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 
-/// Everything an app needs to describe its UI, and to use HTTP, storage and the clock.
+/// Everything an app needs to describe its UI, and to use HTTP, storage, the clock and short
+/// messages.
 pub mod prelude {
     pub use crate::{
         Accordion, Alert, Align, Button, Card, Checkbox, Clock, Color, Column, Corners, Date,
         DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, List,
-        MultiSelect, Navigation, Node, Row, Screen, Select, Stepper, Storage, Tabs, Text,
+        Message, MultiSelect, Navigation, Node, Row, Screen, Select, Stepper, Storage, Tabs, Text,
         TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime, View, Width,
     };
 }

@@ -5,6 +5,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -13,9 +16,12 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -46,11 +52,30 @@ fun EveryrustApp(library: String) {
             if (failure != null) {
                 Text("The app stopped: $failure")
             } else {
-                CompositionLocalProvider(LocalEngine provides engine) {
+                val messages = remember { SnackbarHostState() }
+                MessageEffect(engine, messages)
+                CompositionLocalProvider(
+                    LocalEngine provides engine,
+                    LocalMessages provides messages,
+                ) {
                     engine.root?.let { NodeView(it) }
                 }
             }
         }
+    }
+}
+
+/** Shows the short message of the app in the snackbar of its screen. */
+@Composable
+private fun MessageEffect(engine: Engine, messages: SnackbarHostState) {
+    val message = engine.message
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        // Material makes it longer for users who need more time.
+        val duration =
+            if (message.action == null) SnackbarDuration.Short else SnackbarDuration.Long
+        val result = messages.showSnackbar(message.text, message.action, duration = duration)
+        engine.close(message, pressed = result == SnackbarResult.ActionPerformed)
     }
 }
 
@@ -89,6 +114,11 @@ private fun accentColors(accent: Accent, dark: Boolean): ColorScheme {
         secondaryContainer = text.copy(alpha = 0.2f).compositeOver(base.surface),
         onSecondaryContainer = base.onSurface,
         surfaceTint = text,
+        // The button of a snackbar, which is dark in light mode and light in dark mode. It is
+        // closer to the middle than any screen, so the text needs more contrast.
+        inversePrimary =
+            if (dark) lerp(accent.light.toColor(), Color.Black, 0.3f)
+            else lerp(accent.dark.toColor(), Color.White, 0.3f),
     )
 }
 

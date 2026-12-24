@@ -24,6 +24,7 @@ public struct EngineView: View {
                 } action: {
                     engine.resize(width: $0)
                 }
+                .modifier(MessageModifier(engine: engine))
         }
     }
 
@@ -1098,6 +1099,7 @@ private struct TabsNodeView: View {
                 }
             }
         }
+        .messageBar(of: engine)
     }
 }
 

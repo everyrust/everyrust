@@ -70,6 +70,14 @@ class EffectsTest {
                 done(results[effects.size - 1])
             }
 
+        // Each message gives way to the next one.
+        val message = engine.message!!
+        assertEquals("Note deleted" to "Undo", message.text to message.action)
+        engine.close(ShortMessage(11, "Copied", null), pressed = true)
+        assertEquals(message, engine.message)
+        engine.close(message, pressed = true)
+        assertNull(engine.message)
+
         assertNull(engine.failure)
         val post = effects[0] as Effect.Http
         assertEquals("POST", post.method)

@@ -305,6 +305,7 @@ enum Got {
     Exists(StatusResult),
     Keys(ListResult),
     Now(Now),
+    Pressed(&'static str),
 }
 
 impl App for Effects {
@@ -333,6 +334,13 @@ impl App for Effects {
                         .build()
                         .then_send(Got::Http),
                     Clock::now().then_send(Got::Now),
+                    Message::new("Saved")
+                        .action("View", Got::Pressed("view"))
+                        .show(),
+                    Message::new("Copied").show(),
+                    Message::new("Note deleted")
+                        .action("Undo", Got::Pressed("undo"))
+                        .show(),
                 ]);
             }
             Got::Http(Ok(mut response)) => {
@@ -346,6 +354,7 @@ impl App for Effects {
             Got::Exists(result) => format!("exists {}", result.unwrap()),
             Got::Keys(result) => format!("{:?}", result.unwrap()),
             Got::Now(now) => format!("{} {}", now.date, now.time),
+            Got::Pressed(label) => format!("pressed {label}"),
         });
         render()
     }
@@ -362,13 +371,17 @@ fn effects_match_the_fixtures() {
 
     let results = std::fs::read_to_string(fixture("results")).unwrap();
     let results: Vec<Value> = serde_json::from_str(&results).unwrap();
-    let mut last = Value::Null;
+    let mut text = Value::Null;
     for result in &results {
         let reply = host.resolve(result.to_string().as_bytes());
-        last = serde_json::from_slice(&reply).unwrap();
-        assert_eq!(last["error"], Value::Null, "{result}");
+        let reply: Value = serde_json::from_slice(&reply).unwrap();
+        assert_eq!(reply["error"], Value::Null, "{result}");
+        // A message that went away is not an event.
+        if let Some(patch) = reply["patches"].get(0) {
+            text = patch["widget"]["value"].clone();
+        }
     }
-    let text = last["patches"][0]["widget"]["value"].as_str().unwrap();
+    let text = text.as_str().unwrap();
     assert_eq!(
         text.lines().collect::<Vec<_>>(),
         [
@@ -381,6 +394,7 @@ fn effects_match_the_fixtures() {
             "get IO error: disk full",
             "Timeout",
             "2026-12-24 14:30",
+            "pressed undo",
         ]
     );
 
@@ -402,9 +416,12 @@ fn a_wrong_kind_of_result_is_an_error_for_the_app_and_not_a_panic() {
         assert!(reply.contains("the wrong kind of answer"), "{reply}");
     }
     // There is nothing to tell the app, so only the native side gets an error.
-    let reply = host.resolve(br#"{"id":9,"result":{"type":"keys","keys":[]}}"#);
-    let reply: Value = serde_json::from_slice(&reply).unwrap();
-    assert_eq!(reply["error"], "no effect with the id 9 waits for a result");
+    for id in [9, 10] {
+        let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
+        let reply: Value = serde_json::from_slice(&host.resolve(result.as_bytes())).unwrap();
+        let error = format!("no effect with the id {id} waits for a result");
+        assert_eq!(reply["error"], error);
+    }
 }
 
 #[test]

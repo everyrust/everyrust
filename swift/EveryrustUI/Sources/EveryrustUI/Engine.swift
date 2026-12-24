@@ -44,6 +44,8 @@ extension UINode: Hashable {
 public final class Engine {
     private(set) var root: UINode?
     private(set) var theme: Theme?
+    /// The short message that the user sees now.
+    private(set) var message: ShortMessage?
     /// Set if the app and the renderer don't understand each other.
     private(set) var failure: String?
 
@@ -66,6 +68,9 @@ public final class Engine {
             fail(error)
         }
     }
+
+    /// Looks at every node, so don't ask while drawing.
+    var hasSheet: Bool { nodes.values.contains { $0.widget == .sheet } }
 
     /// Tell the app how wide its window is.
     func resize(width: CGFloat) {
@@ -96,11 +101,28 @@ public final class Engine {
                 try apply(reply.patches)
             }
             for request in reply.effects {
+                if case .message(let text, let action) = request.effect {
+                    show(ShortMessage(id: request.id, text: text, action: action))
+                    continue
+                }
                 effects.run(request.effect) { [weak self] in self?.resolve(request.id, $0) }
             }
         } catch {
             fail(error)
         }
+    }
+
+    private func show(_ message: ShortMessage) {
+        if let old = self.message { close(old, pressed: false) }
+        withAnimation { self.message = message }
+    }
+
+    /// The time of the message is over, or the user pressed its button.
+    func close(_ message: ShortMessage, pressed: Bool) {
+        // A press can come while it goes away.
+        guard self.message == message else { return }
+        withAnimation { self.message = nil }
+        resolve(message.id, .message(pressed: pressed))
     }
 
     private func fail(_ error: any Error) {

@@ -86,6 +86,18 @@ pub fn show_failure() {
     }
 }
 
+/// Let a screen reader say this.
+pub fn say(text: &str) {
+    let document = window().document().expect("a window has a document");
+    let status = document.query_selector(".er-status");
+    let line = document.create_element("p").expect("the tag is valid");
+    line.set_text_content(Some(text));
+    if let Some(status) = status.expect("the selector is valid") {
+        // A new element, so that the same text is said again.
+        status.replace_children_with_node_1(&line);
+    }
+}
+
 fn set(element: &Element, name: &str, value: &str) {
     element
         .set_attribute(name, value)
@@ -205,7 +217,14 @@ impl Dom {
                 self.places.clear();
                 let root = self.mount(node, None);
                 let body = self.document.body().expect("the document has a body");
-                body.replace_children_with_node_1(&root);
+                // It has to be there before the first message.
+                let status = self
+                    .document
+                    .create_element("div")
+                    .expect("the tag is valid");
+                status.set_class_name("er-status");
+                set(&status, "role", "status");
+                body.replace_children_with_node_2(&root, &status);
             }
             Patch::Update { id, widget, fill } => {
                 let view = self.view(id);
