@@ -35,6 +35,7 @@ impl App for Gallery {
     }
 
     /// Uses every widget, and changes in a way that uses every kind of patch.
+    #[allow(clippy::too_many_lines)] // One long list, with every widget.
     fn view(&self, model: &Model) -> Node<Change> {
         let rows = if model.changed {
             ["b", "c", "a", "new"]
@@ -191,7 +192,7 @@ fn check(name: &str, reply: &[u8]) {
 #[test]
 fn replies_match_the_fixtures() {
     let theme = Theme::new()
-        .accent(Color::hex(0x3A56C5))
+        .accent(Color::hex(0x003A_56C5))
         .buttons(Corners::Square);
     let mut host = Host::<Gallery>::default().theme(theme);
     check("start", &host.start());

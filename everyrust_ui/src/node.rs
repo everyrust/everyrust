@@ -323,7 +323,7 @@ pub enum IconName {
 type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
 
 /// Turns what the user did into one of the app's events.
-pub(crate) enum Handler<Event> {
+pub enum Handler<Event> {
     Press(Box<dyn Fn() -> Event + Send + Sync>),
     Field {
         change: With<String, Event>,
@@ -699,7 +699,7 @@ pub struct Select<Event> {
     options: Vec<String>,
     selected: Option<usize>,
     error: Option<String>,
-    on_select: With<usize, Event>,
+    on_change: With<usize, Event>,
 }
 
 impl<Event> Select<Event> {
@@ -717,7 +717,7 @@ impl<Event> Select<Event> {
             selected: selected.filter(|index| *index < options.len()),
             options,
             error: None,
-            on_select: Box::new(on_select),
+            on_change: Box::new(on_select),
         }
     }
 
@@ -737,7 +737,7 @@ impl<Event> From<Select<Event>> for Node<Event> {
             selected: select.selected,
             error: select.error,
         });
-        node.handler = Some(Handler::Select(select.on_select));
+        node.handler = Some(Handler::Select(select.on_change));
         node.fill = true;
         node
     }
@@ -1391,7 +1391,7 @@ impl<Event: 'static> From<Accordion<Event>> for Node<Event> {
 /// The app's top-level sections.
 pub struct Tabs<Event> {
     selected: usize,
-    tabs: Vec<Node<Event>>,
+    children: Vec<Node<Event>>,
     on_select: With<usize, Event>,
 }
 
@@ -1402,7 +1402,7 @@ impl<Event> Tabs<Event> {
     ) -> Self {
         Self {
             selected,
-            tabs: Vec::new(),
+            children: Vec::new(),
             on_select: Box::new(on_select),
         }
     }
@@ -1420,7 +1420,7 @@ impl<Event> Tabs<Event> {
             badge: 0,
         });
         tab.children.push(content.into());
-        self.tabs.push(tab);
+        self.children.push(tab);
         self
     }
 
@@ -1439,7 +1439,8 @@ impl<Event> Tabs<Event> {
     /// ```
     #[must_use]
     pub fn badge(mut self, count: u32) -> Self {
-        if let Some(Widget::Tab { badge, .. }) = self.tabs.last_mut().map(|tab| &mut tab.widget) {
+        if let Some(Widget::Tab { badge, .. }) = self.children.last_mut().map(|tab| &mut tab.widget)
+        {
             *badge = count;
         }
         self
@@ -1452,7 +1453,7 @@ impl<Event> From<Tabs<Event>> for Node<Event> {
             selected: tabs.selected,
         });
         node.handler = Some(Handler::Select(tabs.on_select));
-        node.children = tabs.tabs;
+        node.children = tabs.children;
         node
     }
 }

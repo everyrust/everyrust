@@ -208,6 +208,10 @@ jobs:
         with:
           version: latest
 
+      # BoltFFI runs `tsc`, and does not install it.
+      - name: Install TypeScript
+        run: npm install --global typescript@6.0.3
+
       - name: CI
         run: just ${{ matrix.shell }}/ci
 
@@ -376,7 +380,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: Install BoltFFI CLI
         run: cargo install boltffi_cli --version '=0.29.3' --locked
