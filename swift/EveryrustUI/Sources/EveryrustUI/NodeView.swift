@@ -144,10 +144,9 @@ struct NodeView: View {
             Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
         case .checkbox(let label, let on):
             Toggle(label, isOn: toggled(on) { .checkbox(label: label, on: $0) })
+                // iOS has no checkbox. Its control for this is the switch.
                 #if os(macOS)
                     .toggleStyle(.checkbox)
-                #else
-                    .toggleStyle(CheckboxStyle())
                 #endif
         case .stepper(let stepper):
             StepperNodeView(node: node, stepper: stepper)
@@ -438,31 +437,6 @@ private struct SuggestionsView: View {
         }
     }
 }
-
-#if !os(macOS)
-    /// iOS has no checkbox of its own. This one looks like those in Apple's apps.
-    private struct CheckboxStyle: ToggleStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            Button {
-                configuration.isOn.toggle()
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
-                        .font(.title3)
-                        .foregroundStyle(
-                            configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    configuration.label.multilineTextAlignment(.leading)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityRepresentation {
-                Toggle(isOn: configuration.$isOn) { configuration.label }
-            }
-        }
-    }
-#endif
 
 private struct DatePickerNodeView: View {
     let node: UINode

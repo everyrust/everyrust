@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- On iOS, a `Checkbox` of `everyrust_ui` is now the switch of the platform, which has no
+  checkbox.
 - Added `DatePicker`, `TimePicker`, `Text::date` and `Text::time` to `everyrust_ui`, with the
   types `Date` and `Time`, and `Clock::now` for the date and time where the user is.
   `UiEffect` has the new variant `Clock`. The example `tea-shop` asks for a delivery day.

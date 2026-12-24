@@ -176,7 +176,8 @@ Column::new()
 - **`MultiSelect`** is a menu with any number of choices, and stays open while the user
   chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
 - **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
-  something at once, use `Toggle`.
+  something at once, use `Toggle`. iOS has no
+  checkbox, so both are a switch there.
 
 ```rust
 Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
