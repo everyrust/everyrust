@@ -10,7 +10,7 @@ update() → effects → HTTP, storage and clock of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Video`, `Toggle`, `Checkbox`, `Stepper`,
   `DatePicker`, `DateRangePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
@@ -79,6 +79,13 @@ if model.width.is_wide() {
   keyboard focus. Its text is in the model and stays.
 
 ## Images, switches, sheets and alerts
+
+A `Video` is in the platform's own player, which has the buttons and full screen. It starts when
+the user presses play. Use a file that all platforms can play, such as MP4 with H.264:
+
+```rust
+Video::new("https://example.com/brew.mp4", "How to brew tea").ratio(16, 9)
+```
 
 ```rust
 let content = Column::new()

@@ -98,6 +98,7 @@ class EngineTest {
             has(Widget.Image("https://example.com/a.png", "Apples", ImageSize.Wide(16, 9)))
         )
         assertTrue(has(Widget.Image("data:image/gif;base64,R0lG", "", ImageSize.Small)))
+        assertTrue(has(Widget.Video("https://example.com/a.mp4", "How to brew", 16, 9)))
         assertTrue(has(Widget.Toggle("Gift", false)))
         assertTrue(has(Widget.Checkbox("Agree", false)))
         assertTrue(has(Widget.Select("Size", listOf("S", "L"), null, "Choose a size")))

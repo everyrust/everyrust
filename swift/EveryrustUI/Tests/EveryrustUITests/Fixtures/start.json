@@ -377,6 +377,18 @@
                             "fill": true,
                             "id": 38,
                             "widget": {
+                              "height": 9,
+                              "label": "How to brew",
+                              "type": "video",
+                              "url": "https://example.com/a.mp4",
+                              "width": 16
+                            }
+                          },
+                          {
+                            "children": [],
+                            "fill": true,
+                            "id": 39,
+                            "widget": {
                               "label": "Gift",
                               "on": false,
                               "type": "toggle"
@@ -385,7 +397,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 39,
+                            "id": 40,
                             "widget": {
                               "label": "Agree",
                               "on": false,
@@ -395,7 +407,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 40,
+                            "id": 41,
                             "widget": {
                               "compact": false,
                               "label": "Guests",
@@ -408,7 +420,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 41,
+                            "id": 42,
                             "widget": {
                               "compact": true,
                               "label": "Packs",
@@ -421,7 +433,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 42,
+                            "id": 43,
                             "widget": {
                               "error": "Choose a day",
                               "label": "Day",
@@ -434,7 +446,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 43,
+                            "id": 44,
                             "widget": {
                               "error": null,
                               "label": "Birthday",
@@ -447,7 +459,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 44,
+                            "id": 45,
                             "widget": {
                               "error": "Choose your days",
                               "label": "Stay",
@@ -464,7 +476,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 45,
+                            "id": 46,
                             "widget": {
                               "error": "Choose a time",
                               "label": "Time",
@@ -475,7 +487,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 46,
+                            "id": 47,
                             "widget": {
                               "style": "caption",
                               "type": "dateText",
@@ -485,7 +497,7 @@
                           {
                             "children": [],
                             "fill": false,
-                            "id": 47,
+                            "id": 48,
                             "widget": {
                               "style": "body",
                               "type": "timeText",
@@ -495,7 +507,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 48,
+                            "id": 49,
                             "widget": {
                               "error": "Choose a size",
                               "label": "Size",
@@ -510,7 +522,7 @@
                           {
                             "children": [],
                             "fill": true,
-                            "id": 49,
+                            "id": 50,
                             "widget": {
                               "error": "Choose an extra",
                               "label": "Extras",
@@ -529,7 +541,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 52,
+                                    "id": 53,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -538,7 +550,7 @@
                                   }
                                 ],
                                 "fill": false,
-                                "id": 51,
+                                "id": 52,
                                 "widget": {
                                   "open": true,
                                   "title": "Delivery",
@@ -550,7 +562,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 54,
+                                    "id": 55,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -559,7 +571,7 @@
                                   }
                                 ],
                                 "fill": false,
-                                "id": 53,
+                                "id": 54,
                                 "widget": {
                                   "open": false,
                                   "title": "Returns",
@@ -568,7 +580,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 50,
+                            "id": 51,
                             "widget": {
                               "type": "accordion"
                             }
@@ -580,7 +592,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 57,
+                                    "id": 58,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -589,7 +601,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 56,
+                                "id": 57,
                                 "widget": {
                                   "press": null,
                                   "type": "card"
@@ -600,7 +612,7 @@
                                   {
                                     "children": [],
                                     "fill": false,
-                                    "id": 59,
+                                    "id": 60,
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
@@ -609,7 +621,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 58,
+                                "id": 59,
                                 "widget": {
                                   "press": "Open tea",
                                   "type": "card"
@@ -622,7 +634,7 @@
                                       {
                                         "children": [],
                                         "fill": false,
-                                        "id": 62,
+                                        "id": 63,
                                         "widget": {
                                           "label": "More",
                                           "name": "expand",
@@ -631,7 +643,7 @@
                                       }
                                     ],
                                     "fill": true,
-                                    "id": 61,
+                                    "id": 62,
                                     "widget": {
                                       "press": null,
                                       "type": "card"
@@ -639,7 +651,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 60,
+                                "id": 61,
                                 "widget": {
                                   "columns": 2,
                                   "type": "cell"
@@ -647,7 +659,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 55,
+                            "id": 56,
                             "widget": {
                               "columns": 2,
                               "gap": "small",
@@ -695,7 +707,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 65,
+                    "id": 66,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -705,7 +717,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 66,
+                    "id": 67,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -715,7 +727,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 67,
+                    "id": 68,
                     "widget": {
                       "label": "Cart",
                       "name": "cart",
@@ -725,7 +737,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 68,
+                    "id": 69,
                     "widget": {
                       "label": "Filter",
                       "name": "filter",
@@ -734,7 +746,7 @@
                   }
                 ],
                 "fill": false,
-                "id": 64,
+                "id": 65,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -743,7 +755,7 @@
               }
             ],
             "fill": false,
-            "id": 63,
+            "id": 64,
             "widget": {
               "badge": 0,
               "icon": "settings",

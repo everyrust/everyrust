@@ -22,6 +22,7 @@
   Material's snackbar on Android, the bar above the tabs from iOS 26.1, and a popover in a
   browser. `UiEffect` has the new variant `Message`. In `tea-shop`, "Order again" shows one
   and no longer opens the cart, and a tea that was removed from the cart can come back.
+- Added `Video` to `everyrust_ui`, in the platform's own player.
 - On Android, an app now asks for the fastest rate of the screen, such as 120 Hz. Some phones
   drew it at 60 Hz before.
 - Animations can run at 120 Hz on iPhones that can. New apps have the key for it in

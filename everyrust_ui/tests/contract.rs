@@ -99,6 +99,14 @@ impl App for Gallery {
             .child(price)
             .child(Image::new("https://example.com/a.png", "Apples").ratio(16, 9))
             .child(Image::new(b"GIF", "").small())
+            .child(Video::new(
+                if model.changed {
+                    "https://example.com/b.mp4"
+                } else {
+                    "https://example.com/a.mp4"
+                },
+                "How to brew",
+            ))
             .child(Toggle::new("Gift", model.changed, |_| Change))
             .child(Checkbox::new("Agree", model.changed, |_| Change))
             .child(Stepper::new(

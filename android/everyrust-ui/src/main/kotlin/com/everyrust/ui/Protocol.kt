@@ -118,6 +118,10 @@ internal sealed interface Widget {
     data class Image(val source: String, val label: String, val size: ImageSize) : Widget
 
     @Serializable
+    @SerialName("video")
+    data class Video(val url: String, val label: String, val width: Int, val height: Int) : Widget
+
+    @Serializable
     @SerialName("toggle")
     data class Toggle(val label: String, val on: Boolean) : Widget
 

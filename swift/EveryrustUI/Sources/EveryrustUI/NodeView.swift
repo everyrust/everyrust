@@ -143,6 +143,9 @@ struct NodeView: View {
             ScreenNodeView(node: node, title: title)
         case .image(let source, let label, let size):
             ImageNodeView(source: source, label: label, size: size)
+        case .video(let url, let label, let width, let height):
+            VideoNodeView(url: url, label: label)
+                .aspectRatio(CGFloat(width) / CGFloat(height), contentMode: .fit)
         case .toggle(let label, let on):
             Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
         case .checkbox(let label, let on):

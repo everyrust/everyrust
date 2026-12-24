@@ -15,6 +15,9 @@ For each widget, on each platform, take the first of these that exists:
 
 This also means:
 
+- **On Android, always use Material 3.** Take the Material 3 composable, also when Google has an
+  older control for the same thing, such as `PlayerView` for a video. If a Material 3 library
+  leaves something out, add it from other Material 3 parts.
 - Colours, fonts, spacing, motion and touch feedback are the platform's defaults. The only
   exceptions are what the app sets in its `Theme`.
 - A screen reader gets the state from the control, such as "expanded", and not from words

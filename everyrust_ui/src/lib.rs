@@ -76,7 +76,7 @@ pub use node::{
     Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, DatePicker,
     DateRangePicker, FieldKind, Gap, Grid, Icon, IconName, Image, ImageSize, ImageSource, List,
     MultiSelect, Navigation, Node, Row, RowAction, Screen, Select, Stepper, Tabs, Text, TextField,
-    TextStyle, TimePicker, Toggle, View, Widget,
+    TextStyle, TimePicker, Toggle, Video, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 pub use secure::{SecureStorage, SecureStorageError, SecureStorageOperation};
@@ -103,7 +103,7 @@ pub mod prelude {
         Accordion, Alert, Align, Button, Card, Checkbox, Clock, Color, Column, Corners, Date,
         DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, List,
         Message, MultiSelect, Navigation, Node, Row, Screen, SecureStorage, Select, Stepper,
-        Storage, Tabs, Text, TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime, View,
-        Width,
+        Storage, Tabs, Text, TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime,
+        Video, View, Width,
     };
 }
