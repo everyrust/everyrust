@@ -216,6 +216,11 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Screen -> ScreenView(node, widget.title, modifier)
         is Widget.Image -> ImageView(widget, modifier)
         is Widget.Video -> VideoView(widget, modifier)
+        is Widget.Plugin -> {
+            val engine = LocalEngine.current
+            val send = { output: String -> engine.send(node, Action.Plugin(output)) }
+            engine.plugins.Draw(widget.name, widget.input, send, modifier)
+        }
         is Widget.Toggle -> ToggleView(node, widget, modifier)
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
         is Widget.Stepper -> StepperView(node, widget, modifier)

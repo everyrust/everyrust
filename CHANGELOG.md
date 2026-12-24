@@ -27,6 +27,9 @@
   with migrations, transactions, and rows as your own types. `UiEffect` has the new variant
   `Database`. In a browser, it gives an error. `examples/offline-shop` sells 10,000 products
   without a connection.
+- Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
+  Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
+  `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
 - Added hot reload. `everyrust dev` gives the open app on iOS and Android the new Rust code after
   each change, and `cargo run -p <app>_web` does it for the open page. The app stays where it was.
 - On Android, an app now asks for the fastest rate of the screen, such as 120 Hz. Some phones

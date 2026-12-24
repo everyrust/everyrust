@@ -451,14 +451,19 @@ SHOP.transaction([
 - Your tests can run the same SQL: see [`everyrust_db`](../everyrust_db). The example
   [`offline-shop`](../examples/offline-shop) does it.
 
+## Plugins
+
+A plugin adds native work or a native view that is not here, such as
+[`everyrust_share`](../everyrust_share) for the share sheet and the clipboard. [Plugins](../docs/plugins.md)
+says how to write one.
+
 ## Limits
 
 - The SwiftUI renderer has been tried only on iOS, and the HTML one only in Chromium.
 - In a browser, a list creates elements for all of its rows. There is no rendering on
   the server, so the page is empty without WebAssembly.
-- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage, the clock
-  and short messages. For
-  other effects, use `UiRuntime` from your own Rust code.
+- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage, the clock,
+  short messages and plugins. For other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values, and each value is written whole. Use a database for more.
 - A database does not send anything to a server by itself.

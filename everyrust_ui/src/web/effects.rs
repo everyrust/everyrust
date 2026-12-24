@@ -13,6 +13,7 @@ use web_sys::{
 
 use super::{dates, window};
 use crate::effects::{Bytes, Effect, EffectResult, Reason};
+use crate::plugin::PluginError;
 
 const STORE: &str = "values";
 const TIMEOUT_MS: u32 = 60_000;
@@ -71,6 +72,17 @@ impl Effects {
             ) => Ok(EffectResult::Failed {
                 reason: Reason::Unavailable,
                 message: String::new(),
+            }),
+            Work::Waiting(Effect::Plugin { input, run, .. }) => Ok(match (run.0)(input).await {
+                Ok(output) => EffectResult::Plugin { output },
+                Err(PluginError::Unavailable) => EffectResult::Failed {
+                    reason: Reason::Unavailable,
+                    message: String::new(),
+                },
+                Err(PluginError::Failed(message)) => EffectResult::Failed {
+                    reason: Reason::Io,
+                    message,
+                },
             }),
             // These continue in the order in which they came, and before any later one,
             // because all of them wait for the same promise.
@@ -135,8 +147,10 @@ impl Stored {
             | Effect::SecureRead { .. }
             | Effect::SecureWrite { .. }
             | Effect::SecureDelete { .. }
+            | Effect::Database { .. }
             | Effect::Now
-            | Effect::Message { .. } => {
+            | Effect::Message { .. }
+            | Effect::Plugin { .. } => {
                 unreachable!("not a storage effect")
             }
         };
@@ -259,15 +273,20 @@ fn error_of(error: Result<Option<DomException>, JsValue>) -> JsValue {
     }
 }
 
-fn failed(error: &JsValue) -> EffectResult {
-    let (name, message) = if let Some(error) = error.dyn_ref::<DomException>() {
+/// The name of the error, and what it says.
+pub fn text_of(error: &JsValue) -> (String, String) {
+    if let Some(error) = error.dyn_ref::<DomException>() {
         (error.name(), error.message())
     } else if let Some(error) = error.dyn_ref::<js_sys::Error>() {
         (error.name().into(), error.message().into())
     } else {
         let message = error.as_string().unwrap_or_else(|| format!("{error:?}"));
         (String::new(), message)
-    };
+    }
+}
+
+fn failed(error: &JsValue) -> EffectResult {
+    let (name, message) = text_of(error);
     EffectResult::Failed {
         reason: if name == "TimeoutError" {
             Reason::Timeout

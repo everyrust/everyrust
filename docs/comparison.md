@@ -32,7 +32,7 @@ Everyrust. We make Everyrust, so check what matters to you.
 | Windows, macOS, Linux | [Separate projects][rn-other] | [Yes][fl-faq] | No |
 | See a change without a restart | Yes | [Yes][fl-faq] | Yes, but not on an iPhone with a cable |
 | Your own drawing and animations | Yes | Yes, its strongest side | **No**, only those of the platform |
-| Libraries for maps, camera, payment and so on | Many | Many | **None**. You write Swift and Kotlin |
+| Libraries for maps, camera, payment and so on | Many | Many | [Plugins](plugins.md), but only one so far. You write the others in Swift and Kotlin |
 | Built in | Views, lists, HTTP | A large set of widgets | [Widgets][ours], HTTP, storage, secure storage, dates |
 | Public website that search engines read | Use a web framework | [Not suitable][fl-web] | Not suitable |
 
@@ -83,7 +83,7 @@ other, battery, iPhone, and other phones. One phone and small apps don't stand f
 ## What Everyrust needs to catch up
 
 1. A stable release that people can install.
-2. A way to use native libraries, such as maps and the camera, without changing the framework.
+2. More [plugins](plugins.md), such as for maps and the camera.
 3. Seeing a change without a full build.
 4. Animations that the app controls.
 5. Tests on more phones, on real iPhones, and in Safari and Firefox.

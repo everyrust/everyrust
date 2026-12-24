@@ -23,6 +23,7 @@ internal class ShortMessage(val id: Long, val text: String, val action: String?)
 @Stable
 internal class Engine(
     private val transport: Transport,
+    val plugins: PluginRegistry = PluginRegistry(emptyList(), null),
     private val effects: EffectRunner,
 ) {
     var root by mutableStateOf<UiNode?>(null)
@@ -73,10 +74,12 @@ internal class Engine(
             Snapshot.withMutableSnapshot { apply(reply.patches) }
             for (request in reply.effects) {
                 val effect = request.effect
-                if (effect is Effect.Message) {
-                    show(ShortMessage(request.id, effect.text, effect.action))
-                } else {
-                    effects.run(effect) { resolve(request.id, it) }
+                when (effect) {
+                    is Effect.Message ->
+                        show(ShortMessage(request.id, effect.text, effect.action))
+                    is Effect.Plugin ->
+                        plugins.run(effect.name, effect.input) { resolve(request.id, it) }
+                    else -> effects.run(effect) { resolve(request.id, it) }
                 }
             }
         } catch (e: IllegalArgumentException) {

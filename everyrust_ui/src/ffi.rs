@@ -184,6 +184,7 @@ where
             Some(Answered::Message(mut request, is_pressed)) => {
                 self.ui.resolve(&mut request, is_pressed)
             }
+            Some(Answered::Plugin(mut request, result)) => self.ui.resolve(&mut request, result),
             None => return Err(UiError::UnknownEffect(id)),
         }
         .map_err(|_| UiError::UnknownEffect(id))

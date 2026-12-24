@@ -146,6 +146,8 @@ struct NodeView: View {
         case .video(let url, let label, let width, let height):
             VideoNodeView(url: url, label: label)
                 .aspectRatio(CGFloat(width) / CGFloat(height), contentMode: .fit)
+        case .plugin(let name, let input):
+            engine.plugins.view(name, input) { engine.send(node, .plugin(output: $0)) }
         case .toggle(let label, let on):
             Toggle(label, isOn: toggled(on) { .toggle(label: label, on: $0) })
         case .checkbox(let label, let on):

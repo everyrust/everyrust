@@ -36,13 +36,26 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
                 .child(app_button("Go to cart", Event::TabSelected(CART)).fill()),
         };
     }
-    content.child(
-        Accordion::new(model.section, Event::SectionChanged)
-            .section("How to make it", Text::new(tea.brewing))
-            .section("What is in it", Text::new(tea.contents))
-            .section(
-                "Delivery",
-                Text::new("Two or three days in Bhutan, and about two weeks to other countries."),
-            ),
-    )
+    content
+        .child(
+            Accordion::new(model.section, Event::SectionChanged)
+                .section(
+                    "How to make it",
+                    Column::new()
+                        .child(Text::new(tea.brewing))
+                        .child(Button::new("Copy", Event::RecipeCopied(tea.id.into()))),
+                )
+                .section("What is in it", Text::new(tea.contents))
+                .section(
+                    "Delivery",
+                    Text::new(
+                        "Two or three days in Bhutan, and about two weeks to other countries.",
+                    ),
+                ),
+        )
+        .child(
+            Row::new()
+                .child(Button::new("Share", Event::SharePressed(tea.id.into())))
+                .child(Button::new("About tea", Event::MorePressed)),
+        )
 }

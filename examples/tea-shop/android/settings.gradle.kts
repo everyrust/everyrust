@@ -16,6 +16,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "TeaShop"
 
-include(":app", ":everyrust-ui")
+include(":app", ":everyrust-ui", ":everyrust-share")
 
 project(":everyrust-ui").projectDir = file("../../../android/everyrust-ui")
+
+project(":everyrust-share").projectDir = file("../../../android/everyrust-share")

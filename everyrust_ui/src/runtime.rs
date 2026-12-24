@@ -12,10 +12,11 @@ use crate::date::{ClockOperation, Date, Days, Time};
 use crate::diff::{Mounted, NodeId, Patch, Tree};
 use crate::message::MessageOperation;
 use crate::node::{Handler, Node, Widget};
+use crate::plugin::PluginOperation;
 use crate::secure::SecureStorageOperation;
 
 /// What an app can ask for: a UI update, an HTTP request, stored data, a secret, a database, the
-/// date and time, or a short message.
+/// date and time, a short message, or the work of a [`plugin`](crate::plugin).
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
@@ -26,6 +27,7 @@ pub enum UiEffect {
     Database(DatabaseOperation),
     Clock(ClockOperation),
     Message(MessageOperation),
+    Plugin(PluginOperation),
 }
 
 /// Something the user did, reported by the renderer.
@@ -66,6 +68,8 @@ pub enum Action {
     /// The window is now this wide. The renderer sends it to the root node, and
     /// [`Host`](crate::Host) handles it.
     Resize { width: u32 },
+    /// The view of a plugin says what the user did, in JSON.
+    Plugin { output: String },
 }
 
 #[derive(Error, Debug, Clone, PartialEq, Eq)]
@@ -295,6 +299,9 @@ where
                 event(time)
             }
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),
+            (Some(Handler::Plugin(event)), Action::Plugin { output }) => {
+                event(&output).map_err(|error| UiError::InvalidEvent(error.to_string()))?
+            }
             (
                 Some(Handler::Rows {
                     delete: Some(event),

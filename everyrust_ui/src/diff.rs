@@ -1,7 +1,7 @@
 //! Compares a new tree with the one on screen.
 
 use std::collections::{HashMap, VecDeque};
-use std::mem::{discriminant, take};
+use std::mem::{Discriminant, discriminant, take};
 
 use serde::Serialize;
 
@@ -115,10 +115,7 @@ impl<Event> Tree<Event> {
     pub fn replace(&mut self, new: Node<Event>) -> Vec<Patch> {
         let mut patches = Vec::new();
         match self.root.take() {
-            Some(mut root)
-                if root.key == new.key
-                    && discriminant(&root.widget) == discriminant(&new.widget) =>
-            {
+            Some(mut root) if root.key == new.key && kind(&root.widget) == kind(&new.widget) => {
                 self.update(&mut root, new, &mut patches);
                 self.root = Some(root);
             }
@@ -214,6 +211,16 @@ impl<Event> Tree<Event> {
     }
 }
 
+/// Only a widget of the same kind can take the place of another one. Each view of a plugin is a
+/// kind of its own.
+const fn kind(widget: &Widget) -> (Discriminant<Widget>, Option<&str>) {
+    let name = match widget {
+        Widget::Plugin { name, .. } => Some(name.as_str()),
+        _ => None,
+    };
+    (discriminant(widget), name)
+}
+
 /// For each new child, the index of the old child it continues.
 ///
 /// Children with a key match on the key. The others match in order, among
@@ -222,7 +229,7 @@ fn match_children<Event>(old: &[Mounted<Event>], new: &[Node<Event>]) -> Vec<Opt
     let mut keyed = HashMap::new();
     let mut unkeyed: HashMap<_, VecDeque<usize>> = HashMap::new();
     for (index, child) in old.iter().enumerate() {
-        let kind = discriminant(&child.widget);
+        let kind = kind(&child.widget);
         if let Some(key) = &child.key {
             keyed.entry((kind, key.as_str())).or_insert(index);
         } else {
@@ -232,7 +239,7 @@ fn match_children<Event>(old: &[Mounted<Event>], new: &[Node<Event>]) -> Vec<Opt
 
     new.iter()
         .map(|node| {
-            let kind = discriminant(&node.widget);
+            let kind = kind(&node.widget);
             node.key.as_ref().map_or_else(
                 || unkeyed.get_mut(&kind).and_then(VecDeque::pop_front),
                 |key| keyed.remove(&(kind, key.as_str())),

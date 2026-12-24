@@ -58,9 +58,14 @@ public final class Engine {
     @ObservationIgnored private var nodes: [NodeID: UINode] = [:]
     @ObservationIgnored private let transport: any Transport
     @ObservationIgnored private let effects: any EffectRunner
+    @ObservationIgnored let plugins: PluginRegistry
     @ObservationIgnored private let log = Logger(subsystem: "everyrust", category: "ui")
 
-    public init(transport: any Transport, effects: any EffectRunner = NativeEffects()) {
+    public init(
+        transport: any Transport, effects: any EffectRunner = NativeEffects(),
+        plugins: [any Plugin] = []
+    ) {
+        self.plugins = PluginRegistry(plugins)
         self.transport = transport
         self.effects = effects
         receive(transport.start())
@@ -113,6 +118,10 @@ public final class Engine {
             for request in reply.effects {
                 if case .message(let text, let action) = request.effect {
                     show(ShortMessage(id: request.id, text: text, action: action))
+                    continue
+                }
+                if case .plugin(let name, let input) = request.effect {
+                    Task { await resolve(request.id, plugins.run(name, input)) }
                     continue
                 }
                 effects.run(request.effect) { [weak self] in self?.resolve(request.id, $0) }
