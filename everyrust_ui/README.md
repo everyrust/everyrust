@@ -369,7 +369,7 @@ Event::NoteDeleted(id) => {
 
 - A message stays for 4 seconds, or 10 if it has a button. A new one takes its place. The
   app gets an event only if the user presses the button.
-- On Android it is Material's snackbar, in a `Screen`.
+- On Android it is Material's snackbar, in a `Screen`, which ends above it for that time.
 - Apple has no control for it. On iOS 26.1 and later, it is in the bar above the tabs, if
   `Tabs` are the root of the app.
 - With an older iOS or without tabs, an iPhone only vibrates and a screen reader says the
