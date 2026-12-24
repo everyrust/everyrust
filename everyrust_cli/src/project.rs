@@ -81,8 +81,17 @@ macro_rules! notes {
     };
 }
 
-const GRADLE_WRAPPER: &[u8] =
-    include_bytes!("../../examples/notes-native/android/gradle/wrapper/gradle-wrapper.jar");
+macro_rules! binaries {
+    ($($path:literal),* $(,)?) => {
+        &[$(($path, include_bytes!(concat!("../../examples/notes-native/", $path)))),*]
+    };
+}
+
+const BINARIES: &[(&str, &[u8])] = binaries![
+    "android/gradle/wrapper/gradle-wrapper.jar",
+    "apple/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "web/page/apple-touch-icon.png",
+];
 
 /// Create the app in `folder`, which must not exist or be empty.
 pub fn create(folder: &Path, names: &Names) -> Result<()> {
@@ -109,10 +118,9 @@ pub fn create(folder: &Path, names: &Names) -> Result<()> {
     for (path, text) in files(names, &everyrust) {
         write(&folder.join(path), text.as_bytes())?;
     }
-    write(
-        &folder.join("android/gradle/wrapper/gradle-wrapper.jar"),
-        GRADLE_WRAPPER,
-    )?;
+    for (path, content) in BINARIES {
+        write(&folder.join(path), content)?;
+    }
     make_executable(&folder.join("android/gradlew"))?;
     if let Some(sdk) = android_sdk() {
         // Gradle finds the SDK here. The file is not for other computers, so Git ignores it.
@@ -195,6 +203,27 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
         (
             "apple/App/Info.plist",
             notes!("apple/App/Info.plist").into(),
+        ),
+        (
+            "apple/App/Assets.xcassets/Contents.json",
+            notes!("apple/App/Assets.xcassets/Contents.json").into(),
+        ),
+        (
+            "apple/App/Assets.xcassets/AppIcon.appiconset/Contents.json",
+            notes!("apple/App/Assets.xcassets/AppIcon.appiconset/Contents.json").into(),
+        ),
+        ("web/page/icon.svg", notes!("web/page/icon.svg").into()),
+        (
+            "android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+            notes!("android/app/src/main/res/drawable/ic_launcher_foreground.xml").into(),
+        ),
+        (
+            "android/app/src/main/res/drawable/ic_launcher_monochrome.xml",
+            notes!("android/app/src/main/res/drawable/ic_launcher_monochrome.xml").into(),
+        ),
+        (
+            "android/app/src/main/res/mipmap-anydpi/ic_launcher.xml",
+            notes!("android/app/src/main/res/mipmap-anydpi/ic_launcher.xml").into(),
         ),
         (
             "android/settings.gradle.kts",

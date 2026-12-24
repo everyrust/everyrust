@@ -16,6 +16,7 @@
   an error.
 - `everyrust new` makes one `src` folder with `core`, a folder for each feature, and `tests`. A
   build is for debug, profile or production, each with its own file in `env`.
+- New apps have the icon of Everyrust on each platform, until you replace it.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
 - Added `Message` to `everyrust_ui`, a short text that goes away, with a button such as "Undo":
   Material's snackbar on Android, the bar above the tabs from iOS 26.1, and a popover in a

@@ -137,6 +137,8 @@ fn answer(mut stream: TcpStream, site: &Path) -> Result<()> {
         Some("html") => "text/html; charset=utf-8",
         Some("js") => "text/javascript",
         Some("wasm") => "application/wasm",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
         _ => "text/plain",
     };
     write!(
