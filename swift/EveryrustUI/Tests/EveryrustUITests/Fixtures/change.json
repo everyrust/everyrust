@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 55,
+            "id": 60,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 56,
+            "id": 61,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 54,
+        "id": 59,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 54,
+      "before": 59,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -196,8 +196,28 @@
       }
     },
     {
+      "fill": false,
+      "id": 43,
+      "op": "update",
+      "widget": {
+        "open": false,
+        "title": "Delivery",
+        "type": "section"
+      }
+    },
+    {
+      "fill": false,
+      "id": 45,
+      "op": "update",
+      "widget": {
+        "open": true,
+        "title": "Returns",
+        "type": "section"
+      }
+    },
+    {
       "fill": true,
-      "id": 42,
+      "id": 47,
       "op": "update",
       "widget": {
         "columns": 3,
@@ -212,7 +232,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 61,
+            "id": 66,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -223,7 +243,7 @@
           }
         ],
         "fill": false,
-        "id": 60,
+        "id": 65,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -235,7 +255,7 @@
       "parent": 21
     },
     {
-      "before": 60,
+      "before": 65,
       "node": {
         "children": [
           {
@@ -243,7 +263,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 59,
+                "id": 64,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -252,7 +272,7 @@
               }
             ],
             "fill": false,
-            "id": 58,
+            "id": 63,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -260,7 +280,7 @@
           }
         ],
         "fill": false,
-        "id": 57,
+        "id": 62,
         "widget": {
           "type": "sheet"
         }

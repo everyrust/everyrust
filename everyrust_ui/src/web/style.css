@@ -635,6 +635,80 @@ summary.er-input::-webkit-details-marker {
   background: var(--er-hover);
 }
 
+/* Accordions */
+
+.er-accordion {
+  overflow: clip;
+  border: 1px solid var(--er-line);
+  border-radius: 0.875rem;
+  background: var(--er-surface);
+  text-align: start;
+  /* So that a section can open slowly. */
+  interpolate-size: allow-keywords;
+}
+
+.er-section + .er-section {
+  border-block-start: 1px solid var(--er-line);
+}
+
+.er-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.er-section-title::-webkit-details-marker {
+  display: none;
+}
+
+.er-section-title:hover {
+  background: var(--er-hover);
+}
+
+.er-section-title:focus-visible {
+  outline: 2px solid var(--er-accent);
+  outline-offset: -2px;
+  border-radius: 0.875rem;
+}
+
+.er-section-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.er-section-title > .er-icon {
+  color: var(--er-muted);
+}
+
+.er-section[open] > .er-section-title > .er-icon {
+  rotate: 180deg;
+}
+
+.er-section-body {
+  padding: 0.25rem 1rem 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .er-section-title > .er-icon {
+    transition: rotate 0.2s;
+  }
+
+  .er-section::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 0.2s, content-visibility 0.2s allow-discrete;
+  }
+
+  .er-section[open]::details-content {
+    block-size: auto;
+  }
+}
+
 .er-grid {
   display: grid;
   grid-template-columns: repeat(var(--er-columns), minmax(0, 1fr));

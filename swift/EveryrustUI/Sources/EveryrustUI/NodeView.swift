@@ -151,6 +151,20 @@ struct NodeView: View {
             MultiSelectNodeView(node: node, select: select)
         case .card(let press):
             CardNodeView(node: node, press: press)
+        case .accordion:
+            AccordionNodeView(node: node)
+        case .section(let title, let open):
+            DisclosureGroup(isExpanded: toggled(open) { .section(title: title, open: $0) }) {
+                ChildrenView(node: node)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom)
+            } label: {
+                Text(title)
+                    .font(.headline)
+                    // As in a list. `.primary` alone would be a shade of the accent colour.
+                    .foregroundStyle(Color.primary)
+                    .padding(.vertical, 12)
+            }
         case .grid(let columns, let gap):
             GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
                 ForEach(node.children) { child in
@@ -542,12 +556,30 @@ private struct MultiSelectNodeView: View {
     }
 }
 
+/// The sections are in one group, like rows in the Settings app.
+private struct AccordionNodeView: View {
+    let node: UINode
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(node.children) { section in
+                if section.id != node.children.first?.id {
+                    Divider()
+                }
+                NodeView(node: section).padding(.trailing)
+            }
+        }
+        .padding(.leading)
+        .multilineTextAlignment(.leading)
+        .modifier(CardBackground())
+    }
+}
+
 private struct CardNodeView: View {
     let node: UINode
     let press: String?
     @Environment(Engine.self) private var engine
     @Environment(\.isInGrid) private var isInGrid
-    @Environment(\.sheet) private var sheet
 
     var body: some View {
         if let press {
@@ -572,8 +604,16 @@ private struct CardNodeView: View {
             .frame(
                 maxWidth: .infinity, maxHeight: isInGrid ? .infinity : nil, alignment: .topLeading
             )
-            .background(color, in: .rect(cornerRadius: 16))
+            .modifier(CardBackground())
             .contentShape(.rect(cornerRadius: 16))
+    }
+}
+
+private struct CardBackground: ViewModifier {
+    @Environment(\.sheet) private var sheet
+
+    func body(content: Content) -> some View {
+        content.background(color, in: .rect(cornerRadius: 16))
     }
 
     private var color: AnyShapeStyle {
@@ -997,7 +1037,7 @@ private struct PaneView: View {
 extension UINode {
     fileprivate var hasCards: Bool {
         switch widget {
-        case .card: true
+        case .card, .accordion: true
         case .column, .row, .grid, .cell: children.contains(where: \.hasCards)
         default: false
         }

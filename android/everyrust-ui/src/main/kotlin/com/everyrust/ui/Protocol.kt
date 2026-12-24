@@ -112,6 +112,12 @@ internal sealed interface Widget {
 
     @Serializable @SerialName("card") data class Card(val press: String?) : Widget
 
+    @Serializable @SerialName("accordion") data object Accordion : Widget
+
+    @Serializable
+    @SerialName("section")
+    data class Section(val title: String, val open: Boolean) : Widget
+
     @Serializable @SerialName("grid") data class Grid(val columns: Int, val gap: Gap) : Widget
 
     @Serializable @SerialName("cell") data class Cell(val columns: Int) : Widget

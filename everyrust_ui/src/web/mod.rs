@@ -79,9 +79,11 @@ where
                 event.prevent_default();
             }
         });
-        listen("toggle", |event| {
-            if let Some(menu) = target(&event) {
-                popup::toggled(&menu);
+        let runner = Rc::clone(self);
+        listen("toggle", move |event| {
+            if let Some(details) = target(&event) {
+                popup::toggled(&details);
+                runner.section_toggled(&details);
             }
         });
         for name in ["pointerdown", "focusin"] {
@@ -115,6 +117,15 @@ where
     fn close(self: &Rc<Self>, dialog: &Element) {
         if let Some(id) = dom::id(dialog) {
             self.send(id, Action::Close);
+        }
+    }
+
+    /// The user pressed the title of a section, or searched in the page for its text.
+    fn section_toggled(self: &Rc<Self>, details: &Element) {
+        let Some(id) = dom::id(details) else { return };
+        let on = details.has_attribute("open");
+        if self.dom.borrow_mut().toggle_section(id, on) {
+            self.send(id, Action::Toggle { on });
         }
     }
 

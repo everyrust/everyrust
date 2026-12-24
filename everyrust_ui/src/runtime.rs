@@ -42,7 +42,7 @@ pub enum Action {
     Delete { row: NodeId },
     /// The button at `index` was pressed for the row with the id `row`.
     RowAction { row: NodeId, index: usize },
-    /// The switch is now on or off.
+    /// The switch is now on or off, or the section is open or closed.
     Toggle { on: bool },
     /// The user wants to close a sheet or an alert.
     Close,
@@ -219,8 +219,9 @@ where
                 event(index)
             }
             (Some(Handler::Toggle(event)), Action::Toggle { on }) => {
-                if let Widget::Toggle { on: shown, .. } | Widget::Checkbox { on: shown, .. } =
-                    &mut node.widget
+                if let Widget::Toggle { on: shown, .. }
+                | Widget::Checkbox { on: shown, .. }
+                | Widget::Section { open: shown, .. } = &mut node.widget
                 {
                     *shown = on;
                 }

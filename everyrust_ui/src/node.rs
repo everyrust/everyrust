@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::fmt;
+use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::{Serialize, Serializer};
@@ -108,6 +109,13 @@ pub enum Widget {
     Card {
         /// What a press does, if the user can press the card.
         press: Option<String>,
+    },
+    /// Children are [`Widget::Section`]s.
+    Accordion,
+    /// Its child is the content, also while the section is closed.
+    Section {
+        title: String,
+        open: bool,
     },
     Grid {
         columns: u8,
@@ -1239,6 +1247,68 @@ impl<Event> From<List<Event>> for Node<Event> {
         });
         node.fill = true;
         node.children = list.rows;
+        node
+    }
+}
+
+/// Sections with a title that open and close, such as questions and answers.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { SectionChanged(Option<usize>) }
+/// # let open = None;
+/// # let accordion: Node<Event> =
+/// Accordion::new(open, Event::SectionChanged)
+///     .section("Delivery", Text::new("It takes two days."))
+///     .section("Returns", Text::new("Send it back in 30 days."))
+/// # .into();
+/// ```
+pub struct Accordion<Event> {
+    open: Option<usize>,
+    sections: Vec<(String, Node<Event>)>,
+    on_change: Arc<dyn Fn(Option<usize>) -> Event + Send + Sync>,
+}
+
+impl<Event> Accordion<Event> {
+    /// The section at the index `open` is open, or none. `on_change` receives what the
+    /// user wants to be open.
+    pub fn new(
+        open: Option<usize>,
+        on_change: impl Fn(Option<usize>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            open,
+            sections: Vec::new(),
+            on_change: Arc::new(on_change),
+        }
+    }
+
+    #[must_use]
+    pub fn section(mut self, title: impl Into<String>, content: impl View<Event>) -> Self {
+        self.sections.push((title.into(), content.into()));
+        self
+    }
+}
+
+impl<Event: 'static> From<Accordion<Event>> for Node<Event> {
+    fn from(accordion: Accordion<Event>) -> Self {
+        let mut node = Self::new(Widget::Accordion);
+        node.fill = true;
+        let sections = accordion.sections.into_iter().enumerate();
+        node.children = sections
+            .map(|(index, (title, content))| {
+                let mut section = Self::new(Widget::Section {
+                    title,
+                    open: accordion.open == Some(index),
+                });
+                let on_change = Arc::clone(&accordion.on_change);
+                section.handler = Some(Handler::Toggle(Box::new(move |open| {
+                    on_change(open.then_some(index))
+                })));
+                section.children.push(content);
+                section
+            })
+            .collect();
         node
     }
 }

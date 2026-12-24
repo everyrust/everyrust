@@ -433,15 +433,16 @@
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
-                                      "value": "Plain"
+                                      "value": "Two days"
                                     }
                                   }
                                 ],
-                                "fill": true,
+                                "fill": false,
                                 "id": 43,
                                 "widget": {
-                                  "press": null,
-                                  "type": "card"
+                                  "open": true,
+                                  "title": "Delivery",
+                                  "type": "section"
                                 }
                               },
                               {
@@ -453,12 +454,62 @@
                                     "widget": {
                                       "style": "body",
                                       "type": "text",
+                                      "value": "30 days"
+                                    }
+                                  }
+                                ],
+                                "fill": false,
+                                "id": 45,
+                                "widget": {
+                                  "open": false,
+                                  "title": "Returns",
+                                  "type": "section"
+                                }
+                              }
+                            ],
+                            "fill": true,
+                            "id": 42,
+                            "widget": {
+                              "type": "accordion"
+                            }
+                          },
+                          {
+                            "children": [
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 49,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
+                                      "value": "Plain"
+                                    }
+                                  }
+                                ],
+                                "fill": true,
+                                "id": 48,
+                                "widget": {
+                                  "press": null,
+                                  "type": "card"
+                                }
+                              },
+                              {
+                                "children": [
+                                  {
+                                    "children": [],
+                                    "fill": false,
+                                    "id": 51,
+                                    "widget": {
+                                      "style": "body",
+                                      "type": "text",
                                       "value": "Tea"
                                     }
                                   }
                                 ],
                                 "fill": true,
-                                "id": 45,
+                                "id": 50,
                                 "widget": {
                                   "press": "Open tea",
                                   "type": "card"
@@ -471,7 +522,7 @@
                                       {
                                         "children": [],
                                         "fill": false,
-                                        "id": 49,
+                                        "id": 54,
                                         "widget": {
                                           "label": "More",
                                           "name": "expand",
@@ -480,7 +531,7 @@
                                       }
                                     ],
                                     "fill": true,
-                                    "id": 48,
+                                    "id": 53,
                                     "widget": {
                                       "press": null,
                                       "type": "card"
@@ -488,7 +539,7 @@
                                   }
                                 ],
                                 "fill": true,
-                                "id": 47,
+                                "id": 52,
                                 "widget": {
                                   "columns": 2,
                                   "type": "cell"
@@ -496,7 +547,7 @@
                               }
                             ],
                             "fill": true,
-                            "id": 42,
+                            "id": 47,
                             "widget": {
                               "columns": 2,
                               "gap": "small",
@@ -543,7 +594,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 52,
+                    "id": 57,
                     "widget": {
                       "label": "Bin",
                       "name": "delete",
@@ -553,7 +604,7 @@
                   {
                     "children": [],
                     "fill": false,
-                    "id": 53,
+                    "id": 58,
                     "widget": {
                       "label": "Find",
                       "name": "search",
@@ -562,7 +613,7 @@
                   }
                 ],
                 "fill": false,
-                "id": 51,
+                "id": 56,
                 "widget": {
                   "align": "center",
                   "gap": "standard",
@@ -571,7 +622,7 @@
               }
             ],
             "fill": false,
-            "id": 50,
+            "id": 55,
             "widget": {
               "icon": "settings",
               "title": "Icons",

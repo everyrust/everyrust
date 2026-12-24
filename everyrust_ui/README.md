@@ -11,7 +11,9 @@ update() → effects → HTTP and storage of the platform
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
   `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Select`,
-  `MultiSelect`, `Card`, `Grid`, `Alert`.
+  `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+- **Always native:** a widget is the platform's own control, or is made of its own parts
+  if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
@@ -125,6 +127,20 @@ Grid::new(if model.width.is_wide() { 4 } else { 2 }).children(cards)
   its children at once, so use a `List` for hundreds of things.
 - **A wide cell** takes several columns: `.wide(2, card)`. If it does not fit in the row, it
   starts the next one.
+
+## Accordions
+
+```rust
+Accordion::new(model.section, Event::SectionChanged)
+    .section("Delivery", Text::new("It takes two days."))
+    .section("Returns", Text::new("Send it back in 30 days."))
+```
+
+- One section is open at a time, or none. The app gives and gets its index as an
+  `Option<usize>`.
+- It is a `DisclosureGroup` on iOS, `<details>` in a browser, and a list item that shows more
+  below it on Android, because Material has no accordion.
+- The content of closed sections is sent to the platform too, so keep it small.
 
 ## Forms
 

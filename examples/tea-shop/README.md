@@ -10,8 +10,8 @@ in [`shared/src`](./shared/src):
 - `lib.rs`: what the app knows, and what happens after each event
 - `shop.rs`: teas, prices, the cart and orders, without any UI
 - `theme.rs`: the colour and shape of all buttons, with exceptions for a platform
-- `ui`: the app's own widgets, such as `app_button`. The accordion, the autocomplete and the
-  bento grid come from `everyrust add`, without changes.
+- `ui`: the app's own widgets, such as `app_button`. The autocomplete and the bento
+  grid come from `everyrust add`, without changes.
 - `screens`: one file for each screen, made of those widgets
 
 ## Run

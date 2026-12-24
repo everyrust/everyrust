@@ -25,6 +25,8 @@ enum Widget: Equatable {
     case select(Select)
     case multiSelect(MultiSelect)
     case card(press: String?)
+    case accordion
+    case section(title: String, open: Bool)
     case grid(columns: Int, gap: Gap)
     case cell(columns: Int)
     case sheet
@@ -75,7 +77,7 @@ enum Widget: Equatable {
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
-        case gap, align, source, size, on, message, close, press, columns, actions
+        case gap, align, source, size, on, message, close, press, columns, actions, open
     }
 
     init(from decoder: any Decoder) throws {
@@ -137,6 +139,11 @@ extension Widget: Decodable {
         case "select": self = try .select(Select(from: decoder))
         case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
         case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
+        case "accordion": self = .accordion
+        case "section":
+            self = try .section(
+                title: c.decode(String.self, forKey: .title),
+                open: c.decode(Bool.self, forKey: .open))
         case "grid":
             self = try .grid(
                 columns: c.decode(Int.self, forKey: .columns),

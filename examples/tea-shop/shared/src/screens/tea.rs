@@ -3,7 +3,7 @@ use everyrust_ui::prelude::*;
 use crate::{
     CART, Event, Model,
     shop::Tea,
-    ui::{app_accordion, app_button, tea_count, tea_price},
+    ui::{app_button, tea_count, tea_price},
 };
 
 pub fn details(tea: &Tea, model: &Model) -> Node<Event> {
@@ -40,16 +40,13 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
                 .child(app_button("Go to cart", Event::TabSelected(CART)).fill()),
         };
     }
-    content.child(app_accordion(
-        [
-            ("How to make it", Text::new(tea.brewing)),
-            ("What is in it", Text::new(tea.contents)),
-            (
+    content.child(
+        Accordion::new(model.section, Event::SectionChanged)
+            .section("How to make it", Text::new(tea.brewing))
+            .section("What is in it", Text::new(tea.contents))
+            .section(
                 "Delivery",
                 Text::new("Two or three days in Bhutan, and about two weeks to other countries."),
             ),
-        ],
-        model.section,
-        Event::SectionChanged,
-    ))
+    )
 }

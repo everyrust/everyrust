@@ -239,6 +239,7 @@ impl Dom {
             (Widget::Screen { .. }, _) => part(&view.element, "er-body"),
             (Widget::Alert { .. }, _) => part(&view.element, "er-actions"),
             (Widget::Tabs { .. }, _) => part(&view.element, "er-panels"),
+            (Widget::Section { .. }, _) => part(&view.element, "er-section-body"),
             _ => view.element.clone(),
         }
     }
@@ -446,6 +447,18 @@ impl Dom {
                 set(&press, "type", "button");
                 append(&card, &press);
                 card
+            }
+            Widget::Accordion => self.create("div", "er-accordion"),
+            Widget::Section { .. } => {
+                let section = self.create("details", "er-section");
+                let title = self.create("summary", "er-section-title");
+                append(&title, &self.create("span", "er-section-label"));
+                let arrow = self.create("span", "er-icon");
+                arrow.set_inner_html(&svg(icon(IconName::Expand)));
+                append(&title, &arrow);
+                append(&section, &title);
+                append(&section, &self.create("div", "er-section-body"));
+                section
             }
             Widget::Grid { .. } => self.create("div", "er-grid"),
             Widget::Cell { .. } => self.create("div", "er-cell"),
@@ -725,6 +738,11 @@ impl Dom {
                 set_hidden(&button, press.is_none());
                 set(&button, "aria-label", press.as_deref().unwrap_or(""));
             }
+            Widget::Section { title, open } => {
+                let summary = part(element, "er-section-title");
+                part(&summary, "er-section-label").set_text_content(Some(title));
+                let _ = element.toggle_attribute_with_force("open", *open);
+            }
             Widget::Grid { columns, gap } => {
                 set(element, "data-gap", gap_name(*gap));
                 set(element, "style", &format!("--er-columns: {columns}"));
@@ -746,7 +764,8 @@ impl Dom {
                 part(&actions, "er-button er-close").set_text_content(Some(close));
             }
             // `show_tabs`, `show_navigations` and `show_dialogs` do the rest.
-            Widget::Tabs { .. }
+            Widget::Accordion
+            | Widget::Tabs { .. }
             | Widget::Tab { .. }
             | Widget::Navigation
             | Widget::Toolbar
@@ -817,6 +836,15 @@ impl Dom {
         match self.views.get_mut(&tabs).map(|view| &mut view.widget) {
             // Rust assumes that the tab is selected until it says otherwise.
             Some(Widget::Tabs { selected }) => std::mem::replace(selected, index) != index,
+            _ => false,
+        }
+    }
+
+    /// Returns whether the browser opened or closed the section, and not we.
+    pub fn toggle_section(&mut self, section: NodeId, now: bool) -> bool {
+        match self.views.get_mut(&section).map(|view| &mut view.widget) {
+            // Rust assumes that the section is like this until it says otherwise.
+            Some(Widget::Section { open, .. }) => std::mem::replace(open, now) != now,
             _ => false,
         }
     }

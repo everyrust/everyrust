@@ -20,13 +20,12 @@ An app uses the copy of Everyrust that this command was built from, through a re
 In the folder of your app:
 
 ```sh
-everyrust add            # says which widgets there are
-everyrust add accordion  # creates shared/src/ui/accordion.rs
+everyrust add        # says which widgets there are
+everyrust add bento  # creates shared/src/ui/bento.rs
 ```
 
 | Widget         | What it is                                                        |
 | -------------- | ----------------------------------------------------------------- |
-| `accordion`    | Sections with a title that open and close, one at a time          |
 | `autocomplete` | A text field that suggests options from a list that you give it   |
 | `bento`        | Cards of different widths that fill every row, for phone and wide |
 

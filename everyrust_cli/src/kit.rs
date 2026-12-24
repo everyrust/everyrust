@@ -17,13 +17,7 @@ pub struct Widget {
     code: &'static str,
 }
 
-const WIDGETS: [Widget; 3] = [
-    Widget {
-        name: "accordion",
-        about: "Sections with a title that open and close",
-        items: "app_accordion",
-        code: include_str!("../kit/accordion.rs"),
-    },
+const WIDGETS: [Widget; 2] = [
     Widget {
         name: "autocomplete",
         about: "A text field that suggests options from a list",
@@ -106,18 +100,18 @@ mod tests {
 
     #[test]
     fn modules_stay_in_order() {
-        let [accordion, _, bento] = &WIDGETS;
+        let [autocomplete, bento] = &WIDGETS;
         let before =
             "//! Mine.\n\nmod button;\nmod text;\n\npub use button::{a, b};\npub use text::c;\n";
-        let after = "//! Mine.\n\nmod accordion;\nmod bento;\nmod button;\nmod text;\n\n\
-            pub use accordion::app_accordion;\npub use bento::{Tile, app_bento};\n\
+        let after = "//! Mine.\n\nmod autocomplete;\nmod bento;\nmod button;\nmod text;\n\n\
+            pub use autocomplete::app_autocomplete;\npub use bento::{Tile, app_bento};\n\
             pub use button::{a, b};\npub use text::c;\n";
-        let added = with_module(&with_module(before, bento), accordion);
+        let added = with_module(&with_module(before, bento), autocomplete);
         assert_eq!(added, after);
         assert_eq!(with_module(&added, bento), after);
         assert_eq!(
-            with_module("", accordion),
-            "mod accordion;\npub use accordion::app_accordion;\n"
+            with_module("", autocomplete),
+            "mod autocomplete;\npub use autocomplete::app_autocomplete;\n"
         );
     }
 }

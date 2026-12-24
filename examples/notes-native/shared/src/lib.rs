@@ -43,6 +43,7 @@ pub enum Event {
     ResetPressed,
     ResetConfirmed,
     AlertClosed,
+    SectionChanged(Option<usize>),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -84,6 +85,7 @@ struct Demo {
     agrees: bool,
     colors: Vec<usize>,
     town: String,
+    section: Option<usize>,
     name: String,
     is_greeting: bool,
     alert: Option<DemoAlert>,
@@ -285,6 +287,7 @@ impl App for Notes {
             Event::ResetPressed => model.demo.alert = Some(DemoAlert::Reset),
             Event::ResetConfirmed => model.demo = Demo::default(),
             Event::AlertClosed => model.demo.alert = None,
+            Event::SectionChanged(open) => model.demo.section = open,
         }
         render()
     }
@@ -485,6 +488,11 @@ fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
         .child(
             TextField::new("Town", &demo.town, Event::TownChanged)
                 .suggestions(towns(&demo.town), Event::TownChosen),
+        )
+        .child(
+            Accordion::new(demo.section, Event::SectionChanged)
+                .section("What is this?", Text::new("Every widget of Everyrust."))
+                .section("Is it native?", Text::new("Yes, on each platform.")),
         )
         .child(Button::new("Say hello", Event::GreetPressed).primary())
         .child(Button::new("Reset", Event::ResetPressed).destructive());

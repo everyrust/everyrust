@@ -281,6 +281,26 @@
           same([box.checked, box.labels[0].textContent], [true, "I like this season"]);
         });
 
+        await test("an accordion has one open section", async () => {
+          const sections = all(".er-section");
+          const open = () => sections.map((section) => section.open);
+          const title = (index) => sections[index].querySelector("summary");
+          const body = (index) => sections[index].querySelector(".er-section-body");
+          same([title(0).textContent, open()], ["What is this?", [false, false]]);
+          same([body(0).checkVisibility(), body(0).textContent], [false, "Every widget of Everyrust."]);
+          title(0).click();
+          same(open(), [true, false]);
+          await until(() => body(0).checkVisibility());
+          title(1).click();
+          await until(() => !sections[0].open);
+          same(open(), [false, true]);
+          title(1).click();
+          same(open(), [false, false]);
+          // The app agrees, so nothing opens again.
+          await new Promise((done) => setTimeout(done, 100));
+          same(open(), [false, false]);
+        });
+
         const press = (element, key) => {
           const { KeyboardEvent } = frame.contentWindow;
           const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });

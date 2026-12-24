@@ -2,7 +2,9 @@
 
 package com.everyrust.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -64,9 +66,12 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
@@ -103,6 +108,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -117,11 +124,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -205,6 +214,8 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Select -> SelectView(node, widget, modifier)
         is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)
         is Widget.Card -> CardView(node, widget, modifier)
+        is Widget.Accordion -> AccordionView(node, modifier)
+        is Widget.Section -> SectionView(node, widget, modifier)
         is Widget.Grid -> GridView(node, widget, modifier)
         // Their parents draw these.
         is Widget.Cell,
@@ -529,6 +540,52 @@ private fun CardView(node: UiNode, widget: Widget.Card, modifier: Modifier) {
             },
             content = content,
         )
+    }
+}
+
+@Composable
+private fun AccordionView(node: UiNode, modifier: Modifier) {
+    Card(modifier) {
+        node.children.forEachIndexed { index, section ->
+            key(section.id) {
+                if (index > 0) HorizontalDivider()
+                NodeView(section)
+            }
+        }
+    }
+}
+
+/** Material has no accordion. This is its list item, which shows more below it. */
+@Composable
+private fun SectionView(node: UiNode, widget: Widget.Section, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val toggle = {
+        // Rust assumes that the section is like this until it says otherwise.
+        node.widget = widget.copy(open = !widget.open)
+        engine.send(node, Action.Toggle(!widget.open))
+    }
+    val turn by animateFloatAsState(if (widget.open) 180f else 0f)
+    Column(modifier) {
+        ListItem(
+            headlineContent = { Text(widget.title) },
+            Modifier.clickable(onClick = toggle).semantics {
+                // A screen reader says from these whether it is open.
+                if (widget.open) {
+                    collapse { toggle().let { true } }
+                } else {
+                    expand { toggle().let { true } }
+                }
+            },
+            trailingContent = {
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(turn))
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        AnimatedVisibility(widget.open) {
+            Box(Modifier.fillMaxWidth().padding(start = Margin, end = Margin, bottom = Margin)) {
+                AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
+            }
+        }
     }
 }
 

@@ -109,6 +109,8 @@ class EngineTest {
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
         assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Section("Delivery", true)))
+        assertTrue(has(Widget.Section("Returns", false)))
         assertTrue(has(Widget.Search("Find", "")))
         assertFalse(has(Widget.Sheet))
 

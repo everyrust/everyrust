@@ -135,6 +135,8 @@ struct EngineTests {
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
         #expect(has(.cell(columns: 2)))
+        #expect(has(.section(title: "Delivery", open: true)))
+        #expect(has(.section(title: "Returns", open: false)))
         #expect(has(.search(label: "Find", value: "")))
         #expect(!has(.sheet))
 

@@ -114,6 +114,11 @@ impl App for Gallery {
                 .error((!model.changed).then_some("Choose an extra")),
             )
             .child(
+                Accordion::new(Some(usize::from(model.changed)), |_| Change)
+                    .section("Delivery", Text::new("Two days"))
+                    .section("Returns", Text::new("30 days")),
+            )
+            .child(
                 Grid::new(if model.changed { 3 } else { 2 })
                     .gap(Gap::Small)
                     .child(Card::new(Text::new("Plain")))
