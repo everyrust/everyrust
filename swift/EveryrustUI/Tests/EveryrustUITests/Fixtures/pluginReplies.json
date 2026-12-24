@@ -2,7 +2,8 @@
   "results": [
     { "id": 1, "result": { "type": "plugin", "output": "42" } },
     { "id": 2, "result": { "type": "failed", "reason": "unavailable", "message": "" } },
-    { "id": 3, "result": { "type": "failed", "reason": "io", "message": "too small" } }
+    { "id": 3, "result": { "type": "failed", "reason": "io", "message": "too small" } },
+    { "id": 4, "result": { "type": "failed", "reason": "denied", "message": "" } }
   ],
   "event": { "node": 5, "action": { "type": "plugin", "output": "7" } }
 }

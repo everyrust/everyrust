@@ -69,6 +69,10 @@ pub enum PluginError {
     /// second case, the log of the platform says so.
     #[error("this is not available here")]
     Unavailable,
+    /// The user did not allow it, now or before. The platforms don't ask again, so say what it is
+    /// for, and that the user can allow it in the settings.
+    #[error("this is not allowed")]
+    Denied,
     #[error("{0}")]
     Failed(String),
 }

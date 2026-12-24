@@ -67,6 +67,8 @@ class BatteryPlugin : Plugin {
   work on another thread.
 - **Errors:** throw `PluginUnavailable` if the device can't do it. Rust gets
   `PluginError::Unavailable`. Any other error is `PluginError::Failed` with its text.
+- **Permissions:** ask the user when they press the button for it, and not before. Throw
+  `PluginDenied` if they say no, now or before. Rust gets `PluginError::Denied`.
 - **To show something above the app:** use `PluginRegistry.screen` in Swift, and the `context` in
   Kotlin, which is the activity.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.

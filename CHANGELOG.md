@@ -30,6 +30,8 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added `TakePhoto` to the plugin `everyrust_photos`, which opens the camera of the platform,
+  `OpenSettings` to `everyrust_share`, and `PluginError::Denied` for what the user did not allow.
 - Added the plugin `everyrust_photos`, to pick photos with the picker of each platform. It needs no
   permission. On iOS, `Image` can now also show a file of the app.
 - On iOS, buttons in a row between the fields of a form have their own color again.

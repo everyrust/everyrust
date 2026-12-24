@@ -107,6 +107,15 @@ impl OpenLink {
     }
 }
 
+/// Opens the page of this app in the settings of the device:
+/// `OpenSettings {}.request().then_send(Event::Opened)`.
+///
+/// There the user can allow what they did not allow before, such as the camera. iOS starts the app
+/// again if they change something. A browser has no such page, so there the answer is
+/// [`PluginError::Unavailable`].
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct OpenSettings {}
+
 macro_rules! call {
     ($call:ident, $name:literal, $web:ident) => {
         impl Call for $call {
@@ -138,6 +147,7 @@ macro_rules! call {
 call!(Share, "everyrust_share.share", share);
 call!(CopyText, "everyrust_share.copy", copy);
 call!(OpenLink, "everyrust_share.open", open);
+call!(OpenSettings, "everyrust_share.settings", settings);
 
 /// A button that gives the app the text on the clipboard.
 ///

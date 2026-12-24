@@ -29,6 +29,9 @@ private fun folder(context: Context): File {
     return folder
 }
 
+/** Where the camera or a copy can write a photo. */
+internal fun newFile(context: Context) = File(folder(context), "${UUID.randomUUID()}.jpg")
+
 /** Makes an upright and smaller copy, without the place and what else the camera wrote. */
 internal fun copyPhoto(context: Context, photo: Uri, side: Int): Photo {
     val image =
@@ -41,7 +44,7 @@ internal fun copyPhoto(context: Context, photo: Uri, side: Int): Photo {
         drawBitmap(image, 0f, 0f, null)
     }
     image.recycle()
-    val file = File(folder(context), "${UUID.randomUUID()}.jpg")
+    val file = newFile(context)
     file.outputStream().use { opaque.compress(Bitmap.CompressFormat.JPEG, 85, it) }
     val copy = Photo(Uri.fromFile(file).toString(), opaque.width, opaque.height)
     opaque.recycle()

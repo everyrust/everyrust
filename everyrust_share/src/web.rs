@@ -6,7 +6,7 @@ use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{Clipboard, Document, DomException, Element, Navigator, ShareData, Url, Window};
 
-use crate::{CopyText, OpenLink, PasteButton, Share};
+use crate::{CopyText, OpenLink, OpenSettings, PasteButton, Share};
 
 fn window() -> Window {
     web_sys::window().expect("the UI runs in a page")
@@ -70,6 +70,10 @@ pub async fn open(link: OpenLink) -> Result<(), PluginError> {
         _ => window().location().set_href(&url.href()),
     };
     result.map_err(Into::into)
+}
+
+pub async fn settings(_: OpenSettings) -> Result<(), PluginError> {
+    Err(PluginError::Unavailable)
 }
 
 pub fn paste_button(document: &Document) -> Result<Element, JsValue> {

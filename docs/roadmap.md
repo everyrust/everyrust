@@ -9,7 +9,7 @@ are below.
 | --- | --- | --- | --- | --- |
 | 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
-| 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Photo picker done, camera next |
+| 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Done: [`everyrust_photos`](../everyrust_photos) |
 | 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
 | 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
 
@@ -26,8 +26,8 @@ browsers have no control, so we look at the options first.
    [goes to the background](../everyrust_ui/README.md#the-app-in-the-background) and comes back,
    and a [link](links.md) opens the right screen. Not tried yet: the links of a website on iOS and
    Android, which need a website and a signed app.
-3. **Photo picker (done,** [`everyrust_photos`](../everyrust_photos)**),** then the camera. The picker
-   needs no permission, so the camera brings the first one.
+3. **Photo picker and camera (done):** [`everyrust_photos`](../everyrust_photos). The camera brought
+   the first permission.
 4. **The other must-haves,** in this order: device information (version, language, online),
    haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
    and passkeys, and face or fingerprint.
@@ -43,10 +43,9 @@ measured.
 
 ## Camera and photos
 
-The photo picker is the plugin [`everyrust_photos`](../everyrust_photos). The camera comes in the
-same way: the app asks for a photo and gets the file, or nothing if the user closes the camera. The
-system camera needs no camera code in the app. A live camera picture inside a screen, such as for
-scanning a code, is a separate feature.
+Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo and gets the
+file, or nothing if the user closes the picker or the camera. A live camera picture inside a
+screen, such as for scanning a code, is a separate feature.
 
 ## Animations
 
@@ -80,13 +79,13 @@ privacy forms short.
 | Links that open the app | URL scheme, Universal Links | Intent filter, App Links | Address of the page |
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
+| Take a photo (plugin) | UIImagePickerController | Camera app | File field |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
 ### Must have
 
 | | iOS | Android | Browser | Where |
 | --- | --- | --- | --- | --- |
-| Camera, one photo | UIImagePickerController | System camera | File field | Built in |
 | Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |

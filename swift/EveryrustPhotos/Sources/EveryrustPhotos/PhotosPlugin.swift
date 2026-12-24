@@ -1,3 +1,4 @@
+import AVFoundation
 import EveryrustUI
 import ImageIO
 import PhotosUI
@@ -11,6 +12,7 @@ public struct PhotosPlugin: Plugin {
         // Those of the last time.
         try? FileManager.default.removeItem(at: PhotoFile.folder)
         registry.call("everyrust_photos.pick", pick)
+        registry.call("everyrust_photos.take", take)
         registry.call("everyrust_photos.read") { (photo: ReadPhoto) -> Data in
             try await PhotoFile.read(photo.url)
         }
@@ -30,6 +32,53 @@ public struct PhotosPlugin: Plugin {
             photos.append(try await PhotoFile.copy(provider, side: wanted.side))
         }
         return photos
+    }
+
+    private func take(_ wanted: TakePhoto) async throws -> Photo? {
+        // Without this text, iOS stops the app when it asks the user.
+        guard Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil
+        else { throw NoReason() }
+        guard UIImagePickerController.isSourceTypeAvailable(.camera),
+            let screen = PluginRegistry.screen
+        else { throw PluginUnavailable() }
+        // The camera itself would open without a picture. This asks only the first time.
+        guard await AVCaptureDevice.requestAccess(for: .video) else { throw PluginDenied() }
+        guard let image = await Taking().run(on: screen) else { return nil }
+        return try await PhotoFile.copy(image, side: wanted.side)
+    }
+}
+
+/// Waits until the user is done with the camera.
+@MainActor
+private final class Taking: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    private var done: CheckedContinuation<UIImage?, Never>?
+
+    func run(on screen: UIViewController) async -> UIImage? {
+        let camera = UIImagePickerController()
+        camera.sourceType = .camera
+        camera.modalPresentationStyle = .fullScreen
+        camera.delegate = self
+        return await withCheckedContinuation {
+            done = $0
+            screen.present(camera, animated: true)
+        }
+    }
+
+    func imagePickerController(
+        _ camera: UIImagePickerController,
+        didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+    ) {
+        finish(camera, info[.originalImage] as? UIImage)
+    }
+
+    func imagePickerControllerDidCancel(_ camera: UIImagePickerController) {
+        finish(camera, nil)
+    }
+
+    private func finish(_ camera: UIImagePickerController, _ image: UIImage?) {
+        camera.dismiss(animated: true)
+        done?.resume(returning: image)
+        done = nil
     }
 }
 
@@ -98,28 +147,39 @@ private enum PhotoFile {
             kCGImageSourceThumbnailMaxPixelSize: side,
         ]
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-            // Colours that every screen has, and nothing that you can see through.
-            let context = CGContext(
-                data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { throw NotReadable() }
-        let area = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
-        context.fill(area)
-        context.draw(image, in: area)
+        return try save(UIImage(cgImage: image), width: image.width, height: image.height)
+    }
 
+    /// The same for a photo of the camera, which has its size in points and can lie on its side.
+    @concurrent
+    static func copy(_ photo: UIImage, side: Int) async throws -> Photo {
+        let (width, height) = (photo.size.width * photo.scale, photo.size.height * photo.scale)
+        let scale = min(1, CGFloat(side) / max(width, height, 1))
+        return try save(
+            photo, width: max(1, Int((width * scale).rounded())),
+            height: max(1, Int((height * scale).rounded())))
+    }
+
+    private static func save(_ photo: UIImage, width: Int, height: Int) throws -> Photo {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // Colours that every screen has, and nothing that you can see through.
+        format.preferredRange = .standard
+        format.opaque = true
+        let area = CGRect(x: 0, y: 0, width: width, height: height)
+        let renderer = UIGraphicsImageRenderer(size: area.size, format: format)
+        let data = renderer.jpegData(withCompressionQuality: 0.85) { context in
+            UIColor.white.setFill()
+            context.fill(area)
+            // Upright, also if the photo is not.
+            photo.draw(in: area)
+        }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let copy = folder.appending(path: "\(UUID().uuidString).jpg")
-        let quality = [kCGImageDestinationLossyCompressionQuality: 0.85]
-        guard let image = context.makeImage(),
-            let output = CGImageDestinationCreateWithURL(
-                copy as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
-        else { throw NotReadable() }
-        CGImageDestinationAddImage(output, image, quality as CFDictionary)
-        guard CGImageDestinationFinalize(output) else { throw NotReadable() }
-        return Photo(url: copy.absoluteString, width: image.width, height: image.height)
+        try data.write(to: copy)
+        return Photo(url: copy.absoluteString, width: width, height: height)
     }
 
     /// Reads one of the copies, and no other file.
@@ -134,12 +194,20 @@ private struct NotReadable: LocalizedError {
     var errorDescription: String? { "this photo can't be read" }
 }
 
+private struct NoReason: LocalizedError {
+    var errorDescription: String? {
+        "Info.plist needs NSCameraUsageDescription, which says what the camera is for"
+    }
+}
+
 // The same fields as in Rust.
 
 private struct PickPhotos: Decodable {
     let max: Int
     let side: Int
 }
+
+private struct TakePhoto: Decodable { let side: Int }
 
 private struct ReadPhoto: Decodable { let url: String }
 

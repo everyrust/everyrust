@@ -15,6 +15,11 @@ public struct SharePlugin: Plugin {
             guard let url = URL(string: link.url), url.scheme != nil else { throw NotALink() }
             guard await UIApplication.shared.open(url) else { throw PluginUnavailable() }
         }
+        registry.call("everyrust_share.settings") { (_: OpenSettings) in
+            guard let url = URL(string: UIApplication.openSettingsURLString),
+                await UIApplication.shared.open(url)
+            else { throw PluginUnavailable() }
+        }
         registry.view("everyrust_share.paste") {
             (_: PasteButton, send: @escaping @MainActor (String) -> Void) in
             // Apple's own button. Any other way to read the clipboard asks the user first.
@@ -60,5 +65,6 @@ private struct Share: Decodable {
 
 private struct CopyText: Decodable { let text: String }
 private struct OpenLink: Decodable { let url: String }
+private struct OpenSettings: Decodable {}
 /// iOS writes the label itself.
 private struct PasteButton: Decodable {}

@@ -31,6 +31,14 @@
         "type": "plugin"
       },
       "id": 4
+    },
+    {
+      "effect": {
+        "input": "{\"number\":4}",
+        "name": "test.double",
+        "type": "plugin"
+      },
+      "id": 5
     }
   ],
   "error": null,

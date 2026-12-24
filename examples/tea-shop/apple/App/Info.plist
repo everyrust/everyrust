@@ -5,6 +5,9 @@
 	<!-- Lets animations run at 120 Hz on iPhones that can. Xcode adds the other keys. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- iOS shows this when it asks the user for the camera. -->
+	<key>NSCameraUsageDescription</key>
+	<string>To put your photo on the card of a gift.</string>
 	<!-- Links such as teashop://teas/mint open the app. -->
 	<key>CFBundleURLTypes</key>
 	<array>
