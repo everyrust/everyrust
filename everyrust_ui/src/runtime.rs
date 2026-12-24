@@ -2,6 +2,7 @@ use everyrust_core::{
     App, Core, Request, ResolveError, capability::Operation, macros::effect,
     render::RenderOperation,
 };
+use everyrust_db::DatabaseOperation;
 use everyrust_http::protocol::HttpRequest;
 use everyrust_kv::KeyValueOperation;
 use serde::{Deserialize, Serialize};
@@ -14,8 +15,8 @@ use crate::node::{Handler, Node, Widget};
 use crate::plugin::PluginOperation;
 use crate::secure::SecureStorageOperation;
 
-/// What an app can ask for: a UI update, an HTTP request, stored data, a secret, the date and
-/// time, a short message, or the work of a [`plugin`](crate::plugin).
+/// What an app can ask for: a UI update, an HTTP request, stored data, a secret, a database, the
+/// date and time, a short message, or the work of a [`plugin`](crate::plugin).
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
@@ -23,6 +24,7 @@ pub enum UiEffect {
     Http(HttpRequest),
     Storage(KeyValueOperation),
     SecureStorage(SecureStorageOperation),
+    Database(DatabaseOperation),
     Clock(ClockOperation),
     Message(MessageOperation),
     Plugin(PluginOperation),

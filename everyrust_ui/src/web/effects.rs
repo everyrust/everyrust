@@ -62,11 +62,13 @@ impl Effects {
                 let (date, time) = dates::now();
                 Ok(EffectResult::Now { date, time })
             }
-            // A page has nowhere to keep a secret from its own scripts.
+            // A page has nowhere to keep a secret from its own scripts, and browsers have no
+            // SQLite.
             Work::Waiting(
                 Effect::SecureRead { .. }
                 | Effect::SecureWrite { .. }
-                | Effect::SecureDelete { .. },
+                | Effect::SecureDelete { .. }
+                | Effect::Database { .. },
             ) => Ok(EffectResult::Failed {
                 reason: Reason::Unavailable,
                 message: String::new(),
@@ -145,6 +147,7 @@ impl Stored {
             | Effect::SecureRead { .. }
             | Effect::SecureWrite { .. }
             | Effect::SecureDelete { .. }
+            | Effect::Database { .. }
             | Effect::Now
             | Effect::Message { .. }
             | Effect::Plugin { .. } => {

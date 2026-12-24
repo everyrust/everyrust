@@ -48,6 +48,15 @@ class EffectsTest {
 
     private val bytes = byteArrayOf(0, -1)
 
+    private val sqlValues =
+        listOf(
+            SqlValue.Integer(Long.MAX_VALUE),
+            SqlValue.Real(5.0),
+            SqlValue.Text("ཀ"),
+            SqlValue.Blob(bytes),
+            SqlValue.Null,
+        )
+
     @Test
     fun effectsAndResultsMatchTheFixtures() {
         val results =
@@ -64,6 +73,10 @@ class EffectsTest {
                 EffectResult.Value(null),
                 EffectResult.Value(bytes),
                 EffectResult.Failed(FailureReason.Io, "locked"),
+                EffectResult.Rows(
+                    listOf(SqlRows(List(5) { "?" }, listOf(sqlValues), 0))
+                ),
+                EffectResult.Failed(FailureReason.Constraint, "NOT NULL"),
             )
         val responses = mutableListOf<JsonElement>()
         val transport =
@@ -88,7 +101,7 @@ class EffectsTest {
         // Each message gives way to the next one.
         val message = engine.message!!
         assertEquals("Note deleted" to "Undo", message.text to message.action)
-        engine.close(ShortMessage(14, "Copied", null), pressed = true)
+        engine.close(ShortMessage(16, "Copied", null), pressed = true)
         assertEquals(message, engine.message)
         engine.close(message, pressed = true)
         assertNull(engine.message)
@@ -113,6 +126,11 @@ class EffectsTest {
         assertArrayEquals(bytes, (effects[9] as Effect.SecureWrite).value)
         assertEquals("token", (effects[10] as Effect.SecureRead).key)
         assertEquals("token", (effects[11] as Effect.SecureDelete).key)
+        val query = effects[12] as Effect.Database
+        assertEquals("shop", query.name)
+        assertEquals(listOf("CREATE TABLE tea (id INTEGER PRIMARY KEY)"), query.migrations)
+        assertEquals(listOf(SqlStatement("SELECT ?, ?, ?, ?, ?", sqlValues)), query.statements)
+        assertEquals(2, (effects[13] as Effect.Database).statements.size)
         assertEquals(
             json.parseToJsonElement(fixture("results")),
             kotlinx.serialization.json.JsonArray(responses),

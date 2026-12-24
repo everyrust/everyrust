@@ -101,11 +101,65 @@
     },
     {
       "effect": {
+        "migrations": [
+          "CREATE TABLE tea (id INTEGER PRIMARY KEY)"
+        ],
+        "name": "shop",
+        "statements": [
+          {
+            "params": [
+              {
+                "integer": 9223372036854775807
+              },
+              {
+                "real": 5.0
+              },
+              {
+                "text": "ཀ"
+              },
+              {
+                "blob": "AP8="
+              },
+              "null"
+            ],
+            "sql": "SELECT ?, ?, ?, ?, ?"
+          }
+        ],
+        "type": "database"
+      },
+      "id": 13
+    },
+    {
+      "effect": {
+        "migrations": [
+          "CREATE TABLE tea (id INTEGER PRIMARY KEY)"
+        ],
+        "name": "shop",
+        "statements": [
+          {
+            "params": [],
+            "sql": "DELETE FROM tea"
+          },
+          {
+            "params": [
+              {
+                "integer": 1
+              }
+            ],
+            "sql": "INSERT INTO tea VALUES (?)"
+          }
+        ],
+        "type": "database"
+      },
+      "id": 14
+    },
+    {
+      "effect": {
         "action": "View",
         "text": "Saved",
         "type": "message"
       },
-      "id": 13
+      "id": 15
     },
     {
       "effect": {
@@ -113,7 +167,7 @@
         "text": "Copied",
         "type": "message"
       },
-      "id": 14
+      "id": 16
     },
     {
       "effect": {
@@ -121,7 +175,7 @@
         "text": "Note deleted",
         "type": "message"
       },
-      "id": 15
+      "id": 17
     }
   ],
   "error": null,

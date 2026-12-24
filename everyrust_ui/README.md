@@ -422,6 +422,36 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
   values stay on the device, are in no backup, and are gone after a new installation. A
   browser has no such place, so there every result is `SecureStorageError::Unavailable`.
 
+## Database
+
+For data that the app searches, or that has to be there without a connection, there is SQLite:
+
+```rust,ignore
+const SHOP: Database = Database::new(
+    "shop",
+    // One statement each. Add new ones at the end, and never change one that users have.
+    &["CREATE TABLE product (id TEXT PRIMARY KEY, name TEXT NOT NULL, stock INTEGER NOT NULL)"],
+);
+
+// `Found` gets a `Result<Vec<Product>, DatabaseError>`.
+SHOP.query("SELECT * FROM product WHERE name = ? LIMIT 50", params![name]).then_send(Event::Found)
+
+// All or nothing.
+SHOP.transaction([
+    Statement::new("INSERT INTO bill (id, product) VALUES (?, ?)", params![bill, product]),
+    Statement::new("UPDATE product SET stock = stock - 1 WHERE id = ?", params![product]),
+])
+.then_send(Event::Sold)
+```
+
+- The platform does the work on another thread, in the order in which you ask for it.
+- iOS uses the SQLite of the system. On Android it is a part of the app, about 0.6 MB of the
+  download, because an older Android has an old one.
+- Like storage, it is not encrypted by Everyrust.
+- **Browsers have no database yet.** There every result is `DatabaseError::Unavailable`.
+- Your tests can run the same SQL: see [`everyrust_db`](../everyrust_db). The example
+  [`offline-shop`](../examples/offline-shop) does it.
+
 ## The app in the background
 
 Ask for an event to know when the user leaves the app, and when they come back:
@@ -458,7 +488,8 @@ says how to write one.
 - `export_app!` supports apps that use `UiEffect`: UI updates, HTTP, storage, the clock,
   short messages and plugins. For other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
-  Storage is for small values: there are no queries, and each value is written whole.
+  Storage is for small values, and each value is written whole. Use a database for more.
+- A database does not send anything to a server by itself.
 - There is no secure storage in a browser, and none that asks for a fingerprint or a face.
 - There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
