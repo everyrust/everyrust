@@ -201,7 +201,31 @@ internal class Reply(
     val patches: List<Patch>,
     val effects: List<EffectRequest>,
     val error: String?,
+    val theme: Theme? = null,
 )
+
+/** The look that the app wants. Rust chose colors that can be read. */
+@Serializable internal data class Theme(val accent: Accent?, val buttons: Corners)
+
+/** Each color is the number `0xRRGGBB`. */
+@Serializable
+internal data class Accent(
+    /** Behind the label of a primary button. */
+    val fill: Int,
+    val onFill: Int,
+    /** Text in light mode. */
+    val light: Int,
+    /** Text in dark mode. */
+    val dark: Int,
+)
+
+@Serializable
+internal enum class Corners {
+    @SerialName("platform") Platform,
+    @SerialName("square") Square,
+    @SerialName("rounded") Rounded,
+    @SerialName("round") Round,
+}
 
 @Serializable internal data class UiEvent(val node: Long, val action: Action)
 

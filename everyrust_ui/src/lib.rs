@@ -49,6 +49,7 @@ mod effects;
 mod ffi;
 mod node;
 mod runtime;
+mod theme;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub mod web;
@@ -71,6 +72,7 @@ pub use node::{
     Tabs, Text, TextField, TextStyle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
+pub use theme::{Color, Corners, Theme};
 pub use width::Width;
 
 /// Calls APIs: `Http::get(url).expect_json::<T>().build().then_send(Event::Loaded)`.
@@ -89,7 +91,7 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 /// Everything an app needs to describe its UI, and to use HTTP and storage.
 pub mod prelude {
     pub use crate::{
-        Align, Button, Column, Gap, Http, Icon, IconName, List, Navigation, Node, Row, Screen,
-        Storage, Tabs, Text, TextField, UiEffect, UiRuntime, View, Width,
+        Align, Button, Color, Column, Corners, Gap, Http, Icon, IconName, List, Navigation, Node,
+        Row, Screen, Storage, Tabs, Text, TextField, Theme, UiEffect, UiRuntime, View, Width,
     };
 }

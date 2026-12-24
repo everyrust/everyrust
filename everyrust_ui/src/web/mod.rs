@@ -161,6 +161,9 @@ where
             // For example a click on a row that is being removed.
             web_sys::console::warn_1(&format!("The app rejected an event: {error}").into());
         }
+        if let Some(theme) = &reply.theme {
+            self.dom.borrow().set_theme(theme);
+        }
         self.dom.borrow_mut().apply(reply.patches);
         self.update_history();
         for EffectRequest { id, effect } in reply.effects {

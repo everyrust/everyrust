@@ -188,7 +188,28 @@ struct Reply: Decodable {
     let patches: [Patch]
     let effects: [EffectRequest]
     let error: String?
+    let theme: Theme?
 }
+
+/// The look that the app wants. Rust chose colors that can be read.
+struct Theme: Decodable, Equatable {
+    let accent: Accent?
+    let buttons: Corners
+
+    struct Accent: Decodable, Equatable {
+        /// Behind the label of a primary button.
+        let fill: RGB
+        let onFill: RGB
+        /// Text in light and in dark mode.
+        let light: RGB
+        let dark: RGB
+    }
+
+    enum Corners: String, Decodable { case platform, square, rounded, round }
+}
+
+/// A color as the number `0xRRGGBB`.
+typealias RGB = UInt32
 
 struct UIEvent: Encodable {
     let node: NodeID

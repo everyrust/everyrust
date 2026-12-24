@@ -378,5 +378,14 @@
       },
       "op": "root"
     }
-  ]
+  ],
+  "theme": {
+    "accent": {
+      "dark": 7702998,
+      "fill": 3823301,
+      "light": 3823301,
+      "onFill": 16777215
+    },
+    "buttons": "square"
+  }
 }

@@ -1,9 +1,15 @@
-//! The whole app: what it knows, what can happen, and what it shows.
+//! The app: what it knows, what can happen, and what then changes.
+//!
+//! `theme.rs` has its look, `ui` its own widgets, and `screens` what it shows.
+
+mod screens;
+mod theme;
+mod ui;
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{prelude::*, storage::DataResult};
 
-everyrust_ui::export_app!(Counter, Event::Started);
+everyrust_ui::export_app!(Counter, start = Event::Started, theme = theme::theme());
 
 #[derive(Default)]
 pub struct Counter;
@@ -52,20 +58,7 @@ impl App for Counter {
 
     /// Describes the screen. Everyrust draws it with the platform's own components.
     fn view(&self, model: &Model) -> Node<Event> {
-        let mut content = Column::new();
-        if let Some(count) = model.count {
-            content = content
-                .child(
-                    Row::new()
-                        .child(Text::new(format!("Count: {count}")).title().fill())
-                        .child(Button::new("Add", Event::AddPressed).primary()),
-                )
-                .child(Button::new("Reset", Event::ResetPressed).destructive());
-        }
-        if let Some(problem) = &model.problem {
-            content = content.child(Text::new(problem).caption());
-        }
-        Screen::new("{{display}}", content).into()
+        screens::home(model).into()
     }
 }
 

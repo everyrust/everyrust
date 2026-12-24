@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,10 +31,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -59,6 +63,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -76,6 +82,8 @@ import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
 
 internal val LocalEngine = staticCompositionLocalOf<Engine> { error("no engine") }
+
+internal val LocalTheme = staticCompositionLocalOf<Theme?> { null }
 
 /** Goes back to the previous screen, or null on the first one. */
 private val LocalBack = compositionLocalOf<(() -> Unit)?> { null }
@@ -160,6 +168,8 @@ private fun TextView(widget: Widget.Text, modifier: Modifier) {
 private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) {
     val engine = LocalEngine.current
     val press = { engine.send(node, Action.Press) }
+    val theme = LocalTheme.current
+    val shape = theme?.buttons?.shape ?: ButtonDefaults.shape
     val label: @Composable () -> Unit = {
         widget.icon?.let { Icon(it.vector(), null, Modifier.padding(end = Spacing)) }
         Text(widget.label)
@@ -173,11 +183,13 @@ private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) 
             ) {
                 AlignText(Align.Start) { node.children.forEach { NodeView(it) } }
             }
-        widget.style == ButtonStyle.Primary -> Button(press, modifier) { label() }
+        widget.style == ButtonStyle.Primary ->
+            Button(press, modifier, shape = shape, colors = primaryColors(theme)) { label() }
         widget.style == ButtonStyle.Destructive ->
             TextButton(
                 press,
                 modifier,
+                shape = shape,
                 colors =
                     ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -185,9 +197,26 @@ private fun ButtonView(node: UiNode, widget: Widget.Button, modifier: Modifier) 
             ) {
                 label()
             }
-        else -> TextButton(press, modifier) { label() }
+        else -> TextButton(press, modifier, shape = shape) { label() }
     }
 }
+
+@Composable
+private fun primaryColors(theme: Theme?): ButtonColors {
+    if (theme?.accent == null) return ButtonDefaults.buttonColors()
+    val colors = MaterialTheme.colorScheme
+    return ButtonDefaults.buttonColors(colors.primaryContainer, colors.onPrimaryContainer)
+}
+
+/** Null if the platform decides. */
+private val Corners.shape: Shape?
+    get() =
+        when (this) {
+            Corners.Platform -> null
+            Corners.Square -> RectangleShape
+            Corners.Rounded -> RoundedCornerShape(8.dp)
+            Corners.Round -> CircleShape
+        }
 
 @Composable
 private fun TextFieldView(node: UiNode, widget: Widget.TextField, modifier: Modifier) {
@@ -421,10 +450,14 @@ private fun MainButton(node: UiNode) {
     val engine = LocalEngine.current
     val widget = node.widget as? Widget.Button ?: return
     val press = { engine.send(node, Action.Press) }
+    val shape = LocalTheme.current?.buttons?.shape
     if (widget.icon == null) {
-        ExtendedFloatingActionButton(press) { Text(widget.label) }
+        ExtendedFloatingActionButton(
+            press,
+            shape = shape ?: FloatingActionButtonDefaults.extendedFabShape,
+        ) { Text(widget.label) }
     } else {
-        FloatingActionButton(press) { Icon(widget.icon.vector(), widget.label) }
+        FloatingActionButton(press, shape = shape ?: FloatingActionButtonDefaults.shape) { Icon(widget.icon.vector(), widget.label) }
     }
 }
 

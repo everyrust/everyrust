@@ -100,6 +100,18 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
         ("README.md", fill(template!("README.md"))),
         ("shared/Cargo.toml", fill(template!("shared.toml"))),
         ("shared/src/lib.rs", fill(template!("lib.rs"))),
+        ("shared/src/theme.rs", template!("theme.rs").into()),
+        ("shared/src/ui/mod.rs", template!("ui/mod.rs").into()),
+        ("shared/src/ui/button.rs", template!("ui/button.rs").into()),
+        ("shared/src/ui/text.rs", template!("ui/text.rs").into()),
+        (
+            "shared/src/screens/mod.rs",
+            template!("screens/mod.rs").into(),
+        ),
+        (
+            "shared/src/screens/home.rs",
+            fill(template!("screens/home.rs")),
+        ),
         ("web/Cargo.toml", fill(template!("web.toml"))),
         (
             "web/src/main.rs",

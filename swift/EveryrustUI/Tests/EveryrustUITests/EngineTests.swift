@@ -73,6 +73,14 @@ struct EngineTests {
         #expect(engine.root!.first { $0 == .text(value: "After", style: .title) } != nil)
     }
 
+    @Test func keepsTheThemeOfTheStart() {
+        let engine = Engine(transport: transport)
+        engine.send(engine.root!, .press)
+        #expect(engine.theme?.buttons == .square)
+        #expect(engine.theme?.accent?.fill == 0x3A56C5)
+        #expect(engine.theme?.accent?.onFill == 0xFFFFFF)
+    }
+
     @Test func readsAndUpdatesTheLayout() throws {
         let engine = Engine(transport: transport)
         let price = try #require(

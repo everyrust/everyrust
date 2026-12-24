@@ -2,7 +2,7 @@ use everyrust_core::App;
 use serde::{Deserialize, Serialize};
 
 use crate::effects::{Answered, EffectRequest, EffectResponse, Outstanding};
-use crate::{Action, Node, Patch, UiEffect, UiError, UiEvent, UiRuntime, Update, Width};
+use crate::{Action, Node, Patch, Theme, UiEffect, UiError, UiEvent, UiRuntime, Update, Width};
 
 /// What the renderer receives after each call.
 #[derive(Serialize)]
@@ -11,6 +11,9 @@ pub struct Reply {
     /// Work for the native side, to be started in this order.
     pub effects: Vec<EffectRequest>,
     pub error: Option<String>,
+    /// Only with the whole UI, and only if the app has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
 }
 
 impl Reply {
@@ -29,6 +32,7 @@ pub struct Host<A: App> {
     on_start: Option<A::Event>,
     on_width: Option<fn(Width) -> A::Event>,
     width: Width,
+    theme: Option<Theme>,
     outstanding: Outstanding,
 }
 
@@ -43,6 +47,7 @@ where
             on_start: None,
             on_width: None,
             width: Width::default(),
+            theme: None,
             outstanding: Outstanding::default(),
         }
     }
@@ -64,6 +69,13 @@ where
     #[must_use]
     pub fn on_width(mut self, event: fn(Width) -> A::Event) -> Self {
         self.on_width = Some(event);
+        self
+    }
+
+    /// How the app looks. Without a theme, it looks as the platform has it.
+    #[must_use]
+    pub const fn theme(mut self, theme: Theme) -> Self {
+        self.theme = Some(theme);
         self
     }
 
@@ -99,7 +111,10 @@ where
             .map(|event| self.ui.send(event).effects)
             .unwrap_or_default();
         let patches = self.ui.start();
-        self.reply(Ok(Update { patches, effects }))
+        Reply {
+            theme: self.theme,
+            ..self.reply(Ok(Update { patches, effects }))
+        }
     }
 
     pub(crate) fn handle(&mut self, event: UiEvent) -> Reply {
@@ -144,11 +159,13 @@ where
                 patches: update.patches,
                 effects: self.outstanding.register(update.effects),
                 error: None,
+                theme: None,
             },
             Err(error) => Reply {
                 patches: Vec::new(),
                 effects: Vec::new(),
                 error: Some(error.to_string()),
+                theme: None,
             },
         }
     }
@@ -165,23 +182,40 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 /// Use it once, in a crate that is built as a `staticlib` or `cdylib`. The app
 /// and its model need [`Default`], and the process has one instance of the app.
 ///
-/// To load data when the app starts, add an event that the app then receives first:
-/// `export_app!(Notes, Event::Started);`
+/// The app's type is enough. Add what you need, in this order:
 ///
-/// To arrange screens in another way if there is more room, also add an event for the
-/// [`Width`]: `export_app!(Notes, Event::Started, Event::WidthChanged);`
+/// ```ignore
+/// export_app!(
+///     Notes,
+///     // The app receives this event first, for example to load data.
+///     start = Event::Started,
+///     // Tells the app if there is room for two things next to each other.
+///     width = Event::WidthChanged,
+///     // The look of the app.
+///     theme = theme::theme(),
+/// );
+/// ```
 ///
 /// The functions are declared in `swift/EveryrustUI/Sources/EveryrustFFI`, and in
 /// `RustTransport.kt` in `android/everyrust-ui`.
 #[macro_export]
 macro_rules! export_app {
-    ($app:ty $(, $on_start:expr $(, $on_width:expr)?)? $(,)?) => {
+    (
+        $app:ty
+        $(, start = $on_start:expr)?
+        $(, width = $on_width:expr)?
+        $(, theme = $theme:expr)?
+        $(,)?
+    ) => {
         #[allow(unsafe_code)]
         mod __everyrust_export {
             use super::*;
 
             fn new_host() -> $crate::Host<$app> {
-                $crate::Host::default()$(.on_start($on_start)$(.on_width($on_width))?)?
+                $crate::Host::default()
+                    $(.on_start($on_start))?
+                    $(.on_width($on_width))?
+                    $(.theme($theme))?
             }
 
             #[cfg(target_arch = "wasm32")]

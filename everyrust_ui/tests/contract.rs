@@ -114,7 +114,10 @@ fn check(name: &str, reply: &[u8]) {
 
 #[test]
 fn replies_match_the_fixtures() {
-    let mut host = Host::<Gallery>::default();
+    let theme = Theme::new()
+        .accent(Color::hex(0x3A56C5))
+        .buttons(Corners::Square);
+    let mut host = Host::<Gallery>::default().theme(theme);
     check("start", &host.start());
     // Node 1 is the tab bar.
     let event = br#"{"node":1,"action":{"type":"select","index":0}}"#;

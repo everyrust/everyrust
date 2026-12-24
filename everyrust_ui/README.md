@@ -53,7 +53,7 @@ An app can arrange its screens in another way if the window is wide. Ask for an 
 and keep the `Width` in the model:
 
 ```rust
-everyrust_ui::export_app!(Shop, Event::Started, Event::WidthChanged);
+everyrust_ui::export_app!(Shop, start = Event::Started, width = Event::WidthChanged);
 
 // In `update`:
 Event::WidthChanged(width) => model.width = width,
@@ -75,12 +75,41 @@ if model.width.is_wide() {
 - A field that moves to another place in the tree is a new field, so it loses the
   keyboard focus. Its text is in the model and stays.
 
+## Theme
+
+The look of the whole app is in one place, and a platform can have exceptions:
+
+```rust
+fn theme() -> Theme {
+    Theme::new()
+        .accent(Color::hex(0x3A56C5))
+        .buttons(Corners::Square)
+        .on_web(|theme| theme.buttons(Corners::Round))
+}
+
+everyrust_ui::export_app!(Shop, theme = theme());
+```
+
+- **`accent`** is the colour of primary buttons, and of what the user can press or has
+  chosen. Primary buttons have exactly this colour. Text gets a darker or lighter one if
+  people couldn't read it otherwise, also in dark mode.
+- **`buttons`** is the corners: `Square`, `Rounded`, `Round`, or `Platform`. On iOS and
+  Android only primary buttons have a shape that is always visible. iOS keeps its own
+  shape and label colour for buttons in a toolbar.
+- **`on_ios`, `on_android`, `on_web`** change the theme on one platform.
+- What you don't set stays as the platform has it. On Android 12 and later, that is the
+  colours that the user chose. The theme can't change while the app runs.
+
+For rules about your own widgets, write a function, such as
+`fn app_button(label: &str, event: Event) -> Button<Event>`. An app from `everyrust new`
+has some in `ui`.
+
 ## In the browser
 
 - `export_app!` starts the app in the page's `<body>` when the module is loaded.
 - Each `Navigation` screen has an entry in the browser's history, so the back button
   closes the screen. The address doesn't change, and there are no links to screens.
-- Set `--er-accent` and the other colours in [`style.css`](./src/web/style.css) from
+- The page can change more than the theme: set the colours in [`style.css`](./src/web/style.css) from
   your own style sheet. They follow the light or dark mode.
 - A server that you call has to allow it with CORS headers.
 - Storage is IndexedDB, for each address and app. A browser can delete it, for example
@@ -92,7 +121,7 @@ if model.width.is_wide() {
 Start a request in `update`, and get the result as an event:
 
 ```rust,ignore
-everyrust_ui::export_app!(Notes, Event::Started);
+everyrust_ui::export_app!(Notes, start = Event::Started);
 
 fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
     match event {

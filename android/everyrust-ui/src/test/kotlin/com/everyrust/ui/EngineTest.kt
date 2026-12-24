@@ -63,6 +63,15 @@ class EngineTest {
     }
 
     @Test
+    fun keepsTheThemeOfTheStart() {
+        val engine = Engine(Replies(fixture("start"), fixture("change")))
+        engine.send(engine.root!!, Action.Press)
+        assertEquals(Corners.Square, engine.theme?.buttons)
+        assertEquals(0x3A56C5, engine.theme?.accent?.fill)
+        assertEquals(0xFFFFFF, engine.theme?.accent?.onFill)
+    }
+
+    @Test
     fun readsAndUpdatesTheLayout() {
         val engine = Engine(Replies(fixture("start"), fixture("change")))
         val price = engine.root!!.first { it == Widget.Row(Gap.Small, Align.End) }!!

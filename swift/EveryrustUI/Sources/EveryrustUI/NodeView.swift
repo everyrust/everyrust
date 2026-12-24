@@ -3,6 +3,7 @@ import SwiftUI
 /// Draws the UI of an ``Engine``.
 public struct EngineView: View {
     private let engine: Engine
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(engine: Engine) {
         self.engine = engine
@@ -16,12 +17,36 @@ public struct EngineView: View {
         } else if let root = engine.root {
             NodeView(node: root)
                 .environment(engine)
+                .tint(tint)
+                .buttonBorderShape(engine.theme?.buttons.shape ?? .automatic)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
                 } action: {
                     engine.resize(width: $0)
                 }
+        }
+    }
+
+    private var tint: Color? {
+        engine.theme?.accent.map { Color(rgb: colorScheme == .dark ? $0.dark : $0.light) }
+    }
+}
+
+extension Color {
+    fileprivate init(rgb: RGB) {
+        func channel(_ shift: UInt32) -> Double { Double(rgb >> shift & 0xFF) / 255 }
+        self.init(red: channel(16), green: channel(8), blue: channel(0))
+    }
+}
+
+extension Theme.Corners {
+    fileprivate var shape: ButtonBorderShape {
+        switch self {
+        case .platform: .automatic
+        case .square: .roundedRectangle(radius: 0)
+        case .rounded: .roundedRectangle(radius: 8)
+        case .round: .capsule
         }
     }
 }
@@ -138,11 +163,14 @@ private struct ButtonNodeView: View {
     var body: some View {
         switch style {
         case .primary:
-            if #available(iOS 26, macOS 26, *) {
-                button().buttonStyle(.glassProminent)
-            } else {
-                button().buttonStyle(.borderedProminent)
+            Group {
+                if #available(iOS 26, macOS 26, *) {
+                    button().buttonStyle(.glassProminent)
+                } else {
+                    button().buttonStyle(.borderedProminent)
+                }
             }
+            .tint(engine.theme?.accent.map { Color(rgb: $0.fill) })
         case .destructive:
             button(role: .destructive).buttonStyle(.borderless)
         case .standard where isInRow:
@@ -150,6 +178,15 @@ private struct ButtonNodeView: View {
             button().buttonStyle(.borderless)
         case .standard:
             button()
+        }
+    }
+
+    @ViewBuilder
+    private var labelView: some View {
+        if let icon {
+            Label(label, systemImage: icon.symbol)
+        } else {
+            Text(label)
         }
     }
 
@@ -165,10 +202,11 @@ private struct ButtonNodeView: View {
                     .foregroundStyle(Color.primary)
             } else {
                 Group {
-                    if let icon {
-                        Label(label, systemImage: icon.symbol)
+                    if style == .primary, let accent = engine.theme?.accent {
+                        labelView.foregroundStyle(Color(rgb: accent.onFill))
                     } else {
-                        Text(label)
+                        // The button's style decides.
+                        labelView
                     }
                 }
                 .frame(maxWidth: node.fill ? .infinity : nil)

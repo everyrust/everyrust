@@ -8,7 +8,7 @@ use everyrust_ui::{
 };
 use serde::{Deserialize, Serialize};
 
-everyrust_ui::export_app!(Notes, Event::Started, Event::WidthChanged);
+everyrust_ui::export_app!(Notes, start = Event::Started, width = Event::WidthChanged);
 
 #[derive(Default)]
 pub struct Notes;

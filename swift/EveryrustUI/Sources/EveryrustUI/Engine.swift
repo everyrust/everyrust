@@ -43,6 +43,7 @@ extension UINode: Hashable {
 @Observable
 public final class Engine {
     private(set) var root: UINode?
+    private(set) var theme: Theme?
     /// Set if the app and the renderer don't understand each other.
     private(set) var failure: String?
 
@@ -88,6 +89,7 @@ public final class Engine {
                 // For example a tap on a row that is being removed.
                 log.warning("The app rejected an event: \(error)")
             }
+            if let theme = reply.theme { self.theme = theme }
             if root != nil, reply.patches.contains(where: \.changesStructure) {
                 try withAnimation { try apply(reply.patches) }
             } else {

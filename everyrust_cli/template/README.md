@@ -1,7 +1,12 @@
 # {{display}}
 
 An app for iOS, Android and the web, made with Everyrust. The whole app is in
-[`shared/src/lib.rs`](./shared/src/lib.rs). Change it there, and run it again.
+[`shared/src`](./shared/src). Change it there, and run it again.
+
+- `lib.rs`: what the app knows, and what happens after each event
+- `theme.rs`: the colour and shape of all buttons, with exceptions for a platform
+- `ui`: the app's own widgets, such as `app_button`
+- `screens`: one file for each screen, made of those widgets
 
 ## Run
 

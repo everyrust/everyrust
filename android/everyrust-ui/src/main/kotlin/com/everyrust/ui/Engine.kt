@@ -25,6 +25,9 @@ internal class Engine(
     var root by mutableStateOf<UiNode?>(null)
         private set
 
+    var theme by mutableStateOf<Theme?>(null)
+        private set
+
     /** Set if the app and the renderer don't understand each other. */
     var failure by mutableStateOf<String?>(null)
         private set
@@ -55,6 +58,7 @@ internal class Engine(
             val reply = json.decodeFromString<Reply>(bytes.decodeToString())
             // For example a tap on a row that is being removed.
             reply.error?.let { Log.w(TAG, "The app rejected an event: $it") }
+            reply.theme?.let { theme = it }
             Snapshot.withMutableSnapshot { apply(reply.patches) }
             for (request in reply.effects) {
                 effects.run(request.effect) { resolve(request.id, it) }

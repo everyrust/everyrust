@@ -8,7 +8,9 @@ use web_sys::{
 };
 
 use super::window;
-use crate::{Align, ButtonStyle, Gap, IconName, NodeId, Patch, TextStyle, Widget, WireNode};
+use crate::{
+    Align, ButtonStyle, Corners, Gap, IconName, NodeId, Patch, TextStyle, Theme, Widget, WireNode,
+};
 
 const ID: &str = "data-id";
 
@@ -29,6 +31,8 @@ struct Place {
 
 pub struct Dom {
     document: Document,
+    /// Our style sheet, and the theme.
+    style: Element,
     views: HashMap<NodeId, View>,
     tabs: BTreeSet<NodeId>,
     navigations: BTreeSet<NodeId>,
@@ -92,23 +96,47 @@ fn part(element: &Element, class: &str) -> Element {
         .expect("the element was made with this part")
 }
 
+const STYLE: &str = include_str!("style.css");
+
 impl Dom {
     pub fn new() -> Self {
         let document = window().document().expect("a window has a document");
+        let style = document.create_element("style").expect("the tag is valid");
         let dom = Self {
             document,
+            style,
             views: HashMap::new(),
             tabs: BTreeSet::new(),
             navigations: BTreeSet::new(),
             places: HashMap::new(),
         };
-        let style = dom.create("style", "");
-        style.set_text_content(Some(include_str!("style.css")));
+        dom.style.set_text_content(Some(STYLE));
         // First, so that the page's own styles win.
         let head = dom.document.head().expect("the document has a head");
-        head.prepend_with_node_1(&style)
+        head.prepend_with_node_1(&dom.style)
             .expect("the head accepts a style");
         dom
+    }
+
+    pub fn set_theme(&self, theme: &Theme) {
+        let mut css = String::new();
+        if let Some(accent) = &theme.accent {
+            css += &format!(
+                "--er-accent: light-dark({}, {}); --er-primary: {}; --er-on-primary: {};",
+                accent.light.css(),
+                accent.dark.css(),
+                accent.fill.css(),
+                accent.on_fill.css(),
+            );
+        }
+        css += match theme.buttons {
+            Corners::Platform => "",
+            Corners::Square => "--er-button-corners: 0;",
+            Corners::Rounded => "--er-button-corners: 0.5rem;",
+            Corners::Round => "--er-button-corners: 10rem;",
+        };
+        self.style
+            .set_text_content(Some(&format!("{STYLE}\n:root {{ {css} }}")));
     }
 
     fn create(&self, tag: &str, class: &str) -> Element {

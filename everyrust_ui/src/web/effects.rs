@@ -130,6 +130,8 @@ impl Stored {
             _ => {}
         }
         // Don't wait for the page to say that there is nothing more to come.
+        // `web-sys` marks it as deprecated without a reason. The standard doesn't.
+        #[allow(deprecated)]
         transaction.commit()?;
         Ok(Self {
             transaction,
