@@ -1,8 +1,9 @@
 # Notes (native UI from Rust)
 
 A notes app whose whole UI is in [`shared/src/lib.rs`](./shared/src/lib.rs). The
-Swift and Kotlin code only opens a window. Notes are kept in memory, and are lost when the
-app closes.
+Swift and Kotlin code only opens a window. Notes are
+saved on the device after each change. "Get an idea" adds a sentence from
+`https://api.github.com/zen` to a note.
 
 **iOS** needs Xcode, `xcodegen`, and the Rust target `aarch64-apple-ios-sim`:
 

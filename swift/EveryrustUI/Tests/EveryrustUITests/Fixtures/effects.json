@@ -1,0 +1,90 @@
+{
+  "effects": [
+    {
+      "effect": {
+        "body": "AP8=",
+        "headers": [
+          {
+            "name": "x-test",
+            "value": "yes"
+          },
+          {
+            "name": "content-type",
+            "value": "application/octet-stream"
+          }
+        ],
+        "method": "POST",
+        "type": "http",
+        "url": "https://example.com/notes?q=1"
+      },
+      "id": 1
+    },
+    {
+      "effect": {
+        "key": "a",
+        "type": "storageRead"
+      },
+      "id": 2
+    },
+    {
+      "effect": {
+        "key": "a",
+        "type": "storageWrite",
+        "value": "AP8="
+      },
+      "id": 3
+    },
+    {
+      "effect": {
+        "key": "a",
+        "type": "storageDelete"
+      },
+      "id": 4
+    },
+    {
+      "effect": {
+        "key": "a",
+        "type": "storageRead"
+      },
+      "id": 5
+    },
+    {
+      "effect": {
+        "type": "storageKeys"
+      },
+      "id": 6
+    },
+    {
+      "effect": {
+        "key": "b",
+        "type": "storageRead"
+      },
+      "id": 7
+    },
+    {
+      "effect": {
+        "body": "",
+        "headers": [],
+        "method": "GET",
+        "type": "http",
+        "url": "https://example.com/"
+      },
+      "id": 8
+    }
+  ],
+  "error": null,
+  "patches": [
+    {
+      "node": {
+        "children": [],
+        "id": 2,
+        "widget": {
+          "style": "body",
+          "type": "text",
+          "value": ""
+        }
+      },
+      "op": "root"
+    }
+  ]
+}

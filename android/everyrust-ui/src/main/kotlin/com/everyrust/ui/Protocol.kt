@@ -2,13 +2,20 @@
 
 package com.everyrust.ui
 
+import java.util.Base64
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonClassDiscriminator
 
-// The Kotlin side of the types in `everyrust_ui`: `Widget`, `Patch` and `UiEvent`.
+// The Kotlin side of the types in `everyrust_ui`: `Widget`, `Patch`, `UiEvent` and the
+// effects.
 
 internal val json = Json
 
@@ -96,7 +103,81 @@ internal sealed interface Patch {
     @Serializable @SerialName("remove") class Remove(val parent: Long, val id: Long) : Patch
 }
 
-@Serializable internal class Reply(val patches: List<Patch>, val error: String?)
+/** Bytes are a base64 string in JSON. */
+internal object Base64Serializer : KSerializer<ByteArray> {
+    override val descriptor = PrimitiveSerialDescriptor("Base64", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: ByteArray) =
+        encoder.encodeString(Base64.getEncoder().encodeToString(value))
+
+    override fun deserialize(decoder: Decoder): ByteArray =
+        Base64.getDecoder().decode(decoder.decodeString())
+}
+
+internal typealias Bytes = @Serializable(Base64Serializer::class) ByteArray
+
+/** Work that the Rust app asks for. */
+@Serializable
+internal sealed interface Effect {
+    @Serializable
+    @SerialName("http")
+    class Http(
+        val method: String,
+        val url: String,
+        val headers: List<HttpHeader>,
+        val body: Bytes,
+    ) : Effect
+
+    /** The result is the value. */
+    @Serializable @SerialName("storageRead") class StorageRead(val key: String) : Effect
+
+    /** The result is the previous value. */
+    @Serializable
+    @SerialName("storageWrite")
+    class StorageWrite(val key: String, val value: Bytes) : Effect
+
+    /** The result is the previous value. */
+    @Serializable @SerialName("storageDelete") class StorageDelete(val key: String) : Effect
+
+    /** The result is all keys, in any order. */
+    @Serializable @SerialName("storageKeys") data object StorageKeys : Effect
+}
+
+@Serializable internal data class HttpHeader(val name: String, val value: String)
+
+@Serializable
+internal sealed interface EffectResult {
+    /** The server answered, with any status code. */
+    @Serializable
+    @SerialName("response")
+    class Response(val status: Int, val headers: List<HttpHeader>, val body: Bytes) : EffectResult
+
+    @Serializable @SerialName("value") class Value(val value: Bytes?) : EffectResult
+
+    @Serializable @SerialName("keys") class Keys(val keys: List<String>) : EffectResult
+
+    @Serializable
+    @SerialName("failed")
+    class Failed(val reason: FailureReason, val message: String) : EffectResult
+}
+
+@Serializable
+internal enum class FailureReason {
+    @SerialName("io") Io,
+    @SerialName("timeout") Timeout,
+    @SerialName("url") Url,
+}
+
+@Serializable internal class EffectRequest(val id: Long, val effect: Effect)
+
+@Serializable internal class EffectResponse(val id: Long, val result: EffectResult)
+
+@Serializable
+internal class Reply(
+    val patches: List<Patch>,
+    val effects: List<EffectRequest>,
+    val error: String?,
+)
 
 @Serializable internal data class UiEvent(val node: Long, val action: Action)
 

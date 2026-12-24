@@ -5,6 +5,8 @@ Write your app's UI in Rust, and have it drawn by the platform's own components.
 ```text
 view() → tree of nodes → diff → patches (JSON) → SwiftUI or Compose
                                         events ←
+update() → effects (JSON) → URLSession or OkHttp, and files
+                  results ←
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
@@ -19,11 +21,42 @@ The renderers are in [`swift/EveryrustUI`](../swift/EveryrustUI) and
 [`android/everyrust-ui`](../android/everyrust-ui).
 [`examples/notes-native`](../examples/notes-native) is an app that uses both.
 
+## HTTP and storage
+
+Start a request in `update`, and get the result as an event:
+
+```rust,ignore
+everyrust_ui::export_app!(Notes, Event::Started);
+
+fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
+    match event {
+        // Sent once, before the first screen.
+        Event::Started => Storage::get("notes").then_send(Event::Loaded),
+        Event::RefreshPressed => Http::get("https://example.com/notes")
+            .expect_json::<Vec<Note>>()
+            .build()
+            .then_send(Event::Received),
+        // ...
+    }
+}
+```
+
+- **HTTP:** a 4xx or 5xx status is an `Err`. There are no cookies and no cache. A
+  request stops after 60 seconds without data. Only `https` works, unless the app
+  allows more in its `Info.plist` or its network security configuration.
+- **Storage:** bytes under a key, in files that are private to the app. Operations
+  run in the order in which you ask for them, and a crash never leaves half a value.
+  The files are not encrypted by Everyrust and can be part of the device's backup, so
+  **don't keep passwords or tokens in them**.
+
 ## Limits
 
 - There is no renderer for the web. The SwiftUI one has been tried only on iOS.
-- `export_app!` supports apps that use `UiEffect`, which can only update the UI.
-  For HTTP, storage and other effects, use `UiRuntime` from your own Rust code.
+- `export_app!` supports apps that use `UiEffect`: UI updates, HTTP and storage. For
+  other effects, use `UiRuntime` from your own Rust code.
+- A request can't be cancelled on the native side, and a body has to fit in memory.
+  Storage is for small values: there are no queries, and each value is written whole.
+- There is no secure storage, such as the Keychain.
 - There are no images from files or URLs, custom drawing, sheets, alerts or
   animations that you control.
 - `view` builds the whole tree after each event.

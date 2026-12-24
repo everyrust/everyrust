@@ -16,9 +16,11 @@ private final class FixtureTransport: Transport {
         events.append(event)
         return reply.hasPrefix("{") ? Data(reply.utf8) : fixture(reply)
     }
+
+    func resolve(_ response: Data) -> Data { dispatch(response) }
 }
 
-private func fixture(_ name: String) -> Data {
+func fixture(_ name: String) -> Data {
     let url = Bundle.module.url(
         forResource: name, withExtension: "json", subdirectory: "Fixtures")!
     return try! Data(contentsOf: url)
@@ -73,14 +75,14 @@ struct EngineTests {
 
     @Test func aRejectedEventIsNotAFailure() {
         let engine = Engine(transport: transport)
-        transport.reply = #"{"patches":[],"error":"node 7 is not in the UI tree"}"#
+        transport.reply = #"{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"#
         engine.send(engine.root!, .press)
         #expect(engine.failure == nil)
     }
 
     @Test func aPatchForAnUnknownNodeIsAFailure() {
         let engine = Engine(transport: transport)
-        transport.reply = #"{"patches":[{"op":"remove","parent":999,"id":1}],"error":null}"#
+        transport.reply = #"{"patches":[{"op":"remove","parent":999,"id":1}],"effects":[],"error":null}"#
         engine.send(engine.root!, .press)
         #expect(engine.failure != nil)
     }
@@ -104,6 +106,7 @@ struct LongListTests {
         init(_ replies: [String]) { self.replies = replies }
         func start() -> Data { Data(replies.removeFirst().utf8) }
         func dispatch(_ event: Data) -> Data { start() }
+        func resolve(_ response: Data) -> Data { start() }
     }
 
     private func row(_ id: Int) -> String {
@@ -111,7 +114,7 @@ struct LongListTests {
     }
 
     private func reply(_ patches: [String]) -> String {
-        #"{"patches":[\#(patches.joined(separator: ","))],"error":null}"#
+        #"{"patches":[\#(patches.joined(separator: ","))],"effects":[],"error":null}"#
     }
 
     @Test func filtersQuickly() {

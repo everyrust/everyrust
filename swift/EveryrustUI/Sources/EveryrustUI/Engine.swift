@@ -11,6 +11,8 @@ import SwiftUI
 public protocol Transport {
     func start() -> Data
     func dispatch(_ event: Data) -> Data
+    /// Gives the app the result of an effect.
+    func resolve(_ response: Data) -> Data
 }
 
 /// A node on screen. SwiftUI redraws only the views that read what changed.
@@ -43,10 +45,12 @@ public final class Engine {
 
     @ObservationIgnored private var nodes: [NodeID: UINode] = [:]
     @ObservationIgnored private let transport: any Transport
+    @ObservationIgnored private let effects: any EffectRunner
     @ObservationIgnored private let log = Logger(subsystem: "everyrust", category: "ui")
 
-    public init(transport: any Transport) {
+    public init(transport: any Transport, effects: any EffectRunner = NativeEffects()) {
         self.transport = transport
+        self.effects = effects
         receive(transport.start())
     }
 
@@ -54,6 +58,15 @@ public final class Engine {
         do {
             let event = try JSONEncoder().encode(UIEvent(node: node.id, action: action))
             receive(transport.dispatch(event))
+        } catch {
+            fail(error)
+        }
+    }
+
+    private func resolve(_ id: UInt64, _ result: EffectResult) {
+        do {
+            let response = try JSONEncoder().encode(EffectResponse(id: id, result: result))
+            receive(transport.resolve(response))
         } catch {
             fail(error)
         }
@@ -70,6 +83,9 @@ public final class Engine {
                 try withAnimation { try apply(reply.patches) }
             } else {
                 try apply(reply.patches)
+            }
+            for request in reply.effects {
+                effects.run(request.effect) { [weak self] in self?.resolve(request.id, $0) }
             }
         } catch {
             fail(error)

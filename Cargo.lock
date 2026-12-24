@@ -749,7 +749,10 @@ dependencies = [
 name = "everyrust_ui"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "everyrust_core",
+ "everyrust_http",
+ "everyrust_kv",
  "jni",
  "serde",
  "serde_json",

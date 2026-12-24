@@ -16,7 +16,10 @@ internal class UiNode(val id: Long, widget: Widget, children: List<UiNode>) {
 
 /** Holds the UI tree of a Rust app, and keeps it up to date. Use it on the main thread. */
 @Stable
-internal class Engine(private val transport: Transport) {
+internal class Engine(
+    private val transport: Transport,
+    private val effects: EffectRunner,
+) {
     var root by mutableStateOf<UiNode?>(null)
         private set
 
@@ -35,12 +38,20 @@ internal class Engine(private val transport: Transport) {
         receive(transport.dispatch(event.encodeToByteArray()))
     }
 
+    private fun resolve(id: Long, result: EffectResult) {
+        val response = json.encodeToString(EffectResponse(id, result))
+        receive(transport.resolve(response.encodeToByteArray()))
+    }
+
     private fun receive(bytes: ByteArray) {
         try {
             val reply = json.decodeFromString<Reply>(bytes.decodeToString())
             // For example a tap on a row that is being removed.
             reply.error?.let { Log.w(TAG, "The app rejected an event: $it") }
             Snapshot.withMutableSnapshot { apply(reply.patches) }
+            for (request in reply.effects) {
+                effects.run(request.effect) { resolve(request.id, it) }
+            }
         } catch (e: IllegalArgumentException) {
             // A reply that can't be read, or a patch for an unknown node.
             Log.e(TAG, "The UI can't be updated", e)

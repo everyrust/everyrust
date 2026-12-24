@@ -9,6 +9,9 @@ internal interface Transport {
     fun start(): ByteArray
 
     fun dispatch(event: ByteArray): ByteArray
+
+    /** Gives the app the result of an effect. */
+    fun resolve(response: ByteArray): ByteArray
 }
 
 /** Calls the functions that the Rust macro `everyrust_ui::export_app!` defines. */
@@ -20,4 +23,6 @@ internal class RustTransport(library: String) : Transport {
     external override fun start(): ByteArray
 
     external override fun dispatch(event: ByteArray): ByteArray
+
+    external override fun resolve(response: ByteArray): ByteArray
 }

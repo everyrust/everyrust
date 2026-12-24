@@ -1,10 +1,16 @@
-//! Holds the JSON that Rust writes to the fixtures that the Swift tests read.
+//! Holds the JSON that Rust writes to the fixtures that the Swift and Kotlin tests
+//! read.
 //!
 //! If you change the protocol on purpose, run this with `UPDATE_FIXTURES=1`, and
 //! then update the renderer until its tests pass.
 
 use everyrust_core::{App, Command, render::render};
-use everyrust_ui::{Action, Patch, UiEvent, prelude::*};
+use everyrust_ui::{
+    Action, Host, UiEvent,
+    prelude::*,
+    storage::{DataResult, ListResult, StatusResult},
+};
+use serde_json::Value;
 
 #[derive(Default)]
 struct Gallery;
@@ -75,13 +81,17 @@ impl App for Gallery {
     }
 }
 
-fn check(name: &str, patches: &[Patch]) {
-    let path = format!(
+fn fixture(name: &str) -> String {
+    format!(
         "{}/../swift/EveryrustUI/Tests/EveryrustUITests/Fixtures/{name}.json",
         env!("CARGO_MANIFEST_DIR")
-    );
-    let reply = serde_json::json!({ "patches": patches, "error": null });
+    )
+}
+
+fn check(name: &str, reply: &[u8]) {
+    let reply: Value = serde_json::from_slice(reply).unwrap();
     let actual = serde_json::to_string_pretty(&reply).unwrap() + "\n";
+    let path = fixture(name);
     if std::env::var_os("UPDATE_FIXTURES").is_some() {
         std::fs::write(&path, &actual).unwrap();
     }
@@ -90,14 +100,11 @@ fn check(name: &str, patches: &[Patch]) {
 
 #[test]
 fn replies_match_the_fixtures() {
-    let mut ui = UiRuntime::<Gallery>::default();
-    check("start", &ui.start());
+    let mut host = Host::<Gallery>::default();
+    check("start", &host.start());
     // Node 1 is the tab bar.
-    let event = UiEvent {
-        node: 1,
-        action: Action::Select { index: 0 },
-    };
-    check("change", &ui.dispatch(event).unwrap().patches);
+    let event = br#"{"node":1,"action":{"type":"select","index":0}}"#;
+    check("change", &host.dispatch(event));
 }
 
 #[test]
@@ -117,4 +124,109 @@ fn events_from_the_renderer_can_be_read() {
             Action::Delete { row: 9 },
         ]
     );
+}
+
+/// Asks for every kind of effect, and shows the results as text.
+#[derive(Default)]
+struct Effects;
+
+enum Got {
+    Started,
+    Http(everyrust_ui::http::Result<everyrust_ui::http::Response<Vec<u8>>>),
+    Data(&'static str, DataResult),
+    Exists(StatusResult),
+    Keys(ListResult),
+}
+
+impl App for Effects {
+    type Event = Got;
+    type Model = Vec<String>;
+    type ViewModel = Node<Got>;
+    type Effect = UiEffect;
+
+    fn update(&self, event: Got, model: &mut Vec<String>) -> Command<UiEffect, Got> {
+        model.push(match event {
+            Got::Started => {
+                return Command::all([
+                    Http::post("https://example.com/notes?q=1")
+                        .header("x-test", "yes")
+                        .body_bytes([0, 255])
+                        .build()
+                        .then_send(Got::Http),
+                    Storage::get("a").then_send(|r| Got::Data("get", r)),
+                    Storage::set("a", vec![0, 255]).then_send(|r| Got::Data("set", r)),
+                    Storage::delete("a").then_send(|r| Got::Data("delete", r)),
+                    Storage::exists("a").then_send(Got::Exists),
+                    Storage::list_keys("n", 0).then_send(Got::Keys),
+                    // This one fails.
+                    Storage::get("b").then_send(|r| Got::Data("get", r)),
+                    Http::get("https://example.com")
+                        .build()
+                        .then_send(Got::Http),
+                ]);
+            }
+            Got::Http(Ok(mut response)) => {
+                let body = response.take_body().unwrap();
+                let header = response.header("x-reply").unwrap().to_str().unwrap();
+                format!("{} {header} {body:?}", response.status())
+            }
+            Got::Http(Err(error)) => error.to_string(),
+            Got::Data(name, Err(error)) => format!("{name} {error}"),
+            Got::Data(name, result) => format!("{name} {:?}", result.unwrap()),
+            Got::Exists(result) => format!("exists {}", result.unwrap()),
+            Got::Keys(result) => format!("{:?}", result.unwrap()),
+        });
+        render()
+    }
+
+    fn view(&self, model: &Vec<String>) -> Node<Got> {
+        Text::new(model.join("\n")).into()
+    }
+}
+
+#[test]
+fn effects_match_the_fixtures() {
+    let mut host = Host::<Effects>::default().on_start(Got::Started);
+    check("effects", &host.start());
+
+    let results = std::fs::read_to_string(fixture("results")).unwrap();
+    let results: Vec<Value> = serde_json::from_str(&results).unwrap();
+    let mut last = Value::Null;
+    for result in &results {
+        let reply = host.resolve(result.to_string().as_bytes());
+        last = serde_json::from_slice(&reply).unwrap();
+        assert_eq!(last["error"], Value::Null, "{result}");
+    }
+    let text = last["patches"][0]["widget"]["value"].as_str().unwrap();
+    assert_eq!(
+        text.lines().collect::<Vec<_>>(),
+        [
+            "200 OK ok [0, 255]",
+            "get Some([0, 255])",
+            "set None",
+            "delete Some([])",
+            "exists true",
+            "([\"n1\", \"n2\"], 0)",
+            "get IO error: disk full",
+            "Timeout",
+        ]
+    );
+
+    // Each effect has one result, and the start event is sent once.
+    let again = host.resolve(results[0].to_string().as_bytes());
+    let again: Value = serde_json::from_slice(&again).unwrap();
+    assert_eq!(again["error"], "no effect with the id 1 waits for a result");
+    let restart: Value = serde_json::from_slice(&host.start()).unwrap();
+    assert_eq!(restart["effects"], serde_json::json!([]));
+}
+
+#[test]
+fn a_wrong_kind_of_result_is_an_error_for_the_app_and_not_a_panic() {
+    let mut host = Host::<Effects>::default().on_start(Got::Started);
+    host.start();
+    for id in [1, 2] {
+        let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
+        let reply = String::from_utf8(host.resolve(result.as_bytes())).unwrap();
+        assert!(reply.contains("the wrong kind of answer"), "{reply}");
+    }
 }

@@ -20,7 +20,12 @@ class EngineTest {
         override fun start() = replies.removeFirst().encodeToByteArray()
 
         override fun dispatch(event: ByteArray) = start()
+
+        override fun resolve(response: ByteArray) = start()
     }
+
+    private fun Engine(transport: Transport) =
+        Engine(transport) { effect, _ -> error("unexpected $effect") }
 
     private fun UiNode.first(match: (Widget) -> Boolean): UiNode? =
         if (match(widget)) this else children.firstNotNullOfOrNull { it.first(match) }
@@ -59,7 +64,7 @@ class EngineTest {
 
     @Test
     fun aRejectedEventIsNotAFailure() {
-        val reply = """{"patches":[],"error":"node 7 is not in the UI tree"}"""
+        val reply = """{"patches":[],"effects":[],"error":"node 7 is not in the UI tree"}"""
         val engine = Engine(Replies(fixture("start"), reply))
         engine.send(engine.root!!, Action.Press)
         assertNull(engine.failure)
@@ -67,7 +72,7 @@ class EngineTest {
 
     @Test
     fun aPatchForAnUnknownNodeIsAFailure() {
-        val reply = """{"patches":[{"op":"remove","parent":999,"id":1}],"error":null}"""
+        val reply = """{"patches":[{"op":"remove","parent":999,"id":1}],"effects":[],"error":null}"""
         val engine = Engine(Replies(fixture("start"), reply))
         engine.send(engine.root!!, Action.Press)
         assertNotNull(engine.failure)
@@ -95,7 +100,7 @@ class EngineTest {
         fun row(id: Long) =
             """{"id":$id,"widget":{"type":"text","value":"$id","style":"body"},"children":[]}"""
         fun reply(patches: List<String>) =
-            """{"patches":[${patches.joinToString(",")}],"error":null}"""
+            """{"patches":[${patches.joinToString(",")}],"effects":[],"error":null}"""
         val ids = (2L..10_001L).toList()
         val hidden = ids.filter { '1' !in it.toString() }
         val rows = ids.joinToString(",") { row(it) }

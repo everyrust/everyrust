@@ -45,6 +45,7 @@
 //! ```
 
 mod diff;
+mod effects;
 mod ffi;
 mod node;
 mod runtime;
@@ -52,6 +53,9 @@ mod runtime;
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub use jni;
+
+pub use everyrust_http as http;
+pub use everyrust_kv as storage;
 
 pub use diff::{NodeId, Patch, WireNode};
 pub use ffi::Host;
@@ -61,10 +65,23 @@ pub use node::{
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 
-/// Everything an app needs to describe its UI.
+/// Calls APIs: `Http::get(url).expect_json::<T>().build().then_send(Event::Loaded)`.
+///
+/// iOS and Android allow only `https` URLs, unless the app's own settings say
+/// otherwise.
+pub type Http<Event> = everyrust_http::Http<UiEffect, Event>;
+
+/// Keeps bytes on the device: `Storage::set(key, bytes).then_send(Event::Saved)`.
+///
+/// Operations are done in the order in which the app asks for them. The data is
+/// private to the app but not encrypted by it, so don't keep passwords or tokens
+/// here.
+pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
+
+/// Everything an app needs to describe its UI, and to use HTTP and storage.
 pub mod prelude {
     pub use crate::{
-        Button, Column, Icon, IconName, List, Navigation, Node, Row, Screen, Tabs, Text, TextField,
-        UiEffect, UiRuntime, View,
+        Button, Column, Http, Icon, IconName, List, Navigation, Node, Row, Screen, Storage, Tabs,
+        Text, TextField, UiEffect, UiRuntime, View,
     };
 }

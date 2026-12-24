@@ -1,0 +1,252 @@
+//! What crosses the boundary when an app uses HTTP or storage.
+//!
+//! The native side does the work and answers with the id of the request. It has
+//! only a few simple operations, and everything else is done here.
+
+use std::collections::HashMap;
+
+use base64::{Engine, prelude::BASE64_STANDARD};
+use everyrust_core::Request;
+use everyrust_http::{
+    HttpError,
+    protocol::{HttpHeader, HttpRequest, HttpResponse, HttpResult},
+};
+use everyrust_kv::{KeyValueError, KeyValueOperation, KeyValueResponse, KeyValueResult};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+use crate::UiEffect;
+
+/// Bytes that are a base64 string in JSON.
+#[derive(Debug)]
+struct Bytes(Vec<u8>);
+
+impl Serialize for Bytes {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&BASE64_STANDARD.encode(&self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for Bytes {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        BASE64_STANDARD
+            .decode(text)
+            .map(Self)
+            .map_err(D::Error::custom)
+    }
+}
+
+/// Work for the native side.
+#[derive(Serialize)]
+pub struct EffectRequest {
+    id: u64,
+    effect: Effect,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Effect {
+    Http {
+        method: String,
+        url: String,
+        headers: Vec<HttpHeader>,
+        body: Bytes,
+    },
+    /// Answered with the value.
+    StorageRead { key: String },
+    /// Answered with the previous value.
+    StorageWrite { key: String, value: Bytes },
+    /// Answered with the previous value.
+    StorageDelete { key: String },
+    /// Answered with all keys, in any order.
+    StorageKeys,
+}
+
+/// The answer to an [`EffectRequest`].
+#[derive(Deserialize)]
+pub struct EffectResponse {
+    pub id: u64,
+    result: EffectResult,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum EffectResult {
+    Response {
+        status: u16,
+        headers: Vec<HttpHeader>,
+        body: Bytes,
+    },
+    Value {
+        value: Option<Bytes>,
+    },
+    Keys {
+        keys: Vec<String>,
+    },
+    Failed {
+        reason: Reason,
+        message: String,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Reason {
+    Io,
+    Timeout,
+    Url,
+}
+
+/// A request with its answer, ready for the app.
+pub enum Answered {
+    Http(Request<HttpRequest>, HttpResult),
+    Storage(Request<KeyValueOperation>, KeyValueResult),
+}
+
+enum Waiting {
+    Http(Request<HttpRequest>),
+    Storage(Request<KeyValueOperation>),
+}
+
+/// The requests that the native side has not answered yet.
+#[derive(Default)]
+pub struct Outstanding {
+    requests: HashMap<u64, Waiting>,
+    last_id: u64,
+}
+
+impl Outstanding {
+    /// Keep the requests, and return what to send to the native side.
+    pub fn register(&mut self, effects: Vec<UiEffect>) -> Vec<EffectRequest> {
+        effects
+            .into_iter()
+            .filter_map(|effect| {
+                let (effect, waiting) = match effect {
+                    // The patches are in the same reply.
+                    UiEffect::Render(_) => return None,
+                    UiEffect::Http(request) => {
+                        (http_effect(&request.operation), Waiting::Http(request))
+                    }
+                    UiEffect::Storage(request) => (
+                        storage_effect(&request.operation),
+                        Waiting::Storage(request),
+                    ),
+                };
+                self.last_id += 1;
+                self.requests.insert(self.last_id, waiting);
+                Some(EffectRequest {
+                    id: self.last_id,
+                    effect,
+                })
+            })
+            .collect()
+    }
+
+    /// Match an answer with its request. Gives `None` if no request waits for it.
+    pub fn answer(&mut self, response: EffectResponse) -> Option<Answered> {
+        Some(match self.requests.remove(&response.id)? {
+            Waiting::Http(request) => Answered::Http(request, http_result(response.result)),
+            Waiting::Storage(request) => {
+                let result = storage_result(&request.operation, response.result);
+                Answered::Storage(request, result)
+            }
+        })
+    }
+}
+
+fn http_effect(request: &HttpRequest) -> Effect {
+    Effect::Http {
+        method: request.method.clone(),
+        url: request.url.clone(),
+        headers: request.headers.clone(),
+        body: Bytes(request.body.clone()),
+    }
+}
+
+fn http_result(result: EffectResult) -> HttpResult {
+    match result {
+        EffectResult::Response {
+            status,
+            headers,
+            body,
+        } => HttpResult::Ok(HttpResponse {
+            status,
+            headers,
+            body: body.0,
+        }),
+        EffectResult::Failed { reason, message } => HttpResult::Err(match reason {
+            Reason::Io => HttpError::Io(message),
+            Reason::Timeout => HttpError::Timeout,
+            Reason::Url => HttpError::Url(message),
+        }),
+        // An error is better than a request that never ends.
+        _ => HttpResult::Err(HttpError::Io(WRONG_ANSWER.into())),
+    }
+}
+
+const WRONG_ANSWER: &str = "the native side gave the wrong kind of answer";
+
+fn storage_effect(operation: &KeyValueOperation) -> Effect {
+    match operation.clone() {
+        KeyValueOperation::Get { key } | KeyValueOperation::Exists { key } => {
+            Effect::StorageRead { key }
+        }
+        KeyValueOperation::Set { key, value } => Effect::StorageWrite {
+            key,
+            value: Bytes(value),
+        },
+        KeyValueOperation::Delete { key } => Effect::StorageDelete { key },
+        KeyValueOperation::ListKeys { .. } => Effect::StorageKeys,
+    }
+}
+
+fn storage_result(operation: &KeyValueOperation, result: EffectResult) -> KeyValueResult {
+    let response = match (operation, result) {
+        (_, EffectResult::Failed { reason, message }) => {
+            return KeyValueResult::Err {
+                error: match reason {
+                    Reason::Timeout => KeyValueError::Timeout,
+                    Reason::Io | Reason::Url => KeyValueError::Io { message },
+                },
+            };
+        }
+        (KeyValueOperation::Exists { .. }, EffectResult::Value { value }) => {
+            KeyValueResponse::Exists {
+                is_present: value.is_some(),
+            }
+        }
+        (operation, EffectResult::Value { value }) => {
+            let value = value.map(|bytes| bytes.0).into();
+            match operation {
+                KeyValueOperation::Get { .. } => KeyValueResponse::Get { value },
+                KeyValueOperation::Set { .. } => KeyValueResponse::Set { previous: value },
+                KeyValueOperation::Delete { .. } => KeyValueResponse::Delete { previous: value },
+                _ => return wrong_answer(),
+            }
+        }
+        (KeyValueOperation::ListKeys { prefix, cursor }, EffectResult::Keys { mut keys }) => {
+            // All keys fit in one answer, so no other cursor was ever given.
+            if *cursor != 0 {
+                return KeyValueResult::Err {
+                    error: KeyValueError::CursorNotFound,
+                };
+            }
+            keys.retain(|key| key.starts_with(prefix));
+            keys.sort_unstable();
+            KeyValueResponse::ListKeys {
+                keys,
+                next_cursor: 0,
+            }
+        }
+        _ => return wrong_answer(),
+    };
+    KeyValueResult::Ok { response }
+}
+
+fn wrong_answer() -> KeyValueResult {
+    KeyValueResult::Err {
+        error: KeyValueError::Other {
+            message: WRONG_ANSWER.into(),
+        },
+    }
+}

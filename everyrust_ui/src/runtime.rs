@@ -1,15 +1,22 @@
-use everyrust_core::{App, Core, macros::effect, render::RenderOperation};
+use everyrust_core::{
+    App, Core, Request, ResolveError, capability::Operation, macros::effect,
+    render::RenderOperation,
+};
+use everyrust_http::protocol::HttpRequest;
+use everyrust_kv::KeyValueOperation;
 use serde::Deserialize;
 use thiserror::Error;
 
 use crate::diff::{NodeId, Patch, Tree};
 use crate::node::{Handler, Node, Widget};
 
-/// The effect type for an app whose only side effect is to update its UI.
+/// What an app can ask for: a UI update, an HTTP request, or stored data.
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
     Render(RenderOperation),
+    Http(HttpRequest),
+    Storage(KeyValueOperation),
 }
 
 /// Something the user did, reported by the renderer.
@@ -43,11 +50,13 @@ pub enum UiError {
     UnknownNode(NodeId),
     #[error("node {0} does not support the action")]
     UnsupportedAction(NodeId),
-    #[error("could not read the UI event: {0}")]
+    #[error("no effect with the id {0} waits for a result")]
+    UnknownEffect(u64),
+    #[error("could not read the event: {0}")]
     InvalidEvent(String),
 }
 
-/// The result of a user action.
+/// What the app wants after it handled an event.
 #[derive(Debug)]
 pub struct Update<Effect> {
     /// Changes for the renderer to apply.
@@ -103,6 +112,33 @@ where
         self.tree.replace(self.core.view())
     }
 
+    /// Send an event to the app that doesn't come from the UI.
+    pub fn send(&mut self, event: A::Event) -> Update<A::Effect> {
+        let effects = self.core.process_event(event);
+        self.update(effects)
+    }
+
+    /// Give the app the result of an effect.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the request doesn't expect a result.
+    pub fn resolve<Op: Operation>(
+        &mut self,
+        request: &mut Request<Op>,
+        output: Op::Output,
+    ) -> Result<Update<A::Effect>, ResolveError> {
+        let effects = self.core.resolve(request, output)?;
+        Ok(self.update(effects))
+    }
+
+    fn update(&mut self, effects: Vec<A::Effect>) -> Update<A::Effect> {
+        Update {
+            patches: self.refresh(),
+            effects,
+        }
+    }
+
     /// Send a user action to the app.
     ///
     /// # Errors
@@ -142,11 +178,7 @@ where
             _ => return Err(UiError::UnsupportedAction(id)),
         };
 
-        let effects = self.core.process_event(event);
-        Ok(Update {
-            patches: self.refresh(),
-            effects,
-        })
+        Ok(self.send(event))
     }
 }
 

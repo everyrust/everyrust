@@ -6,6 +6,8 @@
   `EveryrustUI`, which draws it with SwiftUI.
 - Added the Android library `everyrust-ui`, which draws the same tree with Jetpack
   Compose and Material 3. `examples/notes-native` runs on both platforms.
+- Added HTTP and storage to `everyrust_ui`. `UiEffect` has the new variants `Http`
+  and `Storage`, and `export_app!` takes an event to send when the app starts.
 - Forked from [Crux](https://github.com/redbadger/crux) `crux_core-v0.20.0` and
   renamed to Everyrust. Crate versions are unchanged from that release. The
   earlier history is in [docs/upstream](./docs/upstream).

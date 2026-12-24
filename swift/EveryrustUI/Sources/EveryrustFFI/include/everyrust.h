@@ -14,6 +14,7 @@ typedef struct EveryrustBytes {
 
 EveryrustBytes everyrust_start(void);
 EveryrustBytes everyrust_dispatch(const uint8_t *data, size_t len);
+EveryrustBytes everyrust_resolve(const uint8_t *data, size_t len);
 void everyrust_free(EveryrustBytes bytes);
 
 #endif

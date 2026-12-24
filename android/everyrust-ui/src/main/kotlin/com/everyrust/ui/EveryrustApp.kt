@@ -24,7 +24,9 @@ private var engine: Engine? = null
  */
 @Composable
 fun EveryrustApp(library: String) {
-    val engine = engine ?: Engine(RustTransport(library)).also { engine = it }
+    val context = LocalContext.current.applicationContext
+    val engine =
+        engine ?: Engine(RustTransport(library), NativeEffects(context)).also { engine = it }
     EveryrustTheme {
         Surface(color = MaterialTheme.colorScheme.background) {
             val failure = engine.failure

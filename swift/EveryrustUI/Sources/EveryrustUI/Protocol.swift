@@ -1,6 +1,7 @@
 import Foundation
 
-// The Swift side of the types in `everyrust_ui`: `Widget`, `Patch` and `UiEvent`.
+// The Swift side of the types in `everyrust_ui`: `Widget`, `Patch`, `UiEvent`
+// and the effects.
 
 public typealias NodeID = UInt64
 
@@ -113,8 +114,68 @@ enum Patch: Decodable {
     }
 }
 
+extension Effect: Decodable {
+    private enum Keys: String, CodingKey { case type, key, value }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        let type = try c.decode(String.self, forKey: .type)
+        switch type {
+        case "http": self = try .http(HTTPRequest(from: decoder))
+        case "storageRead": self = try .storageRead(key: c.decode(String.self, forKey: .key))
+        case "storageWrite":
+            self = try .storageWrite(
+                key: c.decode(String.self, forKey: .key),
+                value: c.decode(Data.self, forKey: .value))
+        case "storageDelete": self = try .storageDelete(key: c.decode(String.self, forKey: .key))
+        case "storageKeys": self = .storageKeys
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .type, in: c, debugDescription: "unknown effect \(type)")
+        }
+    }
+}
+
+struct EffectRequest: Decodable {
+    let id: UInt64
+    let effect: Effect
+}
+
+struct EffectResponse: Encodable {
+    let id: UInt64
+    let result: EffectResult
+}
+
+extension EffectResult: Encodable {
+    private enum Keys: String, CodingKey {
+        case type, status, headers, body, value, keys, reason, message
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .response(let status, let headers, let body):
+            try c.encode("response", forKey: .type)
+            try c.encode(status, forKey: .status)
+            try c.encode(headers, forKey: .headers)
+            try c.encode(body, forKey: .body)
+        case .value(let value):
+            try c.encode("value", forKey: .type)
+            try c.encode(value, forKey: .value)
+        case .keys(let keys):
+            try c.encode("keys", forKey: .type)
+            try c.encode(keys, forKey: .keys)
+        case .failed(let reason, let message):
+            try c.encode("failed", forKey: .type)
+            try c.encode(reason, forKey: .reason)
+            try c.encode(message, forKey: .message)
+        }
+    }
+}
+
 struct Reply: Decodable {
     let patches: [Patch]
+    let effects: [EffectRequest]
     let error: String?
 }
 
