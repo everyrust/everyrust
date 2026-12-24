@@ -18,6 +18,7 @@ enum Widget: Equatable {
     case navigation
     case screen(title: String)
     case toolbar
+    case search(label: String, value: String)
     case image(source: String, label: String, size: ImageSize)
     case toggle(label: String, on: Bool)
     case checkbox(label: String, on: Bool)
@@ -116,6 +117,10 @@ extension Widget: Decodable {
         case "navigation": self = .navigation
         case "screen": self = try .screen(title: c.decode(String.self, forKey: .title))
         case "toolbar": self = .toolbar
+        case "search":
+            self = try .search(
+                label: c.decode(String.self, forKey: .label),
+                value: c.decode(String.self, forKey: .value))
         case "image":
             self = try .image(
                 source: c.decode(String.self, forKey: .source),

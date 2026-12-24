@@ -227,6 +227,18 @@
           document.body.append(times.join(", "));
         });
 
+        await test("a search bar can be cleared", async () => {
+          const [bar] = fields();
+          same([bar.type, bar.ariaLabel, bar.placeholder], ["search", "Number", "Number"]);
+          const isShown = () => button("Clear search").offsetWidth > 0;
+          same(isShown(), false);
+          type(bar, "9999");
+          same([isShown(), all(".er-row").length], [true, 1]);
+          await click("Clear search");
+          same([bar.value, isShown(), all(".er-row").length], ["", false, 10000]);
+          same(page().activeElement === bar, true);
+        });
+
         await test("keeps the scroll position of a tab", async () => {
           all(".er-screen")[0].scrollTop = 5000;
           await click("Notes");

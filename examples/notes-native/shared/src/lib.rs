@@ -398,16 +398,9 @@ fn long_list(model: &Model) -> Navigation<Event> {
     Navigation::new(
         Screen::new(
             "10,000 rows",
-            Column::new()
-                .child(TextField::new(
-                    "Filter by number",
-                    &model.filter,
-                    Event::FilterChanged,
-                ))
-                .child(List::new(rows, Clone::clone, |n| {
-                    Text::new(format!("Row {n}"))
-                })),
-        ),
+            List::new(rows, Clone::clone, |n| Text::new(format!("Row {n}"))),
+        )
+        .search("Number", &model.filter, Event::FilterChanged),
         |_| Event::WentBack,
     )
 }
@@ -728,7 +721,7 @@ mod tests {
             patches
         };
         let start = time("first screen", &mut ui, &mut UiRuntime::start);
-        let filter = find(&start, |w| matches!(w, Widget::TextField { .. })).unwrap();
+        let filter = find(&start, |w| matches!(w, Widget::Search { .. })).unwrap();
         let add = find(&start, button("Add note")).unwrap();
         for (name, node, action) in [
             ("open a note", add, Action::Press),

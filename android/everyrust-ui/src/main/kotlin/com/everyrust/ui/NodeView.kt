@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -71,6 +73,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -108,6 +112,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -203,6 +208,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Grid -> GridView(node, widget, modifier)
         // Their parents draw these.
         is Widget.Cell,
+        is Widget.Search,
         is Widget.Sheet,
         is Widget.Alert,
         is Widget.Tab,
@@ -890,6 +896,7 @@ private fun NavigationView(node: UiNode, modifier: Modifier) {
 private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     val content = node.children.firstOrNull()
     val actions = node.children.firstOrNull { it.widget == Widget.Toolbar }?.children.orEmpty()
+    val search = node.children.firstOrNull { it.widget is Widget.Search }
     // Material shows the main action of a screen as a floating button.
     val (main, others) = actions.partition { it.isPrimaryButton }
     val back = LocalBack.current
@@ -898,21 +905,32 @@ private fun ScreenView(node: UiNode, title: String, modifier: Modifier) {
     Scaffold(
         modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(title, Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    if (back != null) {
-                        IconButton(back) {
-                            Icon(
-                                Icons.AutoMirrored.Default.ArrowBack,
-                                stringResource(R.string.everyrust_back),
-                            )
+            TopBar(search) {
+                LargeTopAppBar(
+                    title = { Text(title, Modifier.semantics { heading() }) },
+                    navigationIcon = {
+                        if (back != null) {
+                            IconButton(back) {
+                                Icon(
+                                    Icons.AutoMirrored.Default.ArrowBack,
+                                    stringResource(R.string.everyrust_back),
+                                )
+                            }
                         }
-                    }
-                },
-                actions = { others.forEach { ToolbarButton(it) } },
-                scrollBehavior = scroll,
-            )
+                    },
+                    actions = { others.forEach { ToolbarButton(it) } },
+                    colors =
+                        if (search == null) {
+                            TopAppBarDefaults.topAppBarColors()
+                        } else {
+                            // One color with the search bar, which does not know about the scroll.
+                            TopAppBarDefaults.topAppBarColors(
+                                scrolledContainerColor = MaterialTheme.colorScheme.surface
+                            )
+                        },
+                    scrollBehavior = scroll,
+                )
+            }
         },
         floatingActionButton = { main.forEach { MainButton(it) } },
     ) { padding ->
@@ -1002,6 +1020,64 @@ private fun AlertView(node: UiNode, widget: Widget.Alert) {
         dismissButton = { TextButton(close) { Text(widget.close) } },
         confirmButton = { node.children.forEach { NodeView(it) } },
     )
+}
+
+/** The search bar stays below the title, also when that gets smaller. */
+@Composable
+private fun TopBar(search: UiNode?, title: @Composable () -> Unit) {
+    if (search == null) {
+        title()
+    } else {
+        Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+            title()
+            SearchView(search, Modifier.padding(horizontal = Margin).padding(bottom = 8.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchView(node: UiNode, modifier: Modifier) {
+    val widget = node.widget as? Widget.Search ?: return
+    val engine = LocalEngine.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun change(text: String) {
+        if (text == widget.value) return
+        // Rust assumes that the bar shows this until it says otherwise.
+        node.widget = widget.copy(value = text)
+        engine.send(node, Action.Change(text))
+    }
+    // The app shows the results below it, so it never opens to show its own.
+    SearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = widget.value,
+                onQueryChange = ::change,
+                onSearch = { keyboard?.hide() },
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text(widget.label, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                trailingIcon =
+                    if (widget.value.isEmpty()) {
+                        null
+                    } else {
+                        {
+                            IconButton({ change("") }) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    stringResource(R.string.everyrust_clear_search),
+                                )
+                            }
+                        }
+                    },
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
+        modifier = modifier.fillMaxWidth(),
+        windowInsets = WindowInsets(0),
+    ) {}
 }
 
 @Composable

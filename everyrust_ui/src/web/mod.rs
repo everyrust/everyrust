@@ -153,6 +153,8 @@ where
             if let Ok(Some(dialog)) = button.closest("dialog") {
                 self.close(&dialog);
             }
+        } else if button.matches(".er-clear").is_ok_and(|yes| yes) {
+            self.clear(&button);
         } else if button.matches(".er-row-button").is_ok_and(|yes| yes) {
             self.row_button(&button);
         } else if let Some(index) = button
@@ -170,6 +172,20 @@ where
             }
         } else if let Some(id) = dom::id(&button) {
             self.send(id, Action::Press);
+        }
+    }
+
+    /// Empty the search bar that the button is in.
+    fn clear(self: &Rc<Self>, button: &Element) {
+        let input = button.previous_element_sibling();
+        if let Some(input) = input.and_then(|e| e.dyn_into::<HtmlInputElement>().ok()) {
+            // Rust assumes that the bar shows this until it says otherwise.
+            input.set_value("");
+            dom::focus(Some(&input));
+            if let Some(id) = dom::owner(&input) {
+                let text = String::new();
+                self.send(id, Action::Change { text });
+            }
         }
     }
 

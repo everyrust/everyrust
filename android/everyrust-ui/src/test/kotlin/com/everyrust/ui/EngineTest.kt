@@ -109,10 +109,12 @@ class EngineTest {
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
         assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Search("Find", "")))
         assertFalse(has(Widget.Sheet))
 
         engine.send(engine.root!!, Action.Press)
 
+        assertTrue(has(Widget.Search("Find", "b")))
         assertTrue(has(Widget.Toggle("Gift", true)))
         assertTrue(has(Widget.Checkbox("Agree", true)))
         assertTrue(has(Widget.Select("Size", listOf("S", "L"), 1, null)))

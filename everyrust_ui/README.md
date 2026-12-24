@@ -177,6 +177,19 @@ Event::TownChosen(index) => model.town = towns(&model.town)[index].clone(),
 - Give a short list. All of it is sent after each letter.
 - On iOS, the field has to be in a `Screen`, and not in a row of a `List`.
 
+## Search
+
+```rust
+Screen::new("Teas", results).search("Name or country", &model.text, Event::Searched)
+```
+
+- It is the search bar of the platform, with an icon and a button to clear it. It is below
+  the title, or next to it in a wide browser window.
+- The event has the whole text after each letter. The app decides what to show for it, and
+  what to say if there is nothing.
+- On an iPhone, the title of such a screen is small until the user pulls the screen down.
+  This is how iOS does it.
+
 ## Buttons for a row
 
 ```rust

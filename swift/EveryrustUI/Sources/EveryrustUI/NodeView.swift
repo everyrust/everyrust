@@ -158,7 +158,7 @@ struct NodeView: View {
                 }
             }
             .environment(\.isInGrid, true)
-        case .cell, .tab, .toolbar, .sheet, .alert:
+        case .cell, .tab, .toolbar, .search, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
         }
@@ -849,8 +849,47 @@ private struct ScreenNodeView: View {
                 ForEach(actions) { NodeView(node: $0).environment(\.isInToolbar, true) }
             }
         }
+        .modifier(SearchModifier(screen: node))
         .modifier(SheetModifier(screen: node))
         .modifier(AlertModifier(screen: node))
+    }
+}
+
+/// Shows the search bar of a screen.
+private struct SearchModifier: ViewModifier {
+    let screen: UINode
+    @Environment(Engine.self) private var engine
+
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+            // Otherwise it is only an icon on an iPad, and hidden on an iPhone until the user
+            // pulls the screen down.
+            .navigationBarDrawer(displayMode: .always)
+        #else
+            .automatic
+        #endif
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let search = screen.children.first { if case .search = $0.widget { true } else { false } }
+        if let search, case .search(let label, let value) = search.widget {
+            content.searchable(
+                text: text(search, label, value), placement: placement, prompt: Text(label))
+        } else {
+            content
+        }
+    }
+
+    private func text(_ search: UINode, _ label: String, _ value: String) -> Binding<String> {
+        Binding {
+            value
+        } set: { text in
+            guard text != value else { return }
+            // Rust assumes that the bar shows this until it says otherwise.
+            search.widget = .search(label: label, value: text)
+            engine.send(search, .change(text: text))
+        }
     }
 }
 

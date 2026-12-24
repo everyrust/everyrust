@@ -164,7 +164,9 @@ where
             (Some(Handler::Field { change: event, .. }), Action::Change { text }) => {
                 // The native field already shows this text. Record that, so that
                 // an app that keeps another value gets a patch to correct it.
-                if let Widget::TextField { value, .. } = &mut node.widget {
+                if let Widget::TextField { value, .. } | Widget::Search { value, .. } =
+                    &mut node.widget
+                {
                     value.clone_from(&text);
                 }
                 event(text)

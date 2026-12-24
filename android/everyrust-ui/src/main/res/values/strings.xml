@@ -1,4 +1,5 @@
 <resources>
     <string name="everyrust_back">Back</string>
+    <string name="everyrust_clear_search">Clear search</string>
     <string name="everyrust_delete">Delete</string>
 </resources>

@@ -232,7 +232,9 @@ impl Dom {
     fn container(&self, parent: NodeId, child: &Widget) -> Element {
         let view = self.view(parent);
         match (&view.widget, child) {
-            (Widget::Screen { .. }, Widget::Toolbar) => part(&view.element, "er-header"),
+            (Widget::Screen { .. }, Widget::Toolbar | Widget::Search { .. }) => {
+                part(&view.element, "er-header")
+            }
             (Widget::Screen { .. }, Widget::Sheet | Widget::Alert { .. }) => view.element.clone(),
             (Widget::Screen { .. }, _) => part(&view.element, "er-body"),
             (Widget::Alert { .. }, _) => part(&view.element, "er-actions"),
@@ -246,7 +248,7 @@ impl Dom {
         let container = self.container(parent, &child.widget);
         let before = before
             .map(|id| &self.view(id).outer)
-            // A toolbar is not next to the content.
+            // The parts of the header are not next to the content.
             .filter(|e| e.parent_element().as_ref() == Some(&container));
         container
             .insert_before(&child.outer, before.map(AsRef::as_ref))
@@ -395,6 +397,24 @@ impl Dom {
                 screen
             }
             Widget::Toolbar => self.create("div", "er-toolbar"),
+            Widget::Search { .. } => {
+                let search = self.create("div", "er-search");
+                set(&search, "role", "search");
+                let symbol = self.create("span", "er-icon");
+                symbol.set_inner_html(&svg(icon(IconName::Search)));
+                append(&search, &symbol);
+                let input = self.create("input", "er-input");
+                set(&input, "type", "search");
+                set(&input, "enterkeyhint", "search");
+                set(&input, "autocomplete", "off");
+                append(&search, &input);
+                // The style sheet hides it while there is no text.
+                append(
+                    &search,
+                    &self.icon_button("er-clear", "Clear search", CLOSE),
+                );
+                search
+            }
             Widget::Image { .. } => {
                 let image = self.create("img", "");
                 // Only when it is almost visible, and without stopping the page.
@@ -558,6 +578,12 @@ impl Dom {
                     _ => None,
                 };
                 self.paint_suggestions(element, &input, label, suggestions.as_ref(), shown);
+            }
+            Widget::Search { label, value } => {
+                let input = part(element, "er-input");
+                set(&input, "placeholder", label);
+                set(&input, "aria-label", label);
+                set_value(&input, value);
             }
             Widget::Icon { name, label } => {
                 element.set_inner_html(&svg(icon(*name)));

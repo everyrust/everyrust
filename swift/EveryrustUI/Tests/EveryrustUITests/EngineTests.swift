@@ -135,10 +135,12 @@ struct EngineTests {
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
         #expect(has(.cell(columns: 2)))
+        #expect(has(.search(label: "Find", value: "")))
         #expect(!has(.sheet))
 
         engine.send(engine.root!, .press)
 
+        #expect(has(.search(label: "Find", value: "b")))
         #expect(has(.toggle(label: "Gift", on: true)))
         #expect(has(.checkbox(label: "Agree", on: true)))
         #expect(

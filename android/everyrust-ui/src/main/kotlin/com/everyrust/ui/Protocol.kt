@@ -76,6 +76,10 @@ internal sealed interface Widget {
     @Serializable @SerialName("toolbar") data object Toolbar : Widget
 
     @Serializable
+    @SerialName("search")
+    data class Search(val label: String, val value: String) : Widget
+
+    @Serializable
     @SerialName("image")
     data class Image(val source: String, val label: String, val size: ImageSize) : Widget
 

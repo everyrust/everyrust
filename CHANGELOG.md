@@ -12,6 +12,7 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `Screen::search` to `everyrust_ui`, for the search bar of the platform.
 - Added `MultiSelect`, `List::action` for buttons behind a row, `TextField::suggestions` for
   a list that floats below a field, and the icon `Star` to `everyrust_ui`. In JSON, a list
   now has `actions` and a text field has `suggestions`.

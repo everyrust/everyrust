@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 54,
+            "id": 55,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 55,
+            "id": 56,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 53,
+        "id": 54,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,14 +44,24 @@
       "parent": 5
     },
     {
-      "before": 53,
+      "before": 54,
       "id": 6,
       "op": "move",
       "parent": 5
     },
     {
+      "fill": false,
+      "id": 18,
+      "op": "update",
+      "widget": {
+        "label": "Find",
+        "type": "search",
+        "value": "b"
+      }
+    },
+    {
       "fill": true,
-      "id": 21,
+      "id": 22,
       "op": "update",
       "widget": {
         "align": "center",
@@ -61,7 +71,7 @@
     },
     {
       "fill": false,
-      "id": 22,
+      "id": 23,
       "op": "update",
       "widget": {
         "style": "title",
@@ -71,7 +81,7 @@
     },
     {
       "fill": true,
-      "id": 26,
+      "id": 27,
       "op": "update",
       "widget": {
         "error": "Write your email",
@@ -85,7 +95,7 @@
     },
     {
       "fill": true,
-      "id": 27,
+      "id": 28,
       "op": "update",
       "widget": {
         "error": null,
@@ -102,7 +112,7 @@
     },
     {
       "fill": false,
-      "id": 28,
+      "id": 29,
       "op": "update",
       "widget": {
         "disabled": true,
@@ -114,7 +124,7 @@
     },
     {
       "fill": true,
-      "id": 32,
+      "id": 33,
       "op": "update",
       "widget": {
         "align": "end",
@@ -124,7 +134,7 @@
     },
     {
       "fill": true,
-      "id": 33,
+      "id": 34,
       "op": "update",
       "widget": {
         "style": "body",
@@ -134,7 +144,7 @@
     },
     {
       "fill": true,
-      "id": 37,
+      "id": 38,
       "op": "update",
       "widget": {
         "label": "Gift",
@@ -144,7 +154,7 @@
     },
     {
       "fill": true,
-      "id": 38,
+      "id": 39,
       "op": "update",
       "widget": {
         "label": "Agree",
@@ -154,7 +164,7 @@
     },
     {
       "fill": true,
-      "id": 39,
+      "id": 40,
       "op": "update",
       "widget": {
         "error": null,
@@ -169,7 +179,7 @@
     },
     {
       "fill": true,
-      "id": 40,
+      "id": 41,
       "op": "update",
       "widget": {
         "error": null,
@@ -187,7 +197,7 @@
     },
     {
       "fill": true,
-      "id": 41,
+      "id": 42,
       "op": "update",
       "widget": {
         "columns": 3,
@@ -202,7 +212,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 60,
+            "id": 61,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -213,7 +223,7 @@
           }
         ],
         "fill": false,
-        "id": 59,
+        "id": 60,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -222,10 +232,10 @@
         }
       },
       "op": "insert",
-      "parent": 20
+      "parent": 21
     },
     {
-      "before": 59,
+      "before": 60,
       "node": {
         "children": [
           {
@@ -233,7 +243,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 58,
+                "id": 59,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -242,7 +252,7 @@
               }
             ],
             "fill": false,
-            "id": 57,
+            "id": 58,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -250,13 +260,13 @@
           }
         ],
         "fill": false,
-        "id": 56,
+        "id": 57,
         "widget": {
           "type": "sheet"
         }
       },
       "op": "insert",
-      "parent": 20
+      "parent": 21
     }
   ]
 }

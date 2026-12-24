@@ -15,11 +15,6 @@ pub fn teas(model: &Model) -> Navigation<Event> {
     if let Some(problem) = &model.problem {
         content = content.child(Text::new(problem).caption());
     }
-    content = content.child(TextField::new(
-        "Search by name or country",
-        &filter.text,
-        Event::Searched,
-    ));
     if let Some(chosen) = filter.summary() {
         content = content.child(
             Row::new()
@@ -35,6 +30,7 @@ pub fn teas(model: &Model) -> Navigation<Event> {
     };
 
     let mut screen = Screen::new("Teas", content)
+        .search("Name or country", &filter.text, Event::Searched)
         .toolbar(Button::new("Filter", Event::FilterPressed).icon(IconName::Settings));
     if model.is_filtering {
         screen = screen.sheet(filter_sheet(filter, teas.len()), Event::FilterClosed);

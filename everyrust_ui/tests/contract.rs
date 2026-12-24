@@ -126,6 +126,7 @@ impl App for Gallery {
                 IconName::List,
                 Navigation::new(
                     Screen::new("Items", list)
+                        .search("Find", if model.changed { "b" } else { "" }, |_| Change)
                         .toolbar(Button::new("Add", Change).icon(IconName::Add)),
                     |_| Change,
                 )

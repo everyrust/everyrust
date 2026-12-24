@@ -71,6 +71,11 @@ pub enum Widget {
     },
     /// The actions of the [`Widget::Screen`] that contains it.
     Toolbar,
+    /// The search bar of the [`Widget::Screen`] that contains it.
+    Search {
+        label: String,
+        value: String,
+    },
     Image {
         source: ImageSource,
         label: String,
@@ -1289,6 +1294,7 @@ impl<Event> From<Tabs<Event>> for Node<Event> {
 pub struct Screen<Event> {
     title: String,
     toolbar: Vec<Node<Event>>,
+    search: Option<Node<Event>>,
     content: Node<Event>,
     sheet: Option<Node<Event>>,
     alert: Option<Node<Event>>,
@@ -1299,6 +1305,7 @@ impl<Event> Screen<Event> {
         Self {
             title: title.into(),
             toolbar: Vec::new(),
+            search: None,
             content: content.into(),
             sheet: None,
             alert: None,
@@ -1311,6 +1318,40 @@ impl<Event> Screen<Event> {
         Event: Clone + Send + Sync + 'static,
     {
         self.toolbar.push(button.into());
+        self
+    }
+
+    /// Add a search bar that always shows `text`. `on_change` receives the whole new text
+    /// on every edit, and an empty one when the user clears it. The app decides what to
+    /// show for it.
+    ///
+    /// `label` says what the user can search for, until there is a text. The platform
+    /// decides where the bar is.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { Searched(String) }
+    /// # let (text, results) = ("mint", Text::new("Garden mint"));
+    /// # let screen =
+    /// Screen::new("Teas", results).search("Name or country", text, Event::Searched)
+    /// # ;
+    /// ```
+    #[must_use]
+    pub fn search(
+        mut self,
+        label: impl Into<String>,
+        text: impl Into<String>,
+        on_change: impl Fn(String) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let mut search = Node::new(Widget::Search {
+            label: label.into(),
+            value: text.into(),
+        });
+        search.handler = Some(Handler::Field {
+            change: Box::new(on_change),
+            choose: None,
+        });
+        self.search = Some(search);
         self
     }
 
@@ -1347,6 +1388,7 @@ impl<Event> From<Screen<Event>> for Node<Event> {
             title: screen.title,
         });
         node.children.push(screen.content);
+        node.children.extend(screen.search);
         if !screen.toolbar.is_empty() {
             let mut toolbar = Self::new(Widget::Toolbar);
             toolbar.children = screen.toolbar;
