@@ -109,6 +109,9 @@ class EngineTest {
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
         assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Tab("Icons", IconName.Settings, 0)))
+        assertTrue(has(Widget.Icon(IconName.Cart, "Cart")))
+        assertTrue(has(Widget.Icon(IconName.Filter, "Filter")))
         assertTrue(has(Widget.Stepper("Guests", 2, 1, 8, false)))
         assertTrue(has(Widget.Stepper("Packs", 1, 1, 9, true)))
         assertTrue(has(Widget.Section("Delivery", true)))
@@ -118,6 +121,7 @@ class EngineTest {
 
         engine.send(engine.root!!, Action.Press)
 
+        assertTrue(has(Widget.Tab("Icons", IconName.Settings, 3)))
         assertTrue(has(Widget.Search("Find", "b")))
         assertTrue(has(Widget.Toggle("Gift", true)))
         assertTrue(has(Widget.Checkbox("Agree", true)))

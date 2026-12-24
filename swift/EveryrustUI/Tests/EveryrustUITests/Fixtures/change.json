@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 62,
+            "id": 64,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 63,
+            "id": 65,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 61,
+        "id": 63,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 61,
+      "before": 63,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -245,7 +245,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 68,
+            "id": 70,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -256,7 +256,7 @@
           }
         ],
         "fill": false,
-        "id": 67,
+        "id": 69,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -268,7 +268,7 @@
       "parent": 21
     },
     {
-      "before": 67,
+      "before": 69,
       "node": {
         "children": [
           {
@@ -276,7 +276,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 66,
+                "id": 68,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -285,7 +285,7 @@
               }
             ],
             "fill": false,
-            "id": 65,
+            "id": 67,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -293,13 +293,24 @@
           }
         ],
         "fill": false,
-        "id": 64,
+        "id": 66,
         "widget": {
           "type": "sheet"
         }
       },
       "op": "insert",
       "parent": 21
+    },
+    {
+      "fill": false,
+      "id": 57,
+      "op": "update",
+      "widget": {
+        "badge": 3,
+        "icon": "settings",
+        "title": "Icons",
+        "type": "tab"
+      }
     }
   ]
 }

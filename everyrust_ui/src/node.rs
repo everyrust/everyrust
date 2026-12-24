@@ -65,6 +65,8 @@ pub enum Widget {
     Tab {
         title: String,
         icon: IconName,
+        /// How many things wait there. Not shown if it is 0.
+        badge: u32,
     },
     /// Children are [`Widget::Screen`]s, from the root to the visible one.
     Navigation,
@@ -303,12 +305,14 @@ pub enum Align {
 #[non_exhaustive]
 pub enum IconName {
     Add,
+    Cart,
     /// Hides what [`IconName::Expand`] shows.
     Collapse,
     Delete,
     Edit,
     /// Shows more below it.
     Expand,
+    Filter,
     List,
     Note,
     Search,
@@ -1413,9 +1417,31 @@ impl<Event> Tabs<Event> {
         let mut tab = Node::new(Widget::Tab {
             title: title.into(),
             icon,
+            badge: 0,
         });
         tab.children.push(content.into());
         self.tabs.push(tab);
+        self
+    }
+
+    /// Shows a number on the tab that was added last, such as how many things are in a
+    /// cart. Nothing is shown for 0.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { TabSelected(usize) }
+    /// # let tabs: Node<Event> =
+    /// Tabs::new(0, Event::TabSelected)
+    ///     .tab("Shop", IconName::List, Text::new("Teas"))
+    ///     .tab("Cart", IconName::Cart, Text::new("3 packs"))
+    ///     .badge(3)
+    /// # .into();
+    /// ```
+    #[must_use]
+    pub fn badge(mut self, count: u32) -> Self {
+        if let Some(Widget::Tab { badge, .. }) = self.tabs.last_mut().map(|tab| &mut tab.widget) {
+            *badge = count;
+        }
         self
     }
 }

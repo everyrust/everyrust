@@ -67,7 +67,7 @@ internal sealed interface Widget {
 
     @Serializable
     @SerialName("tab")
-    data class Tab(val title: String, val icon: IconName) : Widget
+    data class Tab(val title: String, val icon: IconName, val badge: Int) : Widget
 
     @Serializable @SerialName("navigation") data object Navigation : Widget
 
@@ -197,10 +197,12 @@ internal enum class Align {
 @Serializable
 internal enum class IconName {
     @SerialName("add") Add,
+    @SerialName("cart") Cart,
     @SerialName("collapse") Collapse,
     @SerialName("delete") Delete,
     @SerialName("edit") Edit,
     @SerialName("expand") Expand,
+    @SerialName("filter") Filter,
     @SerialName("list") List,
     @SerialName("note") Note,
     @SerialName("search") Search,

@@ -162,8 +162,11 @@ impl App for Gallery {
                 IconName::Settings,
                 Row::new()
                     .child(Icon::new(IconName::Delete, "Bin"))
-                    .child(Icon::new(IconName::Search, "Find")),
+                    .child(Icon::new(IconName::Search, "Find"))
+                    .child(Icon::new(IconName::Cart, "Cart"))
+                    .child(Icon::new(IconName::Filter, "Filter")),
             )
+            .badge(if model.changed { 3 } else { 0 })
             .into()
     }
 }

@@ -948,6 +948,7 @@ summary.er-input::-webkit-details-marker {
 }
 
 .er-tab {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -960,6 +961,22 @@ summary.er-input::-webkit-details-marker {
 .er-tab[aria-current] {
   color: var(--er-accent);
   font-weight: 600;
+}
+
+.er-badge {
+  position: absolute;
+  inset-block-start: 0.125rem;
+  /* On the corner of the icon, which is in the middle. */
+  inset-inline-start: calc(50% + 0.375rem);
+  min-width: 1.125rem;
+  padding-inline: 0.3125rem;
+  border-radius: 0.5625rem;
+  background: var(--er-danger);
+  color: light-dark(#fff, #601410);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  text-align: center;
 }
 
 @media (min-width: 48rem) {
@@ -985,6 +1002,11 @@ summary.er-input::-webkit-details-marker {
 
   .er-tab[aria-current] {
     background: var(--er-hover);
+  }
+
+  .er-badge {
+    position: static;
+    margin-inline-start: auto;
   }
 
   .er-panels {

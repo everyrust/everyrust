@@ -964,7 +964,7 @@ impl Dom {
             let mut count = 0;
             for (index, panel) in children(&part(&view.element, "er-panels")).enumerate() {
                 set_hidden(&panel, index != selected);
-                let Some(Widget::Tab { title, icon }) =
+                let Some(Widget::Tab { title, icon, badge }) =
                     self::id(&panel).map(|id| &self.view(id).widget)
                 else {
                     continue;
@@ -977,8 +977,21 @@ impl Dom {
                     button
                 });
                 count += 1;
-                if button.text_content().as_deref() != Some(title) {
+                let badge = match badge {
+                    0 => String::new(),
+                    1..=999 => badge.to_string(),
+                    _ => "999+".into(),
+                };
+                if button.text_content() != Some(format!("{title}{badge}")) {
                     self.paint_label(&button, title, Some(*icon));
+                    if badge.is_empty() {
+                        let _ = button.remove_attribute("aria-label");
+                    } else {
+                        set(&button, "aria-label", &format!("{title}, {badge}"));
+                        let mark = self.create("span", "er-badge");
+                        mark.set_text_content(Some(&badge));
+                        append(&button, &mark);
+                    }
                 }
                 set(&button, "data-tab", &index.to_string());
                 if index == selected {
@@ -1198,10 +1211,12 @@ const CLOSE: &str = "M6 6l12 12M18 6L6 18";
 const fn icon(name: IconName) -> &'static str {
     match name {
         IconName::Add => "M12 5v14M5 12h14",
+        IconName::Cart => "M3 4h2l2.5 11h10l2-8H6M9 19h.01M16 19h.01",
         IconName::Collapse => "M6 15l6-6 6 6",
         IconName::Delete => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
         IconName::Edit => "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
         IconName::Expand => "M6 9l6 6 6-6",
+        IconName::Filter => "M4 7h16M7 12h10M10 17h4",
         IconName::List => "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
         IconName::Note => "M5 4h14v16H5zM9 9h6M9 13h6",
         IconName::Search => "M11 5a6 6 0 100 12 6 6 0 000-12zM15.5 15.5L20 20",

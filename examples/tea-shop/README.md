@@ -49,7 +49,7 @@ important is first.
 1. **No date or time.** An app can't ask for today's date, so orders have only a number.
 2. **No short message** that goes away. "Order again" has to open the cart to show that it
    did something.
-3. **Few icons.** There is none for a cart or a filter, so these have a plus and a gear.
+3. **Few icons,** and an app can't bring its own.
 4. **No button with only an icon,** outside a toolbar, such as a star next to the name of
    a tea.
 5. **A card that can be pressed looks like any other,** and it can't have a button in it,
@@ -59,11 +59,10 @@ important is first.
    one row, so the filter is in a sheet on a tablet too.
 8. **All rows of a list have the same buttons.** "Order again" is also on orders that are
    too old for it, which then say so.
-9. **No badge on a tab.** The count is in its title: "Cart (2)".
-10. **No format for money and dates** of the user's country, and no translations.
-11. **The web server for development always uses port 8080,** so two apps can't run at the
+9. **No format for money and dates** of the user's country, and no translations.
+10. **The web server for development always uses port 8080,** so two apps can't run at the
     same time.
-12. **A field can't take the focus** from the app, and the return key doesn't go to the
+11. **A field can't take the focus** from the app, and the return key doesn't go to the
     next field. There is no field for passwords.
 
 Real orders also need payment, sign-in and secure storage.

@@ -138,6 +138,9 @@ struct EngineTests {
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
         #expect(has(.cell(columns: 2)))
+        #expect(has(.tab(title: "Icons", icon: .settings, badge: 0)))
+        #expect(has(.icon(name: .cart, label: "Cart")))
+        #expect(has(.icon(name: .filter, label: "Filter")))
         #expect(has(.section(title: "Delivery", open: true)))
         #expect(has(.section(title: "Returns", open: false)))
         #expect(has(.search(label: "Find", value: "")))
@@ -146,6 +149,7 @@ struct EngineTests {
         engine.send(engine.root!, .press)
 
         #expect(has(.search(label: "Find", value: "b")))
+        #expect(has(.tab(title: "Icons", icon: .settings, badge: 3)))
         #expect(has(.toggle(label: "Gift", on: true)))
         #expect(has(.checkbox(label: "Agree", on: true)))
         #expect(

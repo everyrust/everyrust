@@ -12,14 +12,10 @@ use crate::{Event, Model};
 
 pub fn all(model: &Model) -> Node<Event> {
     let count = model.saved.as_ref().map_or(0, |saved| saved.cart.count());
-    let cart = if count == 0 {
-        "Cart".into()
-    } else {
-        format!("Cart ({count})")
-    };
     Tabs::new(model.tab, Event::TabSelected)
         .tab("Teas", IconName::List, teas::teas(model))
-        .tab(cart, IconName::Add, cart::cart(model))
+        .tab("Cart", IconName::Cart, cart::cart(model))
+        .badge(count)
         .tab("Orders", IconName::Note, orders::orders(model))
         .into()
 }

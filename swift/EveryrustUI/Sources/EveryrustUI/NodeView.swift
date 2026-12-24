@@ -847,10 +847,12 @@ private struct TabsNodeView: View {
                 })
         ) {
             ForEach(Array(node.children.enumerated()), id: \.element.id) { index, tab in
-                if case .tab(let title, let icon) = tab.widget {
+                if case .tab(let title, let icon, let badge) = tab.widget {
                     Tab(title, systemImage: icon.symbol, value: index) {
                         ChildrenView(node: tab)
                     }
+                    // The platform shows nothing for 0.
+                    .badge(badge)
                 }
             }
         }
@@ -1148,10 +1150,12 @@ extension Widget.IconName {
     var symbol: String {
         switch self {
         case .add: "plus"
+        case .cart: "cart"
         case .collapse: "chevron.up"
         case .delete: "trash"
         case .edit: "pencil"
         case .expand: "chevron.down"
+        case .filter: "line.3.horizontal.decrease"
         case .list: "list.bullet"
         case .note: "note.text"
         case .search: "magnifyingglass"

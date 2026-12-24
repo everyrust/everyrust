@@ -205,6 +205,18 @@ Event::TownChosen(index) => model.town = towns(&model.town)[index].clone(),
 - Give a short list. All of it is sent after each letter.
 - On iOS, the field has to be in a `Screen`, and not in a row of a `List`.
 
+## Tabs
+
+```rust
+Tabs::new(model.tab, Event::TabSelected)
+    .tab("Teas", IconName::List, teas(model))
+    .tab("Cart", IconName::Cart, cart(model))
+    .badge(model.cart.count())
+```
+
+- **`badge`** is a number on the tab before it, for things that wait there. Nothing is shown
+  for 0. It is the badge of the platform, and a screen reader says it with the title.
+
 ## Search
 
 ```rust

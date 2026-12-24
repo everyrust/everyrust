@@ -608,6 +608,7 @@
             "fill": false,
             "id": 2,
             "widget": {
+              "badge": 0,
               "icon": "list",
               "title": "List",
               "type": "tab"
@@ -636,6 +637,26 @@
                       "name": "search",
                       "type": "icon"
                     }
+                  },
+                  {
+                    "children": [],
+                    "fill": false,
+                    "id": 61,
+                    "widget": {
+                      "label": "Cart",
+                      "name": "cart",
+                      "type": "icon"
+                    }
+                  },
+                  {
+                    "children": [],
+                    "fill": false,
+                    "id": 62,
+                    "widget": {
+                      "label": "Filter",
+                      "name": "filter",
+                      "type": "icon"
+                    }
                   }
                 ],
                 "fill": false,
@@ -650,6 +671,7 @@
             "fill": false,
             "id": 57,
             "widget": {
+              "badge": 0,
               "icon": "settings",
               "title": "Icons",
               "type": "tab"

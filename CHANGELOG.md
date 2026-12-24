@@ -12,6 +12,8 @@
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
+- Added `Tabs::badge` for a number on a tab, and the icons `Cart` and `Filter`, to
+  `everyrust_ui`. In JSON, a tab now has `badge`.
 - Added `Stepper` to `everyrust_ui`, for a small number with buttons: `Stepper` on iOS, icon
   buttons on Android and a number field in a browser.
 - Added `Accordion` to `everyrust_ui`: `DisclosureGroup` on iOS, list items on Android and

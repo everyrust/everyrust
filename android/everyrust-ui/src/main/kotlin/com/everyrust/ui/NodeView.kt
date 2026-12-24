@@ -52,8 +52,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -944,6 +947,7 @@ private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
             NavigationBar {
                 node.children.forEachIndexed { index, tab ->
                     val widget = tab.widget as? Widget.Tab ?: return@forEachIndexed
+                    val badge = if (widget.badge > 999) "999+" else "${widget.badge}"
                     NavigationBarItem(
                         selected = index == selected,
                         onClick = {
@@ -952,8 +956,20 @@ private fun TabsView(node: UiNode, selected: Int, modifier: Modifier) {
                                 engine.send(node, Action.Select(index))
                             }
                         },
-                        icon = { Icon(widget.icon.vector(), null) },
-                        label = { Text(widget.title) },
+                        icon = {
+                            BadgedBox({ if (widget.badge > 0) Badge { Text(badge) } }) {
+                                Icon(widget.icon.vector(), null)
+                            }
+                        },
+                        label = {
+                            // A screen reader gets nothing from the icon if there is a label.
+                            val spoken =
+                                if (widget.badge > 0) "${widget.title}, $badge" else widget.title
+                            Text(
+                                widget.title,
+                                Modifier.semantics { contentDescription = spoken },
+                            )
+                        },
                     )
                 }
             }
@@ -1260,10 +1276,12 @@ private val Align.vertical: Alignment.Vertical
 private fun IconName.vector(): ImageVector =
     when (this) {
         IconName.Add -> Icons.Default.Add
+        IconName.Cart -> Icons.Default.ShoppingCart
         IconName.Collapse -> Icons.Default.KeyboardArrowUp
         IconName.Delete -> Icons.Default.Delete
         IconName.Edit -> Icons.Default.Edit
         IconName.Expand -> Icons.Default.KeyboardArrowDown
+        IconName.Filter -> ImageVector.vectorResource(R.drawable.everyrust_filter)
         IconName.List -> Icons.AutoMirrored.Default.List
         IconName.Note -> ImageVector.vectorResource(R.drawable.everyrust_note)
         IconName.Search -> Icons.Default.Search

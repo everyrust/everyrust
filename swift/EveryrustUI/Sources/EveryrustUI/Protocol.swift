@@ -14,7 +14,7 @@ enum Widget: Equatable {
     case column(gap: Gap, align: Align)
     case list(deletable: Bool, actions: [RowAction])
     case tabs(selected: Int)
-    case tab(title: String, icon: IconName)
+    case tab(title: String, icon: IconName, badge: Int)
     case navigation
     case screen(title: String)
     case toolbar
@@ -80,14 +80,14 @@ enum Widget: Equatable {
     enum Align: String, Decodable { case start, center, end }
     enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
     enum IconName: String, Decodable { 
-        case add, collapse, delete, edit, expand, list, note, search, settings, star
+        case add, cart, collapse, delete, edit, expand, filter, list, note, search, settings, star
     }
 }
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
-        case gap, align, source, size, on, message, close, press, columns, actions, open
+        case gap, align, source, size, on, message, close, press, columns, actions, open, badge
     }
 
     init(from decoder: any Decoder) throws {
@@ -125,7 +125,8 @@ extension Widget: Decodable {
         case "tab":
             self = try .tab(
                 title: c.decode(String.self, forKey: .title),
-                icon: c.decode(IconName.self, forKey: .icon))
+                icon: c.decode(IconName.self, forKey: .icon),
+                badge: c.decode(Int.self, forKey: .badge))
         case "navigation": self = .navigation
         case "screen": self = try .screen(title: c.decode(String.self, forKey: .title))
         case "toolbar": self = .toolbar
