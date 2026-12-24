@@ -157,7 +157,8 @@ where
         let node = self.tree.find_mut(id).ok_or(UiError::UnknownNode(id))?;
 
         let event = match (&node.handler, action) {
-            (Some(Handler::Press(event)), Action::Press) => event(),
+            (Some(Handler::Press(event)), Action::Press)
+            | (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Change(event)), Action::Change { text }) => {
                 // The native field already shows this text. Record that, so that
                 // an app that keeps another value gets a patch to correct it.
@@ -178,7 +179,6 @@ where
                 }
                 event(on)
             }
-            (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),
             (Some(Handler::Delete(event)), Action::Delete { row }) => {
                 let key = node
@@ -235,8 +235,7 @@ mod tests {
                 .child(TextField::new("Name", model, Event::Typed))
                 .child(Button::new("Clear", Event::Clear))
                 .child(
-                    List::new(model.chars(), char::to_string, |c| Text::new(c))
-                        .on_delete(Event::Delete),
+                    List::new(model.chars(), char::to_string, Text::new).on_delete(Event::Delete),
                 )
                 .child(
                     Tabs::new(0, |_| Event::Tab)
