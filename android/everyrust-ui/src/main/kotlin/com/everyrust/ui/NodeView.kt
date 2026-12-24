@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -64,6 +65,7 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -123,6 +125,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
@@ -132,6 +135,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -211,6 +215,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Image -> ImageView(widget, modifier)
         is Widget.Toggle -> ToggleView(node, widget, modifier)
         is Widget.Checkbox -> CheckboxView(node, widget, modifier)
+        is Widget.Stepper -> StepperView(node, widget, modifier)
         is Widget.Select -> SelectView(node, widget, modifier)
         is Widget.MultiSelect -> MultiSelectView(node, widget, modifier)
         is Widget.Card -> CardView(node, widget, modifier)
@@ -439,6 +444,46 @@ private fun CheckboxView(node: UiNode, widget: Widget.Checkbox, modifier: Modifi
     ) {
         Checkbox(widget.on, onCheckedChange = null)
         Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Material has no stepper, so this is made of its icon buttons. */
+@Composable
+private fun StepperView(node: UiNode, widget: Widget.Stepper, modifier: Modifier) {
+    val engine = LocalEngine.current
+    val change = { value: Int ->
+        // Rust assumes that the control shows this until it says otherwise.
+        node.widget = widget.copy(value = value)
+        engine.send(node, Action.Step(value))
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!widget.compact) {
+            Text(widget.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        }
+        FilledTonalIconButton(
+            { change((widget.value - 1).coerceIn(widget.min, widget.max)) },
+            enabled = widget.value > widget.min,
+        ) {
+            Icon(
+                ImageVector.vectorResource(R.drawable.everyrust_remove),
+                stringResource(R.string.everyrust_less, widget.label),
+            )
+        }
+        Text(
+            widget.value.toString(),
+            Modifier.widthIn(min = 40.dp).semantics {
+                contentDescription = "${widget.label}: ${widget.value}"
+                liveRegion = LiveRegionMode.Polite
+            },
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        FilledTonalIconButton(
+            { change((widget.value + 1).coerceIn(widget.min, widget.max)) },
+            enabled = widget.value < widget.max,
+        ) {
+            Icon(Icons.Default.Add, stringResource(R.string.everyrust_more, widget.label))
+        }
     }
 }
 

@@ -145,6 +145,8 @@ struct NodeView: View {
                 #else
                     .toggleStyle(CheckboxStyle())
                 #endif
+        case .stepper(let stepper):
+            StepperNodeView(node: node, stepper: stepper)
         case .select(let select):
             SelectNodeView(node: node, select: select)
         case .multiSelect(let select):
@@ -552,6 +554,54 @@ private struct MultiSelectNodeView: View {
             if isOn { shown.selected = (shown.selected + [index]).sorted() }
             node.widget = .multiSelect(shown)
             engine.send(node, .select(index: index))
+        }
+    }
+}
+
+/// The platform's stepper does not show its number, so it is next to it.
+private struct StepperNodeView: View {
+    let node: UINode
+    let stepper: Widget.Stepper
+    @Environment(Engine.self) private var engine
+
+    var body: some View {
+        Group {
+            if stepper.compact {
+                HStack(spacing: 12) {
+                    number
+                    Stepper(stepper.label, value: value, in: stepper.min...stepper.max)
+                        .labelsHidden()
+                }
+                .fixedSize()
+            } else {
+                Stepper(value: value, in: stepper.min...stepper.max) {
+                    HStack {
+                        Text(stepper.label).frame(maxWidth: .infinity, alignment: .leading)
+                        number
+                    }
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private var number: some View {
+        Text(stepper.value, format: .number.grouping(.never))
+            .monospacedDigit()
+            // The stepper says it.
+            .accessibilityHidden(true)
+    }
+
+    private var value: Binding<Int> {
+        Binding {
+            stepper.value
+        } set: { value in
+            guard value != stepper.value else { return }
+            // Rust assumes that the control shows this until it says otherwise.
+            var changed = stepper
+            changed.value = value
+            node.widget = .stepper(changed)
+            engine.send(node, .step(value: value))
         }
     }
 }

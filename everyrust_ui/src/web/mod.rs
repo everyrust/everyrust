@@ -65,6 +65,13 @@ where
         let runner = Rc::clone(self);
         listen("input", move |event| runner.typed(&event));
         let runner = Rc::clone(self);
+        listen("change", move |event| {
+            // The user leaves the field, so what is in it has to be a number.
+            if let Some(field) = target(&event).filter(is_number) {
+                runner.step_to(&field, number_in(&field));
+            }
+        });
+        let runner = Rc::clone(self);
         listen("keydown", move |event| {
             // Filling in a form sends events with this name that have no key.
             if let (Some(event), Some(target)) = (event.dyn_ref::<KeyboardEvent>(), target(&event))
@@ -166,6 +173,12 @@ where
             }
         } else if button.matches(".er-clear").is_ok_and(|yes| yes) {
             self.clear(&button);
+        } else if button.matches(".er-step").is_ok_and(|yes| yes) {
+            let is_more = button.matches(".er-more").is_ok_and(|yes| yes);
+            if let Some(id) = dom::owner(&button) {
+                let value = self.dom.borrow().step(id, if is_more { 1 } else { -1 });
+                self.step_to(&button, value);
+            }
         } else if button.matches(".er-row-button").is_ok_and(|yes| yes) {
             self.row_button(&button);
         } else if let Some(index) = button
@@ -183,6 +196,15 @@ where
             }
         } else if let Some(id) = dom::id(&button) {
             self.send(id, Action::Press);
+        }
+    }
+
+    /// Change the number that `part` belongs to, if the new one is possible.
+    fn step_to(self: &Rc<Self>, part: &Element, value: Option<i32>) {
+        let Some(id) = dom::owner(part) else { return };
+        let is_new = self.dom.borrow_mut().set_number(id, value);
+        if let (true, Some(value)) = (is_new, value) {
+            self.send(id, Action::Step { value });
         }
     }
 
@@ -243,6 +265,14 @@ where
                     let on = switch.checked();
                     self.send(id, Action::Toggle { on });
                 }
+            }
+            return;
+        }
+        if is_number(&field) {
+            // While the user writes, the field can be empty or have half of a number.
+            let value = number_in(&field);
+            if dom::owner(&field).is_some_and(|id| self.dom.borrow().allows(id, value)) {
+                self.step_to(&field, value);
             }
             return;
         }
@@ -324,6 +354,15 @@ where
         let depth = self.dom.borrow().screens_above_root();
         self.history.go_to(depth.map_or(0, |(_, depth)| depth));
     }
+}
+
+fn is_number(field: &Element) -> bool {
+    field.matches(".er-number").is_ok_and(|yes| yes)
+}
+
+fn number_in(field: &Element) -> Option<i32> {
+    let input = field.dyn_ref::<HtmlInputElement>()?;
+    input.value().parse().ok()
 }
 
 fn target(event: &Event) -> Option<Element> {

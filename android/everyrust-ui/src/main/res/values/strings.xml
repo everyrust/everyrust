@@ -2,4 +2,6 @@
     <string name="everyrust_back">Back</string>
     <string name="everyrust_clear_search">Clear search</string>
     <string name="everyrust_delete">Delete</string>
+    <string name="everyrust_less">%1$s: one less</string>
+    <string name="everyrust_more">%1$s: one more</string>
 </resources>

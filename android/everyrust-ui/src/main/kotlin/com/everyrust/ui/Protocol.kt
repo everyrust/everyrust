@@ -92,6 +92,17 @@ internal sealed interface Widget {
     data class Checkbox(val label: String, val on: Boolean) : Widget
 
     @Serializable
+    @SerialName("stepper")
+    data class Stepper(
+        val label: String,
+        val value: Int,
+        val min: Int,
+        val max: Int,
+        /** The label is only for assistive technology. */
+        val compact: Boolean,
+    ) : Widget
+
+    @Serializable
     @SerialName("select")
     data class Select(
         val label: String,
@@ -346,6 +357,8 @@ internal sealed interface Action {
     @Serializable @SerialName("resize") data class Resize(val width: Int) : Action
 
     @Serializable @SerialName("toggle") data class Toggle(val on: Boolean) : Action
+
+    @Serializable @SerialName("step") data class Step(val value: Int) : Action
 
     @Serializable @SerialName("close") data object Close : Action
 }

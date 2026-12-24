@@ -70,7 +70,7 @@ pub use ffi::Host;
 pub use node::{
     Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, FieldKind, Gap, Grid,
     Icon, IconName, Image, ImageSize, ImageSource, List, MultiSelect, Navigation, Node, Row,
-    RowAction, Screen, Select, Tabs, Text, TextField, TextStyle, Toggle, View, Widget,
+    RowAction, Screen, Select, Stepper, Tabs, Text, TextField, TextStyle, Toggle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 pub use theme::{Color, Corners, Theme};
@@ -94,6 +94,7 @@ pub mod prelude {
     pub use crate::{
         Accordion, Alert, Align, Button, Card, Checkbox, Color, Column, Corners, FieldKind, Gap,
         Grid, Http, Icon, IconName, Image, List, MultiSelect, Navigation, Node, Row, Screen,
-        Select, Storage, Tabs, Text, TextField, Theme, Toggle, UiEffect, UiRuntime, View, Width,
+        Select, Stepper, Storage, Tabs, Text, TextField, Theme, Toggle, UiEffect, UiRuntime, View,
+        Width,
     };
 }

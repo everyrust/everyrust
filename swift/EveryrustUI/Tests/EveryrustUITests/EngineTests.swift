@@ -112,6 +112,9 @@ struct EngineTests {
         #expect(has(.toggle(label: "Gift", on: false)))
         #expect(has(.checkbox(label: "Agree", on: false)))
         #expect(
+            has(.stepper(.init(label: "Guests", value: 2, min: 1, max: 8, compact: false))))
+        #expect(has(.stepper(.init(label: "Packs", value: 1, min: 1, max: 9, compact: true))))
+        #expect(
             has(
                 .select(
                     .init(
@@ -185,7 +188,7 @@ struct EngineTests {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
             .rowAction(row: 9, index: 1),
-            .resize(width: 834), .toggle(on: true), .close,
+            .resize(width: 834), .toggle(on: true), .step(value: 3), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray

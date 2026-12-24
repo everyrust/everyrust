@@ -440,6 +440,23 @@ impl Dom {
                 append(&label, &self.create("span", "er-toggle-label"));
                 label
             }
+            Widget::Stepper { .. } => {
+                let stepper = self.create("div", "er-stepper");
+                append(&stepper, &self.create("span", "er-toggle-label"));
+                let less = self.icon_button("er-step er-less", "Less", LESS);
+                let input = self.create("input", "er-number");
+                set(&input, "type", "number");
+                set(&input, "inputmode", "numeric");
+                let more = self.icon_button("er-step er-more", "More", icon(IconName::Add));
+                for button in [&less, &more] {
+                    // The arrow keys do the same in the field.
+                    set(button, "tabindex", "-1");
+                }
+                for part in [&less, &input, &more] {
+                    append(&stepper, part);
+                }
+                stepper
+            }
             Widget::Card { .. } => {
                 let card = self.create("div", "er-card");
                 // Above the content, because a button can't have every kind of content.
@@ -668,6 +685,35 @@ impl Dom {
                     .unchecked_ref::<HtmlInputElement>()
                     .set_checked(*on);
             }
+            Widget::Stepper {
+                label,
+                value,
+                min,
+                max,
+                compact,
+            } => {
+                let text = part(element, "er-toggle-label");
+                text.set_text_content(Some(label));
+                set_hidden(&text, *compact);
+                let input = part(element, "er-number");
+                set(&input, "aria-label", label);
+                set(&input, "min", &min.to_string());
+                set(&input, "max", &max.to_string());
+                let input = input.unchecked_ref::<HtmlInputElement>();
+                // Not if it is only written in another way, such as "05".
+                if input.value().parse() != Ok(*value) {
+                    input.set_value(&value.to_string());
+                }
+                for (class, is_last) in [
+                    ("er-step er-less", value <= min),
+                    ("er-step er-more", value >= max),
+                ] {
+                    let button = part(element, class);
+                    button
+                        .toggle_attribute_with_force("disabled", is_last)
+                        .expect("the name is valid");
+                }
+            }
             Widget::Select {
                 label,
                 options,
@@ -847,6 +893,46 @@ impl Dom {
             Some(Widget::Section { open, .. }) => std::mem::replace(open, now) != now,
             _ => false,
         }
+    }
+
+    /// The number that is one less or one more than what is shown.
+    pub fn step(&self, stepper: NodeId, by: i32) -> Option<i32> {
+        match &self.views.get(&stepper)?.widget {
+            Widget::Stepper {
+                value, min, max, ..
+            } => Some(value.saturating_add(by).clamp(*min, *max)),
+            _ => None,
+        }
+    }
+
+    /// Whether the user can choose this number.
+    pub fn allows(&self, stepper: NodeId, number: Option<i32>) -> bool {
+        let widget = self.views.get(&stepper).map(|view| &view.widget);
+        matches!(
+            (widget, number),
+            (Some(Widget::Stepper { min, max, .. }), Some(number))
+                if (*min..=*max).contains(&number)
+        )
+    }
+
+    /// Show the number, or what it was if `now` is not possible. Returns whether it is new.
+    pub fn set_number(&mut self, stepper: NodeId, now: Option<i32>) -> bool {
+        let Some(view) = self.views.get_mut(&stepper) else {
+            return false;
+        };
+        let mut is_new = false;
+        if let Widget::Stepper {
+            value, min, max, ..
+        } = &mut view.widget
+        {
+            if let Some(now) = now.filter(|now| (*min..=*max).contains(now)) {
+                // Rust assumes that the field shows this until it says otherwise.
+                is_new = std::mem::replace(value, now) != now;
+            }
+        }
+        let view = self.view(stepper);
+        self.paint(&view.element, &view.widget, None);
+        is_new
     }
 
     /// Show that an option of a menu for several choices is chosen, or no longer.
@@ -1105,6 +1191,7 @@ fn set_value(field: &Element, value: &str) {
 }
 
 const BACK: &str = "M15 5l-7 7 7 7";
+const LESS: &str = "M5 12h14";
 const CLOSE: &str = "M6 6l12 12M18 6L6 18";
 
 /// The lines of an icon, in a square of 24.

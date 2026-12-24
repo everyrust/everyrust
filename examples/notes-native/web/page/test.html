@@ -281,6 +281,33 @@
           same([box.checked, box.labels[0].textContent], [true, "I like this season"]);
         });
 
+        await test("a number can be changed with buttons and by writing", async () => {
+          const [number] = all(".er-number");
+          const isOff = () => [button("Less").disabled, button("More").disabled];
+          const { Event, InputEvent } = frame.contentWindow;
+          const write = (text) => {
+            number.value = text;
+            number.dispatchEvent(new InputEvent("input", { bubbles: true }));
+          };
+          const leaveIt = () => number.dispatchEvent(new Event("change", { bubbles: true }));
+          same([number.ariaLabel, number.value, isOff()], ["Guests", "0", [true, false]]);
+          await click("More");
+          await click("More");
+          await click("Less");
+          same([number.value, isOff()], ["1", [false, false]]);
+          write("12");
+          same([number.value, isOff()], ["12", [false, true]]);
+          // Too much, and nothing: what was there comes back when the user leaves.
+          for (const text of ["120", ""]) {
+            write(text);
+            same(number.value, text);
+            leaveIt();
+            same(number.value, "12");
+          }
+          await click("Less");
+          same(number.value, "11");
+        });
+
         await test("an accordion has one open section", async () => {
           const sections = all(".er-section");
           const open = () => sections.map((section) => section.open);

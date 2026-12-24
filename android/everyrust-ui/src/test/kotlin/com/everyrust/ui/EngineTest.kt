@@ -109,6 +109,8 @@ class EngineTest {
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
         assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Stepper("Guests", 2, 1, 8, false)))
+        assertTrue(has(Widget.Stepper("Packs", 1, 1, 9, true)))
         assertTrue(has(Widget.Section("Delivery", true)))
         assertTrue(has(Widget.Section("Returns", false)))
         assertTrue(has(Widget.Search("Find", "")))
@@ -155,6 +157,7 @@ class EngineTest {
                 Action.RowAction(9, 1),
                 Action.Resize(834),
                 Action.Toggle(true),
+                Action.Step(3),
                 Action.Close,
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })

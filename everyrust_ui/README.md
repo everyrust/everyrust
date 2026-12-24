@@ -10,8 +10,8 @@ update() → effects → HTTP and storage of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Select`,
-  `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Stepper`,
+  `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
@@ -177,6 +177,18 @@ Column::new()
   chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
 - **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
   something at once, use `Toggle`.
+
+```rust
+Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
+```
+
+- **`Stepper`** is a small number with buttons for one less and one more. It never sends a
+  number outside of its range, and the button at the limit is off. In a browser, the user
+  can also write the number.
+- With **`compact()`** it has no visible label, for a row that already says what it is
+  about. A screen reader still says the label.
+- It is a `Stepper` on iOS and an `<input type="number">` in a browser. Material has none, so
+  it is made of Material's icon buttons on Android.
 
 A field can suggest what to write, in a list that floats below it:
 

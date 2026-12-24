@@ -20,7 +20,7 @@ pub fn cart(model: &Model) -> Screen<Event> {
             |(tea, count)| {
                 Row::new()
                     .child(tea_summary(tea, price(tea.cents * count)).fill())
-                    .child(tea_count(tea, count))
+                    .child(tea_count(tea.name, tea, count).compact())
             },
         )
         .on_delete(Event::TeaRemoved);

@@ -33,6 +33,7 @@ pub enum Event {
     InternetToggled(bool),
     SeasonChosen(usize),
     AgreeChanged(bool),
+    GuestsChanged(i32),
     ColorsChosen(Vec<usize>),
     TownChanged(String),
     TownChosen(usize),
@@ -83,6 +84,7 @@ struct Demo {
     internet: bool,
     season: Option<usize>,
     agrees: bool,
+    guests: i32,
     colors: Vec<usize>,
     town: String,
     section: Option<usize>,
@@ -270,6 +272,7 @@ impl App for Notes {
             Event::InternetToggled(on) => model.demo.internet = on,
             Event::SeasonChosen(season) => model.demo.season = Some(season),
             Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
+            Event::GuestsChanged(guests) => model.demo.guests = guests,
             Event::ColorsChosen(colors) => model.demo.colors = colors,
             Event::TownChanged(town) => model.demo.town = town,
             Event::TownChosen(index) => {
@@ -478,6 +481,12 @@ fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
             "I like this season",
             demo.agrees,
             Event::AgreeChanged,
+        ))
+        .child(Stepper::new(
+            "Guests",
+            demo.guests,
+            0..=12,
+            Event::GuestsChanged,
         ))
         .child(MultiSelect::new(
             "Colors",

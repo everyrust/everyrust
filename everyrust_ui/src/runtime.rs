@@ -44,6 +44,8 @@ pub enum Action {
     RowAction { row: NodeId, index: usize },
     /// The switch is now on or off, or the section is open or closed.
     Toggle { on: bool },
+    /// The number is now `value`.
+    Step { value: i32 },
     /// The user wants to close a sheet or an alert.
     Close,
     /// The window is now this wide. The renderer sends it to the root node, and
@@ -226,6 +228,18 @@ where
                     *shown = on;
                 }
                 event(on)
+            }
+            (Some(Handler::Step(event)), Action::Step { value }) => {
+                match &mut node.widget {
+                    Widget::Stepper {
+                        value: shown,
+                        min,
+                        max,
+                        ..
+                    } if (*min..=*max).contains(&value) => *shown = value,
+                    _ => return Err(UiError::UnsupportedAction(id)),
+                }
+                event(value)
             }
             (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),

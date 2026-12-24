@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::fmt;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -89,6 +90,15 @@ pub enum Widget {
     Checkbox {
         label: String,
         on: bool,
+    },
+    Stepper {
+        label: String,
+        value: i32,
+        min: i32,
+        /// Never less than `min`.
+        max: i32,
+        /// The label is only for assistive technology.
+        compact: bool,
     },
     Select {
         label: String,
@@ -325,6 +335,7 @@ pub(crate) enum Handler<Event> {
         actions: Vec<With<String, Event>>,
     },
     Toggle(With<bool, Event>),
+    Step(With<i32, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
 
@@ -605,6 +616,66 @@ impl<Event> From<Checkbox<Event>> for Node<Event> {
         });
         node.handler = Some(Handler::Toggle(checkbox.on_change));
         node.fill = true;
+        node
+    }
+}
+
+/// A small number, with buttons for one less and one more.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { GuestsChanged(i32) }
+/// # let stepper: Node<Event> =
+/// Stepper::new("Guests", 2, 1..=8, Event::GuestsChanged)
+/// # .into();
+/// ```
+pub struct Stepper<Event> {
+    label: String,
+    value: i32,
+    range: RangeInclusive<i32>,
+    is_compact: bool,
+    on_change: With<i32, Event>,
+}
+
+impl<Event> Stepper<Event> {
+    /// Always shows `value`. `on_change` receives a number in `range`, also if `value`
+    /// is not in it.
+    pub fn new(
+        label: impl Into<String>,
+        value: i32,
+        range: RangeInclusive<i32>,
+        on_change: impl Fn(i32) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            value,
+            range,
+            is_compact: false,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// Without the label, for a place where it is clear what the number is, such as next
+    /// to the name in a row. A screen reader still says the label.
+    #[must_use]
+    pub const fn compact(mut self) -> Self {
+        self.is_compact = true;
+        self
+    }
+}
+
+impl<Event> From<Stepper<Event>> for Node<Event> {
+    fn from(stepper: Stepper<Event>) -> Self {
+        let (min, max) = stepper.range.into_inner();
+        let mut node = Self::new(Widget::Stepper {
+            label: stepper.label,
+            value: stepper.value,
+            min,
+            max: max.max(min),
+            compact: stepper.is_compact,
+        });
+        node.handler = Some(Handler::Step(stepper.on_change));
+        node.fill = !stepper.is_compact;
         node
     }
 }

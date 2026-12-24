@@ -50,8 +50,8 @@ important is first.
 2. **No short message** that goes away. "Order again" has to open the cart to show that it
    did something.
 3. **Few icons.** There is none for a cart or a filter, so these have a plus and a gear.
-4. **No button with only an icon,** outside a toolbar. "−" and "+" are texts, and a screen
-   reader can't say "One more".
+4. **No button with only an icon,** outside a toolbar, such as a star next to the name of
+   a tea.
 5. **A card that can be pressed looks like any other,** and it can't have a button in it,
    such as "Add to cart" below each tea.
 6. **An empty menu for several choices says nothing.** "Kinds" should say "All".

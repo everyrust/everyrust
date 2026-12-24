@@ -250,10 +250,10 @@ impl Cart {
         }
     }
 
-    /// Takes one pack out, but never the last one.
-    pub fn take(&mut self, id: &str) {
+    /// Changes how many packs there are, but never takes out the last one.
+    pub fn set_count(&mut self, id: &str, count: u32) {
         if let Some(line) = self.lines.iter_mut().find(|line| line.tea == id) {
-            line.count = line.count.saturating_sub(1).max(1);
+            line.count = count.clamp(1, MOST);
         }
     }
 

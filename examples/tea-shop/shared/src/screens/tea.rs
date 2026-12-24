@@ -32,11 +32,7 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
         content = match saved.cart.count_of(tea.id) {
             0 => content.child(app_button("Add to cart", Event::TeaAdded(tea.id.into())).fill()),
             count => content
-                .child(
-                    Row::new()
-                        .child(Text::new("In your cart").fill())
-                        .child(tea_count(tea, count)),
-                )
+                .child(tea_count("In your cart", tea, count))
                 .child(app_button("Go to cart", Event::TabSelected(CART)).fill()),
         };
     }

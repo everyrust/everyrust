@@ -93,7 +93,7 @@ pub enum Event {
     TeaClosed,
     SectionChanged(Option<usize>),
     TeaAdded(String),
-    TeaTaken(String),
+    TeaCounted(String, u32),
     TeaRemoved(String),
     EmptyPressed,
     CartEmptied,
@@ -159,7 +159,9 @@ impl App for TeaShop {
             Event::SectionChanged(section) => model.section = section,
             Event::TeaClosed => model.open = None,
             Event::TeaAdded(id) => return change(model, |saved| saved.cart.add(&id, 1)),
-            Event::TeaTaken(id) => return change(model, |saved| saved.cart.take(&id)),
+            Event::TeaCounted(id, count) => {
+                return change(model, |saved| saved.cart.set_count(&id, count));
+            }
             Event::TeaRemoved(id) => return change(model, |saved| saved.cart.remove(&id)),
             Event::EmptyPressed => model.question = Some(Question::EmptyCart),
             Event::CartEmptied => {
@@ -297,8 +299,10 @@ mod tests {
 
     #[test]
     fn one_pack_stays_until_the_tea_is_removed() {
-        let take = || Event::TeaTaken("mint".into());
-        let mut model = shop([add("mint"), add("mint"), take(), take(), take()]);
+        let count = |count| Event::TeaCounted("mint".into(), count);
+        let mut model = shop([add("mint"), count(5)]);
+        assert_eq!(model.saved.as_ref().unwrap().cart.count(), 5);
+        let _ = TeaShop.update(count(0), &mut model);
         assert_eq!(model.saved.as_ref().unwrap().cart.count(), 1);
 
         let _ = TeaShop.update(Event::TeaRemoved("mint".into()), &mut model);

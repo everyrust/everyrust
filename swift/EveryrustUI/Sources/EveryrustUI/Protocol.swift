@@ -22,6 +22,7 @@ enum Widget: Equatable {
     case image(source: String, label: String, size: ImageSize)
     case toggle(label: String, on: Bool)
     case checkbox(label: String, on: Bool)
+    case stepper(Stepper)
     case select(Select)
     case multiSelect(MultiSelect)
     case card(press: String?)
@@ -46,6 +47,15 @@ enum Widget: Equatable {
     struct RowAction: Decodable, Equatable {
         let label: String
         let icon: IconName
+    }
+
+    struct Stepper: Decodable, Equatable {
+        let label: String
+        var value: Int
+        let min: Int
+        let max: Int
+        /// The label is only for assistive technology.
+        let compact: Bool
     }
 
     struct Select: Decodable, Equatable {
@@ -136,6 +146,7 @@ extension Widget: Decodable {
             self = try .checkbox(
                 label: c.decode(String.self, forKey: .label),
                 on: c.decode(Bool.self, forKey: .on))
+        case "stepper": self = try .stepper(Stepper(from: decoder))
         case "select": self = try .select(Select(from: decoder))
         case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
         case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
@@ -328,9 +339,10 @@ struct UIEvent: Encodable {
         case rowAction(row: NodeID, index: Int)
         case resize(width: Int)
         case toggle(on: Bool)
+        case step(value: Int)
         case close
 
-        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on }
+        private enum Keys: String, CodingKey { case type, text, index, depth, row, width, on, value }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
@@ -359,6 +371,9 @@ struct UIEvent: Encodable {
             case .toggle(let on):
                 try c.encode("toggle", forKey: .type)
                 try c.encode(on, forKey: .on)
+            case .step(let value):
+                try c.encode("step", forKey: .type)
+                try c.encode(value, forKey: .value)
             case .close:
                 try c.encode("close", forKey: .type)
             }

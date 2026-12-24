@@ -7,5 +7,6 @@
   { "node": 7, "action": { "type": "rowAction", "row": 9, "index": 1 } },
   { "node": 7, "action": { "type": "resize", "width": 834 } },
   { "node": 7, "action": { "type": "toggle", "on": true } },
+  { "node": 7, "action": { "type": "step", "value": 3 } },
   { "node": 7, "action": { "type": "close" } }
 ]

@@ -100,6 +100,13 @@ impl App for Gallery {
             .child(Image::new(b"GIF", "").small())
             .child(Toggle::new("Gift", model.changed, |_| Change))
             .child(Checkbox::new("Agree", model.changed, |_| Change))
+            .child(Stepper::new(
+                "Guests",
+                if model.changed { 3 } else { 2 },
+                1..=8,
+                |_| Change,
+            ))
+            .child(Stepper::new("Packs", 1, 1..=9, |_| Change).compact())
             .child(
                 Select::new("Size", ["S", "L"], model.changed.then_some(1), |_| Change)
                     .error((!model.changed).then_some("Choose a size")),
@@ -208,6 +215,7 @@ fn events_from_the_renderer_can_be_read() {
             Action::RowAction { row: 9, index: 1 },
             Action::Resize { width: 834 },
             Action::Toggle { on: true },
+            Action::Step { value: 3 },
             Action::Close,
         ]
     );
