@@ -57,6 +57,11 @@ body > .er-screen {
   padding: 0 max(1rem, calc(50% - 22rem)) 2rem;
 }
 
+/* Two parts next to each other need more room than one. */
+.er-screen:has(> .er-body > .er-line, .er-line .er-list) {
+  padding-inline: max(1rem, calc(50% - 36rem));
+}
+
 .er-header {
   position: sticky;
   z-index: 1;
@@ -131,6 +136,16 @@ body > .er-screen {
 
 :is(.er-line, .er-column)[data-align="end"] {
   align-items: flex-end;
+}
+
+/* What is next to a list stays in place while the list scrolls. */
+.er-line:has(.er-list) {
+  align-items: flex-start;
+}
+
+.er-line:has(.er-list) > :not(.er-list, :has(.er-list)) {
+  position: sticky;
+  top: 5rem;
 }
 
 .er-column[data-align="center"] {

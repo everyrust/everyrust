@@ -8,7 +8,7 @@ use everyrust_ui::{
 };
 use serde::{Deserialize, Serialize};
 
-everyrust_ui::export_app!(Notes, Event::Started);
+everyrust_ui::export_app!(Notes, Event::Started, Event::WidthChanged);
 
 #[derive(Default)]
 pub struct Notes;
@@ -16,6 +16,7 @@ pub struct Notes;
 #[derive(Clone, Debug)]
 pub enum Event {
     Started,
+    WidthChanged(Width),
     Loaded(DataResult),
     Saved(DataResult),
     TabSelected(usize),
@@ -46,6 +47,7 @@ struct Saved {
 
 #[derive(Default)]
 pub struct Model {
+    width: Width,
     tab: usize,
     /// `None` until the notes are loaded. They can't be changed before that, so a
     /// save never replaces notes that were not read.
@@ -132,6 +134,7 @@ impl App for Notes {
     fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
         match event {
             Event::Started => return Storage::get(STORAGE_KEY).then_send(Event::Loaded),
+            Event::WidthChanged(width) => model.width = width,
             Event::Loaded(result) => match load(result) {
                 Ok(saved) => model.saved = Some(saved),
                 Err(error) => {
@@ -237,7 +240,28 @@ fn notes(model: &Model) -> Navigation<Event> {
         content = content.child(Text::new(problem).caption());
     }
     let list = List::new(notes, |note| note.id.to_string(), row).on_delete(Event::NoteDeleted);
-    let mut root = Screen::new("Notes", content.child(list));
+    let open = notes.iter().find(|note| Some(note.id) == model.open);
+    let content = if model.width.is_wide() {
+        // The list and the note next to each other.
+        let note = match open {
+            Some(note) => editor(note, &model.idea),
+            None => {
+                let hint = if notes.is_empty() {
+                    ""
+                } else {
+                    "Choose a note"
+                };
+                Column::new()
+                    .align(Align::Center)
+                    .child(Text::new(hint).caption())
+            }
+        };
+        let key = open.map_or_else(String::new, |note| note.id.to_string());
+        content.child(Row::new().gap(Gap::Large).child(list).child(note.key(key)))
+    } else {
+        content.child(list)
+    };
+    let mut root = Screen::new("Notes", content);
     if model.saved.is_some() {
         root = root.toolbar(
             Button::new("Add note", Event::AddPressed)
@@ -247,9 +271,12 @@ fn notes(model: &Model) -> Navigation<Event> {
     }
     let navigation = Navigation::new(root, |_| Event::WentBack);
 
-    match notes.iter().find(|note| Some(note.id) == model.open) {
-        Some(note) => navigation.push(note.id.to_string(), editor(note, &model.idea)),
-        None => navigation,
+    match open {
+        Some(note) if !model.width.is_wide() => navigation.push(
+            note.id.to_string(),
+            Screen::new(title(note), editor(note, &model.idea)),
+        ),
+        _ => navigation,
     }
 }
 
@@ -269,7 +296,7 @@ fn row(note: &Note) -> Button<Event> {
     Button::new(title(note), Event::NoteOpened(note.id)).content(content)
 }
 
-fn editor(note: &Note, idea: &Idea) -> Screen<Event> {
+fn editor(note: &Note, idea: &Idea) -> Column<Event> {
     let words = note.body.split_whitespace().count();
     let status = match idea {
         Idea::Failed(error) => format!("No idea this time: {error}"),
@@ -279,15 +306,12 @@ fn editor(note: &Note, idea: &Idea) -> Screen<Event> {
         Idea::Loading => "Getting an idea…",
         Idea::None | Idea::Failed(_) => "Get an idea",
     };
-    Screen::new(
-        title(note),
-        Column::new()
-            .child(TextField::new("Title", &note.title, Event::TitleChanged))
-            .child(TextField::new("Write something", &note.body, Event::BodyChanged).multiline())
-            .child(Text::new(status).caption())
-            .child(Button::new(idea, Event::IdeaPressed(note.id)))
-            .child(Button::new("Done", Event::WentBack).primary()),
-    )
+    Column::new()
+        .child(TextField::new("Title", &note.title, Event::TitleChanged))
+        .child(TextField::new("Write something", &note.body, Event::BodyChanged).multiline())
+        .child(Text::new(status).caption())
+        .child(Button::new(idea, Event::IdeaPressed(note.id)))
+        .child(Button::new("Done", Event::WentBack).primary())
 }
 
 fn long_list(model: &Model) -> Navigation<Event> {
@@ -438,6 +462,29 @@ mod tests {
         for text in ["Hi", "Welcome", "Shopping"] {
             assert!(find(&start, shows(text)).is_some(), "{text}");
         }
+    }
+
+    #[test]
+    fn a_wide_window_shows_the_open_note_next_to_the_list() {
+        let (mut device, start) = Device::start(None);
+        let welcome = find(&start, button("Welcome")).unwrap();
+        let editor = |w: &Widget| matches!(w, Widget::TextField { label, .. } if label == "Title");
+        let screens = |patches: &[Patch]| find(patches, |w| matches!(w, Widget::Screen { .. }));
+
+        let wide = device.ui.send(Event::WidthChanged(Width::Wide)).patches;
+        let list = find(&wide, button("Welcome")).unwrap();
+        assert_ne!(list, welcome);
+        assert!(find(&wide, shows("Choose a note")).is_some());
+
+        // The note doesn't get a screen of its own.
+        let opened = device.send(list, Action::Press);
+        assert!(find(&opened, editor).is_some());
+        assert_eq!(screens(&opened), None);
+
+        // It stays open, on its own screen, if there is less room.
+        let narrow = device.ui.send(Event::WidthChanged(Width::Narrow)).patches;
+        assert!(screens(&narrow).is_some());
+        assert!(find(&narrow, editor).is_some());
     }
 
     #[test]

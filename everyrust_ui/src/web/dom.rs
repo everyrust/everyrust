@@ -551,6 +551,10 @@ impl Dom {
         id(&screen.expect("the selector is valid")?)
     }
 
+    pub fn root(&self) -> Option<NodeId> {
+        id(&self.document.body()?.first_element_child()?)
+    }
+
     /// The navigation that the user sees, and how many screens can be closed.
     pub fn screens_above_root(&self) -> Option<(NodeId, usize)> {
         let (id, navigation) = self.visible_navigation()?;

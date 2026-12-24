@@ -40,6 +40,11 @@ internal class Engine(
         receive(transport.dispatch(event.encodeToByteArray()))
     }
 
+    /** Tell the app how wide its window is, in dp. */
+    fun resize(width: Int) {
+        root?.let { send(it, Action.Resize(width)) }
+    }
+
     private fun resolve(id: Long, result: EffectResult) {
         val response = json.encodeToString(EffectResponse(id, result))
         receive(transport.resolve(response.encodeToByteArray()))

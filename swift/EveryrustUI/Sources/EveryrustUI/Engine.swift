@@ -66,6 +66,12 @@ public final class Engine {
         }
     }
 
+    /// Tell the app how wide its window is.
+    func resize(width: CGFloat) {
+        guard let root else { return }
+        send(root, .resize(width: Int(width)))
+    }
+
     private func resolve(_ id: UInt64, _ result: EffectResult) {
         do {
             let response = try JSONEncoder().encode(EffectResponse(id: id, result: result))

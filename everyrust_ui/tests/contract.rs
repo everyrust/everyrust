@@ -136,8 +136,47 @@ fn events_from_the_renderer_can_be_read() {
             Action::Select { index: 2 },
             Action::Back { depth: 1 },
             Action::Delete { row: 9 },
+            Action::Resize { width: 834 },
         ]
     );
+}
+
+/// Shows how wide it is, and counts how often it was told.
+#[derive(Default)]
+struct Adaptive;
+
+impl App for Adaptive {
+    type Event = Width;
+    type Model = (Width, u32);
+    type ViewModel = Node<Width>;
+    type Effect = UiEffect;
+
+    fn update(&self, width: Width, model: &mut Self::Model) -> Command<UiEffect, Width> {
+        *model = (width, model.1 + 1);
+        render()
+    }
+
+    fn view(&self, (width, count): &Self::Model) -> Node<Width> {
+        Text::new(format!("{width:?} {count}")).into()
+    }
+}
+
+#[test]
+fn an_app_is_told_only_when_the_kind_of_width_changes() {
+    let mut host = Host::<Adaptive>::default().on_width(|width| width);
+    host.start();
+    let mut shown = |width: u32| -> Option<String> {
+        let event = format!(r#"{{"node":1,"action":{{"type":"resize","width":{width}}}}}"#);
+        let reply: Value = serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap();
+        assert_eq!(reply["error"], Value::Null);
+        let text = reply["patches"].get(0)?["widget"]["value"].as_str()?;
+        Some(text.to_owned())
+    };
+    assert_eq!(shown(390), None);
+    assert_eq!(shown(767), None);
+    assert_eq!(shown(768).as_deref(), Some("Wide 1"));
+    assert_eq!(shown(1200), None);
+    assert_eq!(shown(500).as_deref(), Some("Narrow 2"));
 }
 
 /// Asks for every kind of effect, and shows the results as text.

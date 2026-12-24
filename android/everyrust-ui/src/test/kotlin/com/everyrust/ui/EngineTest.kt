@@ -102,6 +102,7 @@ class EngineTest {
                 Action.Select(2),
                 Action.Back(1),
                 Action.Delete(9),
+                Action.Resize(834),
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })
         assertEquals(

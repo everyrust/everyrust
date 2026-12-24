@@ -216,4 +216,6 @@ internal sealed interface Action {
     @Serializable @SerialName("back") data class Back(val depth: Int) : Action
 
     @Serializable @SerialName("delete") data class Delete(val row: Long) : Action
+
+    @Serializable @SerialName("resize") data class Resize(val width: Int) : Action
 }

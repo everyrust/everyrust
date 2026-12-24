@@ -28,4 +28,6 @@ cargo run -p notes_web
 Then open `http://localhost:8080`. `cargo run -p notes_web -- build` writes the files for
 a web server to `target/web/site`; leave out `test.html`, which has the browser tests.
 
+In a wide window, such as on a tablet, the list and the open note are next to each other.
+
 The "10,000 rows" tab is there to try a long list.

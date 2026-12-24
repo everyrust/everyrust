@@ -200,8 +200,9 @@ struct UIEvent: Encodable {
         case select(index: Int)
         case back(depth: Int)
         case delete(row: NodeID)
+        case resize(width: Int)
 
-        private enum Keys: String, CodingKey { case type, text, index, depth, row }
+        private enum Keys: String, CodingKey { case type, text, index, depth, row, width }
 
         func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: Keys.self)
@@ -220,6 +221,9 @@ struct UIEvent: Encodable {
             case .delete(let row):
                 try c.encode("delete", forKey: .type)
                 try c.encode(row, forKey: .row)
+            case .resize(let width):
+                try c.encode("resize", forKey: .type)
+                try c.encode(width, forKey: .width)
             }
         }
     }

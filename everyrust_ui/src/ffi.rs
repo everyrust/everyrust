@@ -2,7 +2,7 @@ use everyrust_core::App;
 use serde::{Deserialize, Serialize};
 
 use crate::effects::{Answered, EffectRequest, EffectResponse, Outstanding};
-use crate::{Node, Patch, UiEffect, UiError, UiEvent, UiRuntime, Update};
+use crate::{Action, Node, Patch, UiEffect, UiError, UiEvent, UiRuntime, Update, Width};
 
 /// What the renderer receives after each call.
 #[derive(Serialize)]
@@ -27,6 +27,8 @@ impl Reply {
 pub struct Host<A: App> {
     ui: UiRuntime<A>,
     on_start: Option<A::Event>,
+    on_width: Option<fn(Width) -> A::Event>,
+    width: Width,
     outstanding: Outstanding,
 }
 
@@ -39,6 +41,8 @@ where
         Self {
             ui: UiRuntime::default(),
             on_start: None,
+            on_width: None,
+            width: Width::default(),
             outstanding: Outstanding::default(),
         }
     }
@@ -52,6 +56,14 @@ where
     #[must_use]
     pub fn on_start(mut self, event: A::Event) -> Self {
         self.on_start = Some(event);
+        self
+    }
+
+    /// Send an event to the app when its window becomes [`Width::Wide`], or
+    /// [`Width::Narrow`] again.
+    #[must_use]
+    pub fn on_width(mut self, event: fn(Width) -> A::Event) -> Self {
+        self.on_width = Some(event);
         self
     }
 
@@ -91,8 +103,24 @@ where
     }
 
     pub(crate) fn handle(&mut self, event: UiEvent) -> Reply {
-        let result = self.ui.dispatch(event);
+        let result = if let Action::Resize { width } = event.action {
+            Ok(self.resize(Width::of(width)))
+        } else {
+            self.ui.dispatch(event)
+        };
         self.reply(result)
+    }
+
+    /// Most changes of the size are not another [`Width`], and then nothing happens.
+    fn resize(&mut self, width: Width) -> Update<UiEffect> {
+        let is_new = std::mem::replace(&mut self.width, width) != width;
+        match self.on_width {
+            Some(event) if is_new => self.ui.send(event(width)),
+            _ => Update {
+                patches: Vec::new(),
+                effects: Vec::new(),
+            },
+        }
     }
 
     pub(crate) fn respond(&mut self, response: EffectResponse) -> Reply {
@@ -140,17 +168,20 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 /// To load data when the app starts, add an event that the app then receives first:
 /// `export_app!(Notes, Event::Started);`
 ///
+/// To arrange screens in another way if there is more room, also add an event for the
+/// [`Width`]: `export_app!(Notes, Event::Started, Event::WidthChanged);`
+///
 /// The functions are declared in `swift/EveryrustUI/Sources/EveryrustFFI`, and in
 /// `RustTransport.kt` in `android/everyrust-ui`.
 #[macro_export]
 macro_rules! export_app {
-    ($app:ty $(, $on_start:expr)? $(,)?) => {
+    ($app:ty $(, $on_start:expr $(, $on_width:expr)?)? $(,)?) => {
         #[allow(unsafe_code)]
         mod __everyrust_export {
             use super::*;
 
             fn new_host() -> $crate::Host<$app> {
-                $crate::Host::default()$(.on_start($on_start))?
+                $crate::Host::default()$(.on_start($on_start)$(.on_width($on_width))?)?
             }
 
             #[cfg(target_arch = "wasm32")]

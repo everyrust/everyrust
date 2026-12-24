@@ -106,6 +106,7 @@ struct EngineTests {
     @Test func eventsMatchTheFixtureThatRustReads() throws {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
+            .resize(width: 834),
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
         let actual = try JSONSerialization.jsonObject(with: json) as! NSArray

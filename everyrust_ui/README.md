@@ -47,6 +47,34 @@ Column::new()
 
 Text that can be long should fill if something comes after it in a `Row`.
 
+### More room
+
+An app can arrange its screens in another way if the window is wide. Ask for an event,
+and keep the `Width` in the model:
+
+```rust
+everyrust_ui::export_app!(Shop, Event::Started, Event::WidthChanged);
+
+// In `update`:
+Event::WidthChanged(width) => model.width = width,
+
+// In `view`:
+if model.width.is_wide() {
+    Row::new().child(products(model)).child(cart(model)).into()
+} else {
+    Column::new().child(products(model)).child(cart(model)).into()
+}
+```
+
+- The app starts `Narrow`, and gets the event only if that changes. A window is `Wide`
+  from 768 points, `dp` or CSS pixels.
+- It is about the window and not the device. A tablet that shows two apps can be narrow,
+  and a phone that is held sideways can be wide.
+- What is next to a `List` in a `Row` scrolls on its own. In a browser, it stays in place
+  while the page scrolls.
+- A field that moves to another place in the tree is a new field, so it loses the
+  keyboard focus. Its text is in the model and stays.
+
 ## In the browser
 
 - `export_app!` starts the app in the page's `<body>` when the module is loaded.

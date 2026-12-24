@@ -52,6 +52,7 @@ mod runtime;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
 pub mod web;
+mod width;
 
 #[cfg(target_os = "android")]
 #[doc(hidden)]
@@ -70,6 +71,7 @@ pub use node::{
     Tabs, Text, TextField, TextStyle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
+pub use width::Width;
 
 /// Calls APIs: `Http::get(url).expect_json::<T>().build().then_send(Event::Loaded)`.
 ///
@@ -88,6 +90,6 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 pub mod prelude {
     pub use crate::{
         Align, Button, Column, Gap, Http, Icon, IconName, List, Navigation, Node, Row, Screen,
-        Storage, Tabs, Text, TextField, UiEffect, UiRuntime, View,
+        Storage, Tabs, Text, TextField, UiEffect, UiRuntime, View, Width,
     };
 }

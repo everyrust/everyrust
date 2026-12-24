@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -50,6 +51,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -99,9 +101,23 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(widget.gap.size(12.dp)),
                 verticalAlignment = widget.align.vertical,
             ) {
-                node.children.forEach {
+                val isBesideList = node.scrollsItself
+                node.children.forEach { child ->
                     // Without a weight, it would take the space of those that follow.
-                    NodeView(it, if (it.fill) Modifier.weight(1f) else Modifier)
+                    val place = if (child.fill) Modifier.weight(1f) else Modifier
+                    when {
+                        !isBesideList || child.scrollsItself -> NodeView(child, place)
+                        // What is next to a list scrolls on its own.
+                        child.fill ->
+                            key(child.id) {
+                                val scroll = rememberScrollState()
+                                NodeView(
+                                    child,
+                                    place.fillMaxHeight().verticalScroll(scroll).padding(Margin),
+                                )
+                            }
+                        else -> NodeView(child, place.padding(Margin))
+                    }
                 }
             }
         is Widget.Column -> ColumnView(node, widget, modifier)

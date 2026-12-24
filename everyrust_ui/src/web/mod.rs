@@ -39,6 +39,8 @@ where
     runner.listen();
     let reply = runner.host.borrow_mut().begin();
     runner.receive(reply);
+    // The browser draws nothing before this is done too.
+    runner.resized();
 }
 
 struct Runner<A: App> {
@@ -62,6 +64,8 @@ where
         listen("popstate", move |event| {
             runner.travelled(event.unchecked_ref());
         });
+        let runner = Rc::clone(self);
+        listen("resize", move |_| runner.resized());
     }
 
     fn clicked(self: &Rc<Self>, event: &Event) {
@@ -135,6 +139,16 @@ where
             }
         }
         self.update_history();
+    }
+
+    fn resized(self: &Rc<Self>) {
+        let width = window().inner_width().ok().and_then(|width| width.as_f64());
+        let root = self.dom.borrow().root();
+        if let (Some(width), Some(root)) = (width, root) {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let width = width as u32;
+            self.send(root, Action::Resize { width });
+        }
     }
 
     fn send(self: &Rc<Self>, node: NodeId, action: Action) {

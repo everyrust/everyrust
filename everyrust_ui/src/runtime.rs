@@ -39,6 +39,9 @@ pub enum Action {
     Back { depth: usize },
     /// The user deleted the row with the id `row`.
     Delete { row: NodeId },
+    /// The window is now this wide. The renderer sends it to the root node, and
+    /// [`Host`](crate::Host) handles it.
+    Resize { width: u32 },
 }
 
 #[derive(Error, Debug, Clone, PartialEq, Eq)]

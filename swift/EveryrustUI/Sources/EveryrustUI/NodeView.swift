@@ -14,7 +14,14 @@ public struct EngineView: View {
                 "The app stopped", systemImage: "exclamationmark.triangle",
                 description: Text(failure))
         } else if let root = engine.root {
-            NodeView(node: root).environment(engine)
+            NodeView(node: root)
+                .environment(engine)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
+                } action: {
+                    engine.resize(width: $0)
+                }
         }
     }
 }
@@ -59,7 +66,20 @@ struct NodeView: View {
                 .accessibilityLabel(label)
                 .accessibilityHidden(label.isEmpty)
         case .row(let gap, let align):
-            HStack(alignment: align.vertical, spacing: gap.points(standard: 12)) { ChildrenView(node: node) }
+            HStack(alignment: align.vertical, spacing: gap.points(standard: 12)) {
+                if node.scrollsItself {
+                    // What is next to a list scrolls on its own.
+                    ForEach(node.children) { child in
+                        if child.scrollsItself || child.fill {
+                            PaneView(node: child)
+                        } else {
+                            NodeView(node: child).padding()
+                        }
+                    }
+                } else {
+                    ChildrenView(node: node)
+                }
+            }
                 .environment(\.isInRow, true)
         case .column(let gap, let align):
             VStack(alignment: align.horizontal, spacing: gap.points(standard: 8)) {
@@ -287,21 +307,30 @@ private struct ScreenNodeView: View {
     private var screen: some View {
         Group {
             if let content {
-                if content.scrollsItself {
-                    NodeView(node: content)
-                } else {
-                    ScrollView {
-                        NodeView(node: content)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                }
+                PaneView(node: content)
             }
         }
         .navigationTitle(title)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ForEach(actions) { NodeView(node: $0) }
+            }
+        }
+    }
+}
+
+/// A part of the window that scrolls.
+private struct PaneView: View {
+    let node: UINode
+
+    var body: some View {
+        if node.scrollsItself {
+            NodeView(node: node)
+        } else {
+            ScrollView {
+                NodeView(node: node)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
             }
         }
     }
