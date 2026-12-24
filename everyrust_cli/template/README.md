@@ -5,7 +5,8 @@ An app for iOS, Android and the web, made with Everyrust. The whole app is in
 
 - `lib.rs`: what the app knows, and what happens after each event
 - `theme.rs`: the colour and shape of all buttons, with exceptions for a platform
-- `ui`: the app's own widgets, such as `app_button`
+- `ui`: the app's own widgets, such as `app_button`. `everyrust add` lists more that you can
+  copy into it
 - `screens`: one file for each screen, made of those widgets
 
 ## Run

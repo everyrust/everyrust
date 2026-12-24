@@ -509,8 +509,17 @@ select.er-input:dir(rtl) {
   gap: 0.75rem;
 }
 
-.er-grid > .er-card {
+.er-grid > :is(.er-card, .er-cell) {
   align-self: stretch;
+}
+
+.er-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.er-cell > :not(.er-card) {
+  align-self: start;
 }
 
 /* Images */

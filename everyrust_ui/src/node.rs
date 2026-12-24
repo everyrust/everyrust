@@ -95,6 +95,11 @@ pub enum Widget {
         columns: u8,
         gap: Gap,
     },
+    /// Only in a [`Widget::Grid`]. Its child takes this many columns, or all of them if
+    /// the grid has fewer.
+    Cell {
+        columns: u8,
+    },
     /// In front of the [`Widget::Screen`] that contains it. Its child is a screen.
     Sheet,
     /// In front of the [`Widget::Screen`] that contains it. Its children are buttons.
@@ -255,8 +260,12 @@ pub enum Align {
 #[non_exhaustive]
 pub enum IconName {
     Add,
+    /// Hides what [`IconName::Expand`] shows.
+    Collapse,
     Delete,
     Edit,
+    /// Shows more below it.
+    Expand,
     List,
     Note,
     Search,
@@ -689,6 +698,19 @@ impl<Event> Grid<Event> {
     #[must_use]
     pub fn child(mut self, child: impl View<Event>) -> Self {
         self.children.push(child.into());
+        self
+    }
+
+    /// A child that takes several columns, or all of them if the grid has fewer. If there
+    /// is no room for it in a row, it starts the next one.
+    #[must_use]
+    pub fn wide(mut self, columns: u8, child: impl View<Event>) -> Self {
+        let mut cell = Node::new(Widget::Cell {
+            columns: columns.max(1),
+        });
+        cell.fill = true;
+        cell.children.push(child.into());
+        self.children.push(cell);
         self
     }
 

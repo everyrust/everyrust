@@ -36,6 +36,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -179,6 +181,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Card -> CardView(node, widget, modifier)
         is Widget.Grid -> GridView(node, widget, modifier)
         // Their parents draw these.
+        is Widget.Cell,
         is Widget.Sheet,
         is Widget.Alert,
         is Widget.Tab,
@@ -413,6 +416,21 @@ private fun CardView(node: UiNode, widget: Widget.Card, modifier: Modifier) {
     }
 }
 
+/** For each row, the first column and the index of its cells. */
+private fun rowsOf(spans: List<Int>, columns: Int): List<List<Pair<Int, Int>>> {
+    val rows = mutableListOf<MutableList<Pair<Int, Int>>>()
+    var column = columns
+    spans.forEachIndexed { index, span ->
+        if (column + span > columns) {
+            rows += mutableListOf<Pair<Int, Int>>()
+            column = 0
+        }
+        rows.last() += column to index
+        column += span
+    }
+    return rows
+}
+
 /** Columns of the same width, and rows as high as their highest child. */
 @Composable
 private fun GridView(node: UiNode, widget: Widget.Grid, modifier: Modifier) {
@@ -432,22 +450,31 @@ private fun GridView(node: UiNode, widget: Widget.Grid, modifier: Modifier) {
                 (it ?: 0) * columns + gap * (columns - 1)
             }
         val width = ((full - gap * (columns - 1)) / columns).coerceAtLeast(0)
+        val spans = node.children.map { child ->
+            (child.widget as? Widget.Cell)?.columns?.coerceAtMost(columns) ?: 1
+        }
+        fun widthOf(index: Int) = spans[index] * (width + gap) - gap
         val rows =
-            cells.indices.chunked(columns).map { row ->
-                val height = row.maxOf { cells[it].maxIntrinsicHeight(width) }
-                row.map { index ->
+            rowsOf(spans, columns).map { row ->
+                val height = row.maxOf { (_, index) ->
+                    cells[index].maxIntrinsicHeight(widthOf(index))
+                }
+                row.map { (column, index) ->
                     // The cards of a row are equally high. Other things keep their height.
-                    val isCard = node.children[index].widget is Widget.Card
-                    cells[index].measure(
-                        Constraints(maxWidth = width, minHeight = if (isCard) height else 0)
-                    )
+                    val child = node.children[index]
+                    val content = if (child.widget is Widget.Cell) child.children[0] else child
+                    val minHeight = if (content.widget is Widget.Card) height else 0
+                    column to
+                        cells[index].measure(
+                            Constraints(maxWidth = widthOf(index), minHeight = minHeight)
+                        )
                 }
             }
-        val heights = rows.map { row -> row.maxOf { it.height } }
+        val heights = rows.map { row -> row.maxOf { (_, cell) -> cell.height } }
         layout(full, heights.sum() + gap * (rows.size - 1).coerceAtLeast(0)) {
             var y = 0
             rows.forEachIndexed { index, row ->
-                row.forEachIndexed { column, cell -> cell.placeRelative(column * (width + gap), y) }
+                row.forEach { (column, cell) -> cell.placeRelative(column * (width + gap), y) }
                 y += heights[index] + gap
             }
         }
@@ -829,8 +856,10 @@ private val Align.vertical: Alignment.Vertical
 private fun IconName.vector(): ImageVector =
     when (this) {
         IconName.Add -> Icons.Default.Add
+        IconName.Collapse -> Icons.Default.KeyboardArrowUp
         IconName.Delete -> Icons.Default.Delete
         IconName.Edit -> Icons.Default.Edit
+        IconName.Expand -> Icons.Default.KeyboardArrowDown
         IconName.List -> Icons.AutoMirrored.Default.List
         IconName.Note -> ImageVector.vectorResource(R.drawable.everyrust_note)
         IconName.Search -> Icons.Default.Search

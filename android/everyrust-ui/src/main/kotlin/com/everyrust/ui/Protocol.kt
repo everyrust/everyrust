@@ -93,6 +93,8 @@ internal sealed interface Widget {
 
     @Serializable @SerialName("grid") data class Grid(val columns: Int, val gap: Gap) : Widget
 
+    @Serializable @SerialName("cell") data class Cell(val columns: Int) : Widget
+
     @Serializable @SerialName("sheet") data object Sheet : Widget
 
     @Serializable
@@ -154,8 +156,10 @@ internal enum class Align {
 @Serializable
 internal enum class IconName {
     @SerialName("add") Add,
+    @SerialName("collapse") Collapse,
     @SerialName("delete") Delete,
     @SerialName("edit") Edit,
+    @SerialName("expand") Expand,
     @SerialName("list") List,
     @SerialName("note") Note,
     @SerialName("search") Search,

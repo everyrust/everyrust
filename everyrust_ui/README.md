@@ -123,6 +123,8 @@ Grid::new(if model.width.is_wide() { 4 } else { 2 }).children(cards)
   no other buttons or fields in it. Assistive technology reads the label.
 - **A grid** has columns of the same width. Cards in a row are equally high. It draws all
   its children at once, so use a `List` for hundreds of things.
+- **A wide cell** takes several columns: `.wide(2, card)`. If it does not fit in the row, it
+  starts the next one.
 
 ## Forms
 

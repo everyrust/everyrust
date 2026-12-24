@@ -95,7 +95,8 @@ impl App for Gallery {
                 Grid::new(if model.changed { 3 } else { 2 })
                     .gap(Gap::Small)
                     .child(Card::new(Text::new("Plain")))
-                    .child(Card::new(Text::new("Tea")).on_press("Open tea", Change)),
+                    .child(Card::new(Text::new("Tea")).on_press("Open tea", Change))
+                    .wide(2, Card::new(Icon::new(IconName::Expand, "More"))),
             );
         Tabs::new(0, |_| Change)
             .tab(

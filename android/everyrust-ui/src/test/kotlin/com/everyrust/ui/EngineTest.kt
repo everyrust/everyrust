@@ -102,6 +102,7 @@ class EngineTest {
         assertTrue(has(Widget.Grid(2, Gap.Small)))
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
+        assertTrue(has(Widget.Cell(2)))
         assertFalse(has(Widget.Sheet))
 
         engine.send(engine.root!!, Action.Press)

@@ -120,6 +120,7 @@ struct EngineTests {
         #expect(has(.grid(columns: 2, gap: .small)))
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
+        #expect(has(.cell(columns: 2)))
         #expect(!has(.sheet))
 
         engine.send(engine.root!, .press)

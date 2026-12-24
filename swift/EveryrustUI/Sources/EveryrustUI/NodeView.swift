@@ -151,10 +151,12 @@ struct NodeView: View {
             CardNodeView(node: node, press: press)
         case .grid(let columns, let gap):
             GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
-                ChildrenView(node: node)
+                ForEach(node.children) { child in
+                    NodeView(node: child).layoutValue(key: GridSpan.self, value: child.span)
+                }
             }
             .environment(\.isInGrid, true)
-        case .tab, .toolbar, .sheet, .alert:
+        case .cell, .tab, .toolbar, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
         }
@@ -442,24 +444,48 @@ private struct CardNodeView: View {
     }
 }
 
+/// How many columns a child of a grid takes.
+private struct GridSpan: LayoutValueKey {
+    static let defaultValue = 1
+}
+
 /// Columns of the same width, and rows as high as their highest child. The children stay
 /// the same views when the number of columns changes.
 private struct GridLayout: Layout {
     let columns: Int
     let spacing: CGFloat
 
-    private func cellWidth(_ width: CGFloat) -> CGFloat {
-        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    private struct Cell {
+        let view: LayoutSubview
+        let column: Int
+        let span: Int
     }
 
-    private func rows(_ subviews: Subviews) -> [Subviews.SubSequence] {
-        stride(from: 0, to: subviews.count, by: columns).map {
-            subviews[$0..<min($0 + columns, subviews.count)]
+    private func cellWidth(_ width: CGFloat, span: Int = 1) -> CGFloat {
+        let column = max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        return column * CGFloat(span) + spacing * CGFloat(span - 1)
+    }
+
+    private func rows(_ subviews: Subviews) -> [[Cell]] {
+        var rows: [[Cell]] = []
+        var column = columns
+        for view in subviews {
+            let span = min(view[GridSpan.self], columns)
+            if column + span > columns {
+                rows.append([])
+                column = 0
+            }
+            rows[rows.count - 1].append(Cell(view: view, column: column, span: span))
+            column += span
         }
+        return rows
     }
 
-    private func height(_ row: Subviews.SubSequence, _ width: CGFloat) -> CGFloat {
-        row.map { $0.sizeThatFits(.init(width: width, height: nil)).height }.max() ?? 0
+    private func height(_ row: [Cell], _ width: CGFloat) -> CGFloat {
+        row.map { cell in
+            let width = cellWidth(width, span: cell.span)
+            return cell.view.sizeThatFits(.init(width: width, height: nil)).height
+        }.max() ?? 0
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -469,20 +495,22 @@ private struct GridLayout: Layout {
             width = widest * CGFloat(columns) + spacing * CGFloat(columns - 1)
         }
         let rows = rows(subviews)
-        let heights = rows.map { height($0, cellWidth(width)) }.reduce(0, +)
+        let heights = rows.map { height($0, width) }.reduce(0, +)
         return CGSize(width: width, height: heights + spacing * CGFloat(max(0, rows.count - 1)))
     }
 
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
-        let width = cellWidth(bounds.width)
+        let step = cellWidth(bounds.width) + spacing
         var y = bounds.minY
         for row in rows(subviews) {
-            let height = height(row, width)
-            for (column, cell) in row.enumerated() {
-                let x = bounds.minX + CGFloat(column) * (width + spacing)
-                cell.place(at: CGPoint(x: x, y: y), proposal: .init(width: width, height: height))
+            let height = height(row, bounds.width)
+            for cell in row {
+                let width = cellWidth(bounds.width, span: cell.span)
+                cell.view.place(
+                    at: CGPoint(x: bounds.minX + CGFloat(cell.column) * step, y: y),
+                    proposal: .init(width: width, height: height))
             }
             y += height + spacing
         }
@@ -761,9 +789,13 @@ extension UINode {
     fileprivate var hasCards: Bool {
         switch widget {
         case .card: true
-        case .column, .row, .grid: children.contains(where: \.hasCards)
+        case .column, .row, .grid, .cell: children.contains(where: \.hasCards)
         default: false
         }
+    }
+
+    fileprivate var span: Int {
+        if case .cell(let columns) = widget { columns } else { 1 }
     }
 
     /// A list has no size of its own inside a scroll view.
@@ -817,8 +849,10 @@ extension Widget.IconName {
     var symbol: String {
         switch self {
         case .add: "plus"
+        case .collapse: "chevron.up"
         case .delete: "trash"
         case .edit: "pencil"
+        case .expand: "chevron.down"
         case .list: "list.bullet"
         case .note: "note.text"
         case .search: "magnifyingglass"

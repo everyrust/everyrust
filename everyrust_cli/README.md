@@ -14,3 +14,24 @@ platform come from [`examples/notes-native`](../examples/notes-native), and the 
 [`template`](./template).
 
 An app uses the copy of Everyrust that this command was built from, through a relative path.
+
+## Add a widget
+
+In the folder of your app:
+
+```sh
+everyrust add            # says which widgets there are
+everyrust add accordion  # creates shared/src/ui/accordion.rs
+```
+
+| Widget      | What it is                                                        |
+| ----------- | ----------------------------------------------------------------- |
+| `accordion` | Sections with a title that open and close, one at a time          |
+| `bento`     | Cards of different widths that fill every row, for phone and wide |
+
+The file is Rust code made of the widgets in `everyrust_ui`. It is yours: change it as you
+like. The comment in it says what to add to your model and events. The command never replaces
+a file, so an app does not get later changes to a widget.
+
+The widgets are in [`kit`](./kit). To make a new one, add its file there and its name in
+`src/kit.rs`.

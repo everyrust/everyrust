@@ -402,6 +402,7 @@ impl Dom {
                 card
             }
             Widget::Grid { .. } => self.create("div", "er-grid"),
+            Widget::Cell { .. } => self.create("div", "er-cell"),
             Widget::Sheet => {
                 let sheet = self.create("dialog", "er-sheet");
                 // A click outside of it is a "cancel" event too.
@@ -628,6 +629,11 @@ impl Dom {
             Widget::Grid { columns, gap } => {
                 set(element, "data-gap", gap_name(*gap));
                 set(element, "style", &format!("--er-columns: {columns}"));
+            }
+            Widget::Cell { columns } => {
+                // More than the grid has would add columns to it.
+                let style = format!("grid-column: span min({columns}, var(--er-columns))");
+                set(element, "style", &style);
             }
             Widget::Alert {
                 title,
@@ -892,8 +898,10 @@ const CLOSE: &str = "M6 6l12 12M18 6L6 18";
 const fn icon(name: IconName) -> &'static str {
     match name {
         IconName::Add => "M12 5v14M5 12h14",
+        IconName::Collapse => "M6 15l6-6 6 6",
         IconName::Delete => "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
         IconName::Edit => "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+        IconName::Expand => "M6 9l6 6 6-6",
         IconName::List => "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
         IconName::Note => "M5 4h14v16H5zM9 9h6M9 13h6",
         IconName::Search => "M11 5a6 6 0 100 12 6 6 0 000-12zM15.5 15.5L20 20",

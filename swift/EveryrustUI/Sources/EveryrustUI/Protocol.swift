@@ -24,6 +24,7 @@ enum Widget: Equatable {
     case select(Select)
     case card(press: String?)
     case grid(columns: Int, gap: Gap)
+    case cell(columns: Int)
     case sheet
     case alert(title: String, message: String, close: String)
 
@@ -48,7 +49,9 @@ enum Widget: Equatable {
     enum Gap: String, Decodable { case none, small, standard, large }
     enum Align: String, Decodable { case start, center, end }
     enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
-    enum IconName: String, Decodable { case add, delete, edit, list, note, search, settings }
+    enum IconName: String, Decodable { 
+        case add, collapse, delete, edit, expand, list, note, search, settings
+    }
 }
 
 extension Widget: Decodable {
@@ -112,6 +115,7 @@ extension Widget: Decodable {
             self = try .grid(
                 columns: c.decode(Int.self, forKey: .columns),
                 gap: c.decode(Gap.self, forKey: .gap))
+        case "cell": self = try .cell(columns: c.decode(Int.self, forKey: .columns))
         case "sheet": self = .sheet
         case "alert":
             self = try .alert(
