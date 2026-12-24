@@ -177,7 +177,8 @@ where
         let node = self.tree.find_mut(id).ok_or(UiError::UnknownNode(id))?;
 
         let event = match (&node.handler, action) {
-            (Some(Handler::Press(event)), Action::Press) => event(),
+            (Some(Handler::Press(event)), Action::Press)
+            | (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Field { change: event, .. }), Action::Change { text }) => {
                 // The native field already shows this text. Record that, so that
                 // an app that keeps another value gets a patch to correct it.
@@ -287,7 +288,6 @@ where
                 }
                 event(time)
             }
-            (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),
             (
                 Some(Handler::Rows {
@@ -357,8 +357,7 @@ mod tests {
                 .child(TextField::new("Name", model, Event::Typed))
                 .child(Button::new("Clear", Event::Clear))
                 .child(
-                    List::new(model.chars(), char::to_string, |c| Text::new(c))
-                        .on_delete(Event::Delete),
+                    List::new(model.chars(), char::to_string, Text::new).on_delete(Event::Delete),
                 )
                 .child(
                     Tabs::new(0, |_| Event::Tab)
@@ -529,13 +528,11 @@ mod tests {
                         .error(starred)
                         .suggestions(["Paro", "Punakha"], Choice::Town),
                 )
-                .child(
-                    List::new(["x", "y"], |key| *key, |key| Text::new(key)).action(
-                        "Star",
-                        IconName::Star,
-                        Choice::Starred,
-                    ),
-                )
+                .child(List::new(["x", "y"], |key| *key, Text::new).action(
+                    "Star",
+                    IconName::Star,
+                    Choice::Starred,
+                ))
                 .into()
         }
     }

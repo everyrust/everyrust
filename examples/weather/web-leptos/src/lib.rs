@@ -2,6 +2,8 @@
 
 // The Leptos `#[component]` macro generates `#[must_use]`-triggering helpers.
 #![allow(clippy::must_use_candidate)]
+// It also generates enums without variants.
+#![allow(clippy::empty_enums)]
 
 mod components;
 mod core;

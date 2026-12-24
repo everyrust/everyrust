@@ -210,6 +210,8 @@ impl Accent {
 }
 
 #[cfg(test)]
+// Colours are easier to read without separators.
+#[allow(clippy::unreadable_literal)]
 mod tests {
     use super::*;
 

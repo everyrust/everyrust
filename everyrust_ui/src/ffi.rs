@@ -182,9 +182,11 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
     serde_json::from_slice(json).map_err(|e| UiError::InvalidEvent(e.to_string()))
 }
 
-/// Export an app as the functions that the native renderers call: C functions for
-/// Swift, and on Android also JNI functions for Kotlin. In a browser, the app starts
-/// when its WebAssembly module is loaded, and draws itself in the page.
+/// Export an app as the functions that the native renderers call.
+///
+/// These are C functions for Swift, and on Android also JNI functions for Kotlin. In a
+/// browser, the app starts when its WebAssembly module is loaded, and draws itself in
+/// the page.
 ///
 /// Use it once, in a crate that is built as a `staticlib` or `cdylib`. The app
 /// and its model need [`Default`], and the process has one instance of the app.
