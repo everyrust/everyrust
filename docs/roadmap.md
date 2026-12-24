@@ -43,9 +43,10 @@ measured.
 
 ## Camera and photos
 
-The photo picker is the plugin [`everyrust_photos`](../everyrust_photos). The camera comes in the same
-way: the app asks for a photo and gets the file, or nothing if the user closes the camera. The system camera needs no camera code in the app. A live camera picture inside a screen,
-such as for scanning a code, is a separate feature.
+The photo picker is the plugin [`everyrust_photos`](../everyrust_photos). The camera comes in the
+same way: the app asks for a photo and gets the file, or nothing if the user closes the camera. The
+system camera needs no camera code in the app. A live camera picture inside a screen, such as for
+scanning a code, is a separate feature.
 
 ## Animations
 
