@@ -13,6 +13,12 @@ public protocol Transport {
     func dispatch(_ event: Data) -> Data
     /// Gives the app the result of an effect.
     func resolve(_ response: Data) -> Data
+    /// Calls `show` with the whole UI when the app has new code. This is only for development.
+    func onReload(_ show: @escaping @MainActor (Data) -> Void)
+}
+
+extension Transport {
+    public func onReload(_ show: @escaping @MainActor (Data) -> Void) {}
 }
 
 /// A node on screen. SwiftUI redraws only the views that read what changed.
@@ -58,6 +64,10 @@ public final class Engine {
         self.transport = transport
         self.effects = effects
         receive(transport.start())
+        transport.onReload { [weak self] reply in
+            self?.failure = nil
+            self?.receive(reply)
+        }
     }
 
     func send(_ node: UINode, _ action: UIEvent.Action) {

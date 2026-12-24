@@ -92,6 +92,16 @@ impl<Event> Default for Tree<Event> {
 }
 
 impl<Event> Tree<Event> {
+    pub const fn root(&self) -> Option<&Mounted<Event>> {
+        self.root.as_ref()
+    }
+
+    /// The current tree, for a renderer that has another one. The ids stay the same.
+    pub fn whole(&self) -> Option<Patch> {
+        let node = self.root.as_ref()?.to_wire();
+        Some(Patch::Root { node })
+    }
+
     pub fn find_mut(&mut self, id: NodeId) -> Option<&mut Mounted<Event>> {
         self.root.as_mut()?.find_mut(id)
     }

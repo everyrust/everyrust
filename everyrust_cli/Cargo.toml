@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+everyrust_dev = { path = "../everyrust_dev" }
 
 [dev-dependencies]
 tempfile = "3"

@@ -1,0 +1,23 @@
+[package]
+name = "everyrust_dev"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Builds an Everyrust app again after each change, while it stays open"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+libloading = "0.8"
+serde_json = "1.0"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Not those of the workspace, which forbid unsafe code. Loading a library needs it.
+[lints.clippy]
+pedantic = "warn"
+nursery = "warn"

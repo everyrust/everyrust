@@ -3,6 +3,7 @@ package com.everyrust.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ApplicationInfo
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +44,7 @@ private var engine: Engine? = null
 fun EveryrustApp(library: String) {
     val context = LocalContext.current.applicationContext
     val engine =
-        engine ?: Engine(RustTransport(library), NativeEffects(context)).also { engine = it }
+        engine ?: Engine(transport(context, library), NativeEffects(context)).also { engine = it }
     val density = LocalDensity.current
     FastestScreen()
     EveryrustTheme(engine.theme) {
@@ -68,6 +69,13 @@ fun EveryrustApp(library: String) {
             }
         }
     }
+}
+
+/** The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there. */
+private fun transport(context: Context, library: String): Transport {
+    val isDebug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    val dev = if (isDebug) DevTransport.connect(library, { RustTransport(library) }) else null
+    return dev ?: RustTransport(library)
 }
 
 /**

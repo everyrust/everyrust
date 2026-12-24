@@ -30,7 +30,7 @@ Everyrust. We make Everyrust, so check what matters to you.
 | iOS and Android | Yes | Yes | Yes, from iOS 18 and Android 8 |
 | Web | With [react-native-web][rn-other], made by the community | [Yes, on a canvas][fl-web] | Yes, with HTML elements. Tried in Chromium only |
 | Windows, macOS, Linux | [Separate projects][rn-other] | [Yes][fl-faq] | No |
-| See a change without a restart | Yes | [Yes][fl-faq] | **No**, you build again |
+| See a change without a restart | Yes | [Yes][fl-faq] | Yes, but not on an iPhone with a cable |
 | Your own drawing and animations | Yes | Yes, its strongest side | **No**, only those of the platform |
 | Libraries for maps, camera, payment and so on | Many | Many | **None**. You write Swift and Kotlin |
 | Built in | Views, lists, HTTP | A large set of widgets | [Widgets][ours], HTTP, storage, secure storage, dates |

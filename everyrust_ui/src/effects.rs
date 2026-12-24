@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// Bytes that are a base64 string in JSON.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Bytes(pub Vec<u8>);
 
 impl Serialize for Bytes {
@@ -92,13 +92,13 @@ impl Effect {
 }
 
 /// The answer to an [`EffectRequest`].
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct EffectResponse {
     pub id: u64,
     pub result: EffectResult,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum EffectResult {
     Response {
@@ -126,7 +126,7 @@ pub enum EffectResult {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
 pub enum Reason {
     Io,
@@ -164,6 +164,15 @@ pub struct Outstanding {
 }
 
 impl Outstanding {
+    /// Use ids that no earlier process of the app used. The answers to its requests can still
+    /// come, and must not count for others.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn skip_used_ids(&mut self) {
+        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let milliseconds = time.map_or(0, |time| time.as_millis());
+        self.last_id = u64::try_from(milliseconds).unwrap_or(0) * 1_000;
+    }
+
     /// Keep the requests, and return what to send to the native side.
     pub fn register(&mut self, effects: Vec<UiEffect>) -> Vec<EffectRequest> {
         effects

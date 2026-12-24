@@ -286,6 +286,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_dev"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libloading",
+ "serde_json",
+]
+
+[[package]]
 name = "everyrust_http"
 version = "0.20.0"
 dependencies = [
@@ -354,6 +363,7 @@ name = "everyrust_web"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "everyrust_dev",
  "wasm-bindgen-cli-support",
 ]
 
@@ -817,6 +827,16 @@ name = "leb128fmt"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
+
+[[package]]
+name = "libloading"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55"
+dependencies = [
+ "cfg-if",
+ "windows-link",
+]
 
 [[package]]
 name = "litemap"

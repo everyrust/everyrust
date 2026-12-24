@@ -75,6 +75,15 @@ connect a phone, and then:
 cd android && ./gradlew :app:installDebug
 ```
 
+## Hot reload
+
+On the web, change the code and save, and the open page shows it. For iOS and Android, run this
+here first, and then start the app as above:
+
+```sh
+everyrust dev
+```
+
 ## Debug, profile and production
 
 Each build has the values of one file in the folder [`env`](./env):

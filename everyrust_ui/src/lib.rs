@@ -50,6 +50,7 @@ mod effects;
 mod ffi;
 mod message;
 mod node;
+mod replay;
 mod runtime;
 mod secure;
 mod theme;

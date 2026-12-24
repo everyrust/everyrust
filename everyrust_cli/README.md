@@ -1,6 +1,6 @@
 # The `everyrust` command
 
-Creates an app that runs on iOS, Android and the web:
+Creates an app that runs on iOS, Android and the web, and reloads its code while you work:
 
 ```sh
 cargo install --path everyrust_cli
@@ -15,6 +15,38 @@ platform come from [`examples/notes-native`](../examples/notes-native), and the 
 [`template`](./template).
 
 An app uses the copy of Everyrust that this command was built from, through a relative path.
+
+## Hot reload
+
+In the folder of your app:
+
+```sh
+everyrust dev
+```
+
+Then start the debug version of the app in an iOS simulator, an Android emulator, or an Android
+phone with a cable. After you save a Rust file, the open app has the new code. For the web, do
+nothing: `cargo run -p my_app_web` does the same for the open page.
+
+The app on the phone still draws everything and does the work, such as HTTP and storage. Only its
+Rust code runs on your computer, so no build for the phone is needed. New code starts with an empty
+model, and then gets everything that happened so far again: each press, each typed letter, and each
+answer from a server or the storage. Nothing is asked or saved a second time. So the app is where
+it was, and the model needs nothing special for it.
+
+- If the code doesn't compile, the app goes on with the old code.
+- If the app panics, it goes back to where it was before.
+- A press is found again by its button's key or label. If the button is gone, the press is left
+  out, and so may be what came after it.
+- A change in the start of the app counts too, because the app really starts again.
+- The time, or anything else that your code reads without an effect, can differ the second time.
+- After a change in Swift, Kotlin or the `Cargo.toml` of the iOS or Android project, build the app
+  again.
+- If you stop the command, the app starts again with the code that was built into it.
+- An iPhone with a cable can't connect yet. Use a simulator.
+
+It listens on port 7878, only on your own computer. It is not in a profile or release build. A
+debug build on a phone trusts what answers on that port, so don't give debug builds to users.
 
 ## Add a widget
 

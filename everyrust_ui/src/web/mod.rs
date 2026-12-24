@@ -18,6 +18,7 @@ use web_sys::{
 
 use crate::effects::{Effect, EffectRequest, EffectResponse, EffectResult};
 use crate::ffi::Reply;
+use crate::replay::Entry;
 use crate::{Action, Host, Node, NodeId, UiEffect, UiEvent};
 use dom::Dom;
 use effects::Effects;
@@ -27,8 +28,9 @@ fn window() -> Window {
 }
 
 /// Start the app and draw it in the page's body. `name` separates its storage
-/// from that of other apps on the same origin.
-pub fn run<A>(host: Host<A>, name: &str)
+/// from that of other apps on the same origin. With `develop`, the page can load changed
+/// code and be in the same place again.
+pub fn run<A>(host: Host<A>, name: &str, develop: bool)
 where
     A: App<ViewModel = Node<<A as App>::Event>, Effect = UiEffect> + 'static,
 {
@@ -44,10 +46,30 @@ where
         history: PageHistory::new(),
     });
     runner.listen();
-    let reply = runner.host.borrow_mut().begin();
+    let reply = if develop {
+        runner.reload_when_asked();
+        runner.host.borrow_mut().replay(take_saved_history())
+    } else {
+        runner.host.borrow_mut().begin()
+    };
     runner.receive(reply);
     // The browser draws nothing before this is done too.
     runner.resized();
+}
+
+/// Where the history is while the page loads again. It is only for this tab.
+const HISTORY: &str = "everyrust-history";
+
+/// What happened before the page loaded changed code. It is used once, so that the user's own
+/// reload starts the app from the beginning.
+fn take_saved_history() -> Vec<Entry> {
+    let Ok(Some(storage)) = window().session_storage() else {
+        return Vec::new();
+    };
+    let history = storage.get_item(HISTORY).ok().flatten();
+    let _ = storage.remove_item(HISTORY);
+    let history = history.and_then(|history| serde_json::from_str(&history).ok());
+    history.unwrap_or_default()
 }
 
 struct Runner<A: App> {
@@ -63,6 +85,19 @@ impl<A> Runner<A>
 where
     A: App<ViewModel = Node<<A as App>::Event>, Effect = UiEffect> + 'static,
 {
+    /// The development server's script sends this event, and then loads the page again.
+    fn reload_when_asked(self: &Rc<Self>) {
+        let runner = Rc::clone(self);
+        listen("everyrust-reload", move |_| {
+            let history = runner.host.borrow_mut().take_history();
+            let history = String::from_utf8(history).unwrap_or_default();
+            let storage = window().session_storage().ok().flatten();
+            if storage.is_none_or(|storage| storage.set_item(HISTORY, &history).is_err()) {
+                web_sys::console::warn_1(&"The app starts from the beginning".into());
+            }
+        });
+    }
+
     /// Listen on the page instead of on each element, so that long lists stay cheap.
     fn listen(self: &Rc<Self>) {
         let runner = Rc::clone(self);
