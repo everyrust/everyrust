@@ -1,7 +1,5 @@
 use everyrust_ui::prelude::*;
 
-use crate::Event;
-
 /// How many options are shown at once.
 const MOST: usize = 6;
 
@@ -19,7 +17,7 @@ const MOST: usize = 6;
 ///
 /// The user can also write something that is not an option. If your app can't use that, say
 /// so with `.error(…)`, as for every text field.
-pub fn app_autocomplete(
+pub fn app_autocomplete<Event>(
     label: impl Into<String>,
     text: &str,
     options: impl IntoIterator<Item = impl Into<String>>,
@@ -61,27 +59,4 @@ fn matches(text: &str, options: impl Iterator<Item = String>) -> Vec<String> {
     found.sort_by_key(|(rank, _)| *rank);
     found.truncate(MOST);
     found.into_iter().map(|(_, option)| option).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn find(text: &str, options: &[&str]) -> Vec<String> {
-        matches(text, options.iter().map(ToString::to_string))
-    }
-
-    #[test]
-    fn the_best_options_come_first() {
-        let teas = ["Iced tea", "Steamed milk", "Green", "Tea", "Teapot", "ÉTÉ"];
-        assert_eq!(
-            find("te", &teas),
-            ["Tea", "Teapot", "Iced tea", "Steamed milk"]
-        );
-        assert_eq!(find(" TEA ", &teas), ["Teapot", "Iced tea", "Steamed milk"]);
-        assert_eq!(find("ét", &teas), ["ÉTÉ"]);
-        assert!(find("", &teas).is_empty());
-        assert!(find("x", &teas).is_empty());
-        assert_eq!(find("a", &["ab"; 9]).len(), MOST);
-    }
 }

@@ -22,17 +22,21 @@ const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Build the app, and then serve it unless the program's first argument is `build`.
 ///
+/// The app can read the variable `APP_ENV` with `option_env!`. If it is not set, it is
+/// `production` with the argument `build`, and otherwise `debug`.
+///
 /// `here` is the folder of the program, `env!("CARGO_MANIFEST_DIR")`. Its folder `page`
-/// has the files to add to the site, and the app is in `shared` next to it. `library` is
-/// the name of the app's library.
+/// has the files to add to the site. The app is in `shared` next to it, or in the folder
+/// around it. `library` is the name of the app's library.
 ///
 /// # Errors
 ///
 /// Fails if the app doesn't compile, or if the server can't start.
 pub fn run(here: &str, library: &str) -> Result<()> {
-    let site = build(Path::new(here), library)?;
+    let only_build = env::args().nth(1).as_deref() == Some("build");
+    let site = build(Path::new(here), library, only_build)?;
     println!("Built {}", site.display());
-    if env::args().nth(1).as_deref() != Some("build") {
+    if !only_build {
         serve(&site)?;
     }
     Ok(())
@@ -48,18 +52,27 @@ const PROFILE: [&str; 6] = [
     "profile.web.codegen-units=1",
 ];
 
-fn build(here: &Path, library: &str) -> Result<PathBuf> {
+fn build(here: &Path, library: &str, for_users: bool) -> Result<PathBuf> {
     let target = here.with_file_name("target").join("web");
     let site = target.join("site");
 
+    let shared = here.with_file_name("shared").join("Cargo.toml");
+    let manifest = if shared.is_file() {
+        shared
+    } else {
+        here.with_file_name("Cargo.toml")
+    };
+    let default = if for_users { "production" } else { "debug" };
+    let app_env = env::var_os("APP_ENV").unwrap_or_else(|| default.into());
     let status = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["rustc", "--lib", "--crate-type", "cdylib"])
         .args(["--profile", "web", "--target", TARGET])
         .args(PROFILE.iter().flat_map(|option| ["--config", option]))
         .arg("--manifest-path")
-        .arg(here.with_file_name("shared").join("Cargo.toml"))
+        .arg(manifest)
         .arg("--target-dir")
         .arg(&target)
+        .env("APP_ENV", app_env)
         .status()
         .context("could not start cargo")?;
     ensure!(status.success(), "the app did not compile");

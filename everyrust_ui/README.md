@@ -409,6 +409,10 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
   which you ask for them, and a crash never leaves half a value. The data is not
   encrypted by Everyrust and can be part of the device's backup, so
   **don't keep passwords or tokens in it**.
+- **Secure storage:** `SecureStorage::set("token", bytes)`, `get` and `delete`, for small
+  secrets. It is the Keychain on iOS, and AES-GCM with a key in the Keystore on Android. The
+  values stay on the device, are in no backup, and are gone after a new installation. A
+  browser has no such place, so there every result is `SecureStorageError::Unavailable`.
 
 ## Limits
 
@@ -420,7 +424,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
   other effects, use `UiRuntime` from your own Rust code.
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.
-- There is no secure storage, such as the Keychain.
+- There is no secure storage in a browser, and none that asks for a fingerprint or a face.
 - There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
 - The [frame rate](../docs/frame-rate.md) has not been measured on real phones yet.

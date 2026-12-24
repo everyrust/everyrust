@@ -1,13 +1,48 @@
 # {{display}}
 
 An app for iOS, Android and the web, made with Everyrust. The whole app is in
-[`shared/src`](./shared/src). Change it there, and run it again.
+[`src`](./src). Change it there, and run it again.
 
-- `lib.rs`: what the app knows, and what happens after each event
-- `theme.rs`: the colour and shape of all buttons, with exceptions for a platform
-- `ui`: the app's own widgets, such as `app_button`. `everyrust add` lists more that you can
-  copy into it
-- `screens`: one file for each screen, made of those widgets
+```text
+src
+├── lib.rs              the start of the app
+├── app.rs              puts the features together
+├── core                what all features share
+│   ├── api             ApiClient, and why a request failed
+│   ├── cache.rs        keeps answers of the API for some minutes
+│   ├── constants       fixed values, such as the names of saved values
+│   ├── enums           choices, such as Language
+│   ├── env             the URL of the API and the level of the log, for each build
+│   ├── i18n            the texts, with a file for each language
+│   ├── logger.rs       shows `log::info!` and others on each platform
+│   ├── security        keeps secrets, such as the token of the user
+│   ├── storage.rs      keeps values on the device
+│   ├── theme           colours, and the shape of buttons
+│   ├── ui              the app's own widgets. `everyrust add` copies more into it
+│   └── utils           empty. For small functions
+└── features            one folder for each feature
+    ├── notes
+    │   ├── domain.rs   its rules, in plain Rust
+    │   ├── data.rs     loads and saves
+    │   ├── state.rs    what it knows, what can happen, and what then changes
+    │   └── screen.rs   what the user sees
+    └── settings
+```
+
+A feature uses `core`, but never another feature, and `core` knows no feature. The folders
+`apple`, `android` and `web` only start the app on each platform. Images that are part of
+the app go in `assets/images`.
+
+## Make it yours
+
+`notes` is only an example, so that you see how a feature is made. To remove it:
+
+1. Delete the folder `src/features/notes` and the file `tests/notes.rs`.
+2. Delete its lines in `src/features/mod.rs`, `src/app.rs`, `src/core/i18n` and
+   `src/core/constants/storage_keys.rs`. The compiler finds those that you forget.
+
+Git doesn't keep empty folders, so some have a file `.gitkeep`. Delete it when there is
+something else in the folder.
 
 ## Run
 
@@ -30,10 +65,27 @@ connect a phone, and then:
 cd android && ./gradlew :app:installDebug
 ```
 
+## Debug, profile and production
+
+Each build has the values of one file in the folder [`env`](./env):
+
+| File              | Web                                | Xcode                | Android                  |
+| ----------------- | ---------------------------------- | -------------------- | ------------------------ |
+| `debug.json`      | `cargo run -p {{crate}}_web`       | Run                  | `:app:installDebug`      |
+| `profile.json`    | with `APP_ENV=profile` before it   | Product, Profile     | `:app:installProfile`    |
+| `production.json` | `cargo run -p {{crate}}_web build` | Product, Archive     | `:app:assembleRelease`   |
+
+For a new value, add it to `Env` in `src/core/env/mod.rs` and to all three files. They are part
+of the app, and everyone can read them, so don't put secrets there.
+
 ## Test
 
+The tests are in [`tests`](./tests), with a file for each feature. They use the app from the
+outside: they send events, and look at the state and at the work that a feature asks for.
+
 ```sh
-cargo test
+cargo test                  # all
+cargo test --test notes     # one file
 ```
 
 ## Good to know
@@ -41,6 +93,9 @@ cargo test
 - The app's id is `{{id}}`. Choose your own before you publish the app. It is in
   `apple/project.yml`, `android/app/build.gradle.kts` and `MainActivity.kt`.
 - There is no app icon or release signing yet.
+- What `core/storage.rs` and `core/cache.rs` save is not encrypted. Passwords and tokens belong
+  in `core/security`, which uses the Keychain of iOS and the Keystore of Android. A browser has
+  no such place, so there it gives an error.
 - Everyrust is not published, so the app uses the copy at `{{everyrust}}`. If you move
   one of them, change the path in `Cargo.toml`, `apple/project.yml` and
   `android/settings.gradle.kts`.

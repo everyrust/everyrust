@@ -51,6 +51,7 @@ mod ffi;
 mod message;
 mod node;
 mod runtime;
+mod secure;
 mod theme;
 #[cfg(target_arch = "wasm32")]
 #[doc(hidden)]
@@ -78,6 +79,7 @@ pub use node::{
     TextStyle, TimePicker, Toggle, View, Widget,
 };
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
+pub use secure::{SecureStorage, SecureStorageError, SecureStorageOperation};
 pub use theme::{Color, Corners, Theme};
 pub use width::Width;
 
@@ -90,8 +92,8 @@ pub type Http<Event> = everyrust_http::Http<UiEffect, Event>;
 /// Keeps bytes on the device: `Storage::set(key, bytes).then_send(Event::Saved)`.
 ///
 /// Operations are done in the order in which the app asks for them. The data is
-/// private to the app but not encrypted by it, so don't keep passwords or tokens
-/// here.
+/// private to the app but not encrypted by it, so keep passwords and tokens in
+/// [`SecureStorage`] and not here.
 pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 
 /// Everything an app needs to describe its UI, and to use HTTP, storage, the clock and short
@@ -100,7 +102,8 @@ pub mod prelude {
     pub use crate::{
         Accordion, Alert, Align, Button, Card, Checkbox, Clock, Color, Column, Corners, Date,
         DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, List,
-        Message, MultiSelect, Navigation, Node, Row, Screen, Select, Stepper, Storage, Tabs, Text,
-        TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime, View, Width,
+        Message, MultiSelect, Navigation, Node, Row, Screen, SecureStorage, Select, Stepper,
+        Storage, Tabs, Text, TextField, Theme, Time, TimePicker, Toggle, UiEffect, UiRuntime, View,
+        Width,
     };
 }

@@ -11,15 +11,17 @@ use crate::date::{ClockOperation, Date, Days, Time};
 use crate::diff::{Mounted, NodeId, Patch, Tree};
 use crate::message::MessageOperation;
 use crate::node::{Handler, Node, Widget};
+use crate::secure::SecureStorageOperation;
 
-/// What an app can ask for: a UI update, an HTTP request, stored data, the date and time, or a
-/// short message.
+/// What an app can ask for: a UI update, an HTTP request, stored data, a secret, the date and
+/// time, or a short message.
 #[effect]
 #[derive(Debug)]
 pub enum UiEffect {
     Render(RenderOperation),
     Http(HttpRequest),
     Storage(KeyValueOperation),
+    SecureStorage(SecureStorageOperation),
     Clock(ClockOperation),
     Message(MessageOperation),
 }

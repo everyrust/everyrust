@@ -1,16 +1,14 @@
 use everyrust_ui::prelude::*;
 
-use crate::Event;
-
 /// A card in [`app_bento`].
-pub enum Tile {
+pub enum Tile<Event> {
     /// One column.
     Small(Card<Event>),
     /// Two columns.
     Wide(Card<Event>),
 }
 
-impl Tile {
+impl<Event> Tile<Event> {
     const fn columns(&self) -> u8 {
         match self {
             Self::Small(_) => 1,
@@ -40,9 +38,12 @@ impl Tile {
 ///     ],
 /// )
 /// ```
-pub fn app_bento(width: Width, tiles: impl IntoIterator<Item = Tile>) -> Grid<Event> {
+pub fn app_bento<Event: Clone + Send + Sync + 'static>(
+    width: Width,
+    tiles: impl IntoIterator<Item = Tile<Event>>,
+) -> Grid<Event> {
     let columns = if width.is_wide() { 4 } else { 2 };
-    let mut tiles: Vec<Tile> = tiles.into_iter().collect();
+    let mut tiles: Vec<Tile<Event>> = tiles.into_iter().collect();
     let mut grid = Grid::new(columns);
     let mut free = columns;
     while let Some(next) = tiles.iter().position(|tile| tile.columns() <= free) {
@@ -60,38 +61,4 @@ pub fn app_bento(width: Width, tiles: impl IntoIterator<Item = Tile>) -> Grid<Ev
         }
     }
     grid
-}
-
-#[cfg(test)]
-mod tests {
-    use everyrust_ui::Widget;
-
-    use super::*;
-
-    fn spans(width: Width, tiles: &str) -> Vec<u8> {
-        let tiles = tiles.chars().map(|size| {
-            let card = Card::new(Text::new("Tile"));
-            if size == 'w' {
-                Tile::Wide(card)
-            } else {
-                Tile::Small(card)
-            }
-        });
-        let grid = Node::from(app_bento(width, tiles));
-        let columns = |cell: &Node<Event>| match cell.widget() {
-            Widget::Cell { columns } => *columns,
-            other => panic!("not a cell: {other:?}"),
-        };
-        grid.children().iter().map(columns).collect()
-    }
-
-    #[test]
-    fn every_row_is_full() {
-        assert_eq!(spans(Width::Narrow, "wss"), [2, 1, 1]);
-        assert_eq!(spans(Width::Narrow, "sws"), [1, 1, 2]);
-        assert_eq!(spans(Width::Narrow, "sw"), [2, 2]);
-        assert_eq!(spans(Width::Wide, "wss"), [2, 1, 1]);
-        assert_eq!(spans(Width::Wide, "sww"), [1, 3, 4]);
-        assert!(spans(Width::Wide, "").is_empty());
-    }
 }

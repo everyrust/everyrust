@@ -1,4 +1,19 @@
 name: "NotesApp"
+configs:
+  Debug: debug
+  Profile: release
+  Release: release
+schemes:
+  "NotesApp":
+    build:
+      targets:
+        "NotesApp": all
+    run:
+      config: Debug
+    profile:
+      config: Profile
+    archive:
+      config: Release
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI

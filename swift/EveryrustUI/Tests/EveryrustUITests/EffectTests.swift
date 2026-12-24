@@ -14,6 +14,9 @@ private let results: [EffectResult] = [
     .failed(reason: .io, message: "disk full"),
     .failed(reason: .timeout, message: ""),
     .now(date: .init(year: 2026, month: 12, day: 24), time: .init(hour: 14, minute: 30)),
+    .value(nil),
+    .value(Data([0, 255])),
+    .failed(reason: .io, message: "locked"),
     .message(pressed: false),
     .message(pressed: false),
     .message(pressed: true),
@@ -45,8 +48,8 @@ struct EffectProtocolTests {
         let engine = Engine(transport: transport, effects: fake)
 
         // Each one gives way to the next one.
-        let deleted = ShortMessage(id: 12, text: "Note deleted", action: "Undo")
-        let copied = ShortMessage(id: 11, text: "Copied", action: nil)
+        let deleted = ShortMessage(id: 15, text: "Note deleted", action: "Undo")
+        let copied = ShortMessage(id: 14, text: "Copied", action: nil)
         #expect(engine.message == deleted)
         engine.close(copied, pressed: true)
         #expect(engine.message == deleted)
@@ -74,10 +77,52 @@ struct EffectProtocolTests {
                     HTTPRequest(
                         method: "GET", url: "https://example.com/", headers: [], body: Data())),
                 .now,
+                .secureWrite(key: "token", value: Data([0, 255])),
+                .secureRead(key: "token"),
+                .secureDelete(key: "token"),
             ])
         let actual = try transport.responses.map { try JSONSerialization.jsonObject(with: $0) }
         let expected = try JSONSerialization.jsonObject(with: fixture("results")) as! NSArray
         #expect(actual as NSArray == expected)
+    }
+}
+
+@MainActor
+struct SecureStorageTests {
+    /// Also the name in the Keychain, so that tests don't see the values of others.
+    private let name = "everyrust-test-\(UUID())"
+
+    private func effects(directory: String) -> NativeEffects {
+        NativeEffects(
+            configuration: .ephemeral,
+            directory: .temporaryDirectory.appending(path: name).appending(path: directory),
+            keychainService: name)
+    }
+
+    @Test func keepsSecretsUntilTheAppIsInstalledAgain() async {
+        defer {
+            try? FileManager.default.removeItem(at: .temporaryDirectory.appending(path: name))
+        }
+        let first = effects(directory: "first")
+        #expect(await first.result(.secureRead(key: "token")) == .value(nil))
+        #expect(await first.result(.secureDelete(key: "token")) == .value(nil))
+        for value in [Data([1]), Data([0, 255])] {
+            #expect(await first.result(.secureWrite(key: "token", value: value)) == .value(nil))
+        }
+        _ = await first.result(.secureWrite(key: "other", value: Data([2])))
+
+        // As after a restart.
+        let restarted = effects(directory: "first")
+        #expect(await restarted.result(.secureRead(key: "token")) == .value(Data([0, 255])))
+        #expect(await restarted.result(.secureRead(key: "Token")) == .value(nil))
+        // It is not with the other values.
+        #expect(await restarted.result(.storageKeys) == .keys([]))
+        #expect(await restarted.result(.secureDelete(key: "token")) == .value(nil))
+        #expect(await restarted.result(.secureRead(key: "token")) == .value(nil))
+
+        // The files are gone after a new installation, but the Keychain is not.
+        let installed = effects(directory: "second")
+        #expect(await installed.result(.secureRead(key: "other")) == .value(nil))
     }
 }
 
@@ -87,7 +132,8 @@ struct StorageTests {
         .appending(path: "everyrust-\(UUID())")
 
     private func effects() -> NativeEffects {
-        NativeEffects(configuration: .ephemeral, directory: directory)
+        NativeEffects(
+            configuration: .ephemeral, directory: directory, keychainService: "not used")
     }
 
     @Test func keepsValuesUnderAnyKey() async {
@@ -175,7 +221,9 @@ struct HTTPTests {
     private func send(_ method: String, _ url: String, body: Data = Data()) async -> EffectResult {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [Server.self]
-        let effects = NativeEffects(configuration: configuration, directory: .temporaryDirectory)
+        let effects = NativeEffects(
+            configuration: configuration, directory: .temporaryDirectory,
+            keychainService: "not used")
         return await effects.result(
             .http(
                 HTTPRequest(

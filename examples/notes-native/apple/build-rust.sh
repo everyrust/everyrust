@@ -9,6 +9,13 @@ iphoneos) target=aarch64-apple-ios ;;
 *) echo "error: unsupported platform $PLATFORM_NAME" && exit 1 ;;
 esac
 
+# The app can read it with `option_env!`.
+case "$CONFIGURATION" in
+Debug) export APP_ENV=debug ;;
+Profile) export APP_ENV=profile ;;
+*) export APP_ENV=production ;;
+esac
+
 # Rust is optimised in debug builds too, because long lists are slow without it.
 # SDKROOT points at iOS, which breaks the build scripts that run on the Mac.
 env -u SDKROOT cargo rustc --release --lib --crate-type staticlib --target "$target" \

@@ -6,7 +6,7 @@
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{
-    Action, Host, Now, UiEvent,
+    Action, Host, Now, SecureStorageError, UiEvent,
     prelude::*,
     storage::{DataResult, ListResult, StatusResult},
 };
@@ -306,6 +306,8 @@ enum Got {
     Exists(StatusResult),
     Keys(ListResult),
     Now(Now),
+    Secret(Result<Option<Vec<u8>>, SecureStorageError>),
+    Changed(Result<(), SecureStorageError>),
     Pressed(&'static str),
 }
 
@@ -335,6 +337,10 @@ impl App for Effects {
                         .build()
                         .then_send(Got::Http),
                     Clock::now().then_send(Got::Now),
+                    SecureStorage::set("token", vec![0, 255]).then_send(Got::Changed),
+                    SecureStorage::get("token").then_send(Got::Secret),
+                    // This one fails.
+                    SecureStorage::delete("token").then_send(Got::Changed),
                     Message::new("Saved")
                         .action("View", Got::Pressed("view"))
                         .show(),
@@ -355,6 +361,8 @@ impl App for Effects {
             Got::Exists(result) => format!("exists {}", result.unwrap()),
             Got::Keys(result) => format!("{:?}", result.unwrap()),
             Got::Now(now) => format!("{} {}", now.date, now.time),
+            Got::Secret(result) => format!("secret {:?}", result.unwrap()),
+            Got::Changed(result) => format!("changed {result:?}"),
             Got::Pressed(label) => format!("pressed {label}"),
         });
         render()
@@ -395,6 +403,9 @@ fn effects_match_the_fixtures() {
             "get IO error: disk full",
             "Timeout",
             "2026-12-24 14:30",
+            "changed Ok(())",
+            "secret Some([0, 255])",
+            "changed Err(Failed(\"locked\"))",
             "pressed undo",
         ]
     );
@@ -411,13 +422,13 @@ fn effects_match_the_fixtures() {
 fn a_wrong_kind_of_result_is_an_error_for_the_app_and_not_a_panic() {
     let mut host = Host::<Effects>::default().on_start(Got::Started);
     host.start();
-    for id in [1, 2] {
+    for id in [1, 2, 10] {
         let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
         let reply = String::from_utf8(host.resolve(result.as_bytes())).unwrap();
         assert!(reply.contains("the wrong kind of answer"), "{reply}");
     }
     // There is nothing to tell the app, so only the native side gets an error.
-    for id in [9, 10] {
+    for id in [9, 13] {
         let result = format!(r#"{{"id":{id},"result":{{"type":"keys","keys":[]}}}}"#);
         let reply: Value = serde_json::from_slice(&host.resolve(result.as_bytes())).unwrap();
         let error = format!("no effect with the id {id} waits for a result");

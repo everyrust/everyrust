@@ -19,6 +19,14 @@ android {
         // Add other ABIs here and in BuildRust.
         ndk { abiFilters += "arm64-v8a" }
     }
+    buildTypes {
+        // Like a release, but it can be installed without a key of your own.
+        create("profile") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
     buildFeatures { compose = true }
 }
 
@@ -34,6 +42,8 @@ abstract class BuildRust : DefaultTask() {
     @get:Internal abstract val crate: DirectoryProperty
     @get:Internal abstract val target: DirectoryProperty
     @get:Internal abstract val ndk: DirectoryProperty
+    /** The app can read it with `option_env!`. */
+    @get:Input abstract val appEnv: Property<String>
     @get:OutputDirectory abstract val libraries: DirectoryProperty
     @get:Inject abstract val exec: ExecOperations
     @get:Inject abstract val files: FileSystemOperations
@@ -48,6 +58,7 @@ abstract class BuildRust : DefaultTask() {
         val host = ndk.dir("toolchains/llvm/prebuilt").get().asFile.listFiles()!!.single { it.isDirectory }
         val cargo = File(System.getProperty("user.home"), ".cargo/bin/cargo")
         exec.exec {
+            environment("APP_ENV", appEnv.get())
             environment(
                 "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
                 host.resolve("bin/${triple}26-clang").path,
@@ -75,6 +86,7 @@ androidComponents {
             tasks.register<BuildRust>("buildRust$name") {
                 crate = layout.projectDirectory.dir("../../shared")
                 target = layout.buildDirectory.dir("cargo")
+                appEnv = if (variant.buildType == "release") "production" else variant.buildType
                 ndk = androidComponents.sdkComponents.ndkDirectory
             }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(task, BuildRust::libraries)
