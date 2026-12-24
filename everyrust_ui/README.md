@@ -427,8 +427,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - There is no secure storage in a browser, and none that asks for a fingerprint or a face.
 - There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
-- Some Android phones with a 120 Hz screen draw an app at 60 Hz unless it asks for more. See
-  [what we measured](../docs/frame-rate.md).
+- The [frame rate](../docs/frame-rate.md) was measured on one Android phone only.
 
 ## Changing the protocol
 

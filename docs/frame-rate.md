@@ -1,10 +1,10 @@
 # Frame rate
 
 SwiftUI, Compose and the browser draw every frame, so the platform and the screen set the
-limit. Everyrust sets none of its own.
+limit.
 
-**Next task: ask Android for the fastest screen rate.** On the phone that we measured, an app
-that doesn't ask stays at 60 Hz. When it asks, the same app reaches 119 fps.
+Everyrust asks Android for the fastest rate of the screen, and new iPhone apps have the key that
+allows 120 Hz.
 
 ## What we know
 
@@ -16,9 +16,9 @@ that doesn't ask stays at 60 Hz. When it asks, the same app reaches 119 fps.
 
   | What we did | Mean | Frames skipped |
   | --- | --- | --- |
-  | Fling 10,000 rows, app as it is | 60 fps | every second one |
-  | Fling 10,000 rows, app asks for 120 Hz | 119 fps | 0.3% |
-  | Fling the "Pictures" tab, photos loaded | 119 fps | 0.7% |
+  | Fling 10,000 rows, before Everyrust asked for 120 Hz | 60 fps | every second one |
+  | Fling 10,000 rows | 120 fps | 0.1% |
+  | Fling the "Pictures" tab, photos loaded | 119 fps | 0.6% |
   | Shuffle the "Pictures" tab | 112 fps | 2.5% |
   | Open and close an accordion | 95 fps | 6.4% |
   | Fling Android's own Settings | 120 fps | 0% |
@@ -27,23 +27,17 @@ that doesn't ask stays at 60 Hz. When it asks, the same app reaches 119 fps.
   Animations are short, so a few skipped frames change their mean a lot. Opening the tab with
   10,000 rows has one slow frame of 40 to 55 ms. We don't know why yet.
 
-  The battery was at 2 to 13%, and one phone doesn't stand for all.
-- **Why 60:** the system had a limit of 60 Hz for our window, which our code doesn't set. This
-  in `MainActivity` lifted it, and the screen still went back to 60 Hz at rest:
-
-  ```kotlin
-  window.attributes = window.attributes.apply {
-      preferredDisplayModeId = display!!.supportedModes.maxBy { it.refreshRate }.modeId
-  }
-  ```
-
-  It is not in Everyrust yet. `display` needs Android 11, and it could use more battery.
+  The battery was at 2 to 19%, and one phone doesn't stand for all.
+- **Why it was 60:** the system had a limit of 60 Hz for our window, which our code didn't set.
+  Now `EveryrustApp` asks for the fastest mode with the same resolution. The screen still goes
+  back to 60 Hz at rest. An app that sets `preferredDisplayModeId` itself keeps its choice. We
+  haven't measured what this costs in battery.
 - **Android emulator:** its results vary too much to use.
 - **Browser:** not measured.
 
 ## To do
 
-- [ ] Decide if Everyrust asks for the fastest rate on Android, for every app or as an option.
+- [ ] Measure how much more battery it uses.
 - [ ] Measure on an Android phone of another maker, and with a full battery.
 - [ ] Do the same on an iPhone Pro, with the Animation Hitches template of Instruments.
 - [ ] Find out what takes the time when the tab with 10,000 rows opens.
