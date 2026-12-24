@@ -12,6 +12,9 @@ internal interface Transport {
 
     /** Gives the app the result of an effect. */
     fun resolve(response: ByteArray): ByteArray
+
+    /** Calls [show] with the whole UI when the app has new code. This is only for development. */
+    fun onReload(show: (ByteArray) -> Unit) {}
 }
 
 /** Calls the functions that the Rust macro `everyrust_ui::export_app!` defines. */

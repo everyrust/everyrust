@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "everyrust_cli",
     "everyrust_core",
+    "everyrust_dev",
     "everyrust_http",
     "everyrust_kv",
     "everyrust_macros",

@@ -8,7 +8,7 @@ are below.
 | | iOS | Android | Browser | State |
 | --- | --- | --- | --- | --- |
 | 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
-| 2. Hot reload | The same for all | The same for all | The same for all | Next |
+| 2. Hot reload | The same for all | The same for all | The same for all | Done |
 | 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Planned |
 | 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
 | 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
@@ -16,14 +16,27 @@ are below.
 A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
 browsers have no control, so we look at the options first.
 
+## The order
+
+1. **Plugins:** a way for an app to add its own native view and its own native call, in Swift and
+   Kotlin, without a change to Everyrust. `export_app!` can't take these today. Each native feature
+   is then a library of its own, and anybody can write one. The first plugin is share, copy and
+   paste, and opening a link, because it is small and most apps need it.
+2. **The life of the app and links into it:** the app goes to the background and comes back, and a
+   link opens the right screen.
+3. **Photo picker,** then the camera. This brings permissions.
+4. **The other must-haves,** in this order: device information (version, language, online),
+   haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
+   and passkeys, face or fingerprint, and a database.
+
+Everything under [Later](#later), and location with maps, comes after these. Animations don't
+depend on plugins, so they can come at any time.
+
 ## Hot reload
 
-The renderers get only JSON, so the Rust code doesn't need to run on the phone while you develop.
-It can run on your computer and send the same JSON over the network. After a change, only the Rust
-code is built again, and the app stays open.
-
-The open question is how the model survives, such as the text in a form. We could send the past
-events again, or save the model, which then has to support it.
+Done: [how it works, and its limits](../everyrust_cli/README.md#hot-reload). Missing are an iPhone
+with a cable, which can't reach the computer yet, and a change of a large app, which we have not
+measured.
 
 ## Camera and photos
 
@@ -70,6 +83,8 @@ privacy forms short.
 | Links that open the app | Universal Links | App Links | Address of the page | Built in |
 | Copy and paste | UIPasteboard | ClipboardManager | Clipboard API | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
+| The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility | Built in |
+| Version, language, online | Bundle, Locale, NWPathMonitor | PackageManager, Locale, ConnectivityManager | `navigator` | Plugin |
 | Haptics | sensoryFeedback | HapticFeedback | None on an iPhone | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
@@ -97,7 +112,3 @@ privacy forms short.
 | Sensors | Core Motion | SensorManager | Device events |
 | Charts | Swift Charts | None | None |
 | Crash reports and statistics | MetricKit, or a service | Play Vitals, or a service | A service |
-
-**What comes before the add-ons:** a way for an app to add its own native view and its own native
-call, in Swift and Kotlin, without a change to Everyrust. Then anybody can write an add-on, and we
-don't have to build all of this ourselves.

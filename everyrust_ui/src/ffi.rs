@@ -1,7 +1,9 @@
 use everyrust_core::App;
 use serde::{Deserialize, Serialize};
 
+use crate::diff::Tree;
 use crate::effects::{Answered, EffectRequest, EffectResponse, Outstanding};
+use crate::replay::{self, Recorder};
 use crate::{Action, Node, Patch, Theme, UiEffect, UiError, UiEvent, UiRuntime, Update, Width};
 
 /// What the renderer receives after each call.
@@ -17,7 +19,16 @@ pub struct Reply {
 }
 
 impl Reply {
-    fn to_json(&self) -> Vec<u8> {
+    pub(crate) const fn error(error: String) -> Self {
+        Self {
+            patches: Vec::new(),
+            effects: Vec::new(),
+            error: Some(error),
+            theme: None,
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> Vec<u8> {
         serde_json::to_vec(self).expect("a reply has only types that JSON supports")
     }
 }
@@ -33,7 +44,9 @@ pub struct Host<A: App> {
     on_width: Option<fn(Width) -> A::Event>,
     width: Width,
     theme: Option<Theme>,
-    outstanding: Outstanding,
+    pub(crate) outstanding: Outstanding,
+    /// Only during development.
+    pub(crate) recorder: Option<Recorder>,
 }
 
 impl<A> Default for Host<A>
@@ -49,6 +62,7 @@ where
             width: Width::default(),
             theme: None,
             outstanding: Outstanding::default(),
+            recorder: None,
         }
     }
 }
@@ -117,12 +131,21 @@ where
         }
     }
 
+    pub(crate) const fn tree(&self) -> &Tree<A::Event> {
+        self.ui.tree()
+    }
+
     pub(crate) fn handle(&mut self, event: UiEvent) -> Reply {
+        let entry = self.recorder.as_ref();
+        let entry = entry.and_then(|_| replay::entry(self.tree(), &event));
         let result = if let Action::Resize { width } = event.action {
             Ok(self.resize(Width::of(width)))
         } else {
             self.ui.dispatch(event)
         };
+        if let (Ok(_), Some(recorder), Some(entry)) = (&result, &mut self.recorder, entry) {
+            recorder.push(entry);
+        }
         self.reply(result)
     }
 
@@ -139,7 +162,12 @@ where
     }
 
     pub(crate) fn respond(&mut self, response: EffectResponse) -> Reply {
+        let entry = self.recorder.as_mut();
+        let entry = entry.and_then(|recorder| recorder.answered(&response));
         let result = self.answer(response);
+        if let (Ok(_), Some(recorder), Some(entry)) = (&result, &mut self.recorder, entry) {
+            recorder.push(entry);
+        }
         self.reply(result)
     }
 
@@ -162,18 +190,19 @@ where
 
     fn reply(&mut self, result: Result<Update<UiEffect>, UiError>) -> Reply {
         match result {
-            Ok(update) => Reply {
-                patches: update.patches,
-                effects: self.outstanding.register(update.effects),
-                error: None,
-                theme: None,
-            },
-            Err(error) => Reply {
-                patches: Vec::new(),
-                effects: Vec::new(),
-                error: Some(error.to_string()),
-                theme: None,
-            },
+            Ok(update) => {
+                let effects = self.outstanding.register(update.effects);
+                if let Some(recorder) = &mut self.recorder {
+                    recorder.asked(&effects);
+                }
+                Reply {
+                    patches: update.patches,
+                    effects,
+                    error: None,
+                    theme: None,
+                }
+            }
+            Err(error) => Reply::error(error.to_string()),
         }
     }
 }
@@ -233,7 +262,7 @@ macro_rules! export_app {
                 wasm_bindgen = $crate::wasm_bindgen
             )]
             pub fn everyrust_run() {
-                $crate::web::run(new_host(), env!("CARGO_PKG_NAME"));
+                $crate::web::run(new_host(), env!("CARGO_PKG_NAME"), cfg!(debug_assertions));
             }
 
             #[cfg(not(target_arch = "wasm32"))]
@@ -263,6 +292,35 @@ macro_rules! export_app {
                             len: bytes.len(),
                         }
                     }
+                }
+
+                /// Which app this is, so that a development server can't take the place of
+                /// another one.
+                #[unsafe(no_mangle)]
+                pub extern "C" fn everyrust_name() -> EveryrustBytes {
+                    env!("CARGO_CRATE_NAME").as_bytes().to_vec().into()
+                }
+
+                /// For `everyrust dev`, which builds the app without optimisations.
+                ///
+                /// # Safety
+                ///
+                /// `data` has to point to `len` bytes that stay valid during the call.
+                #[cfg(debug_assertions)]
+                #[unsafe(no_mangle)]
+                pub unsafe extern "C" fn everyrust_develop(
+                    data: *const u8,
+                    len: usize,
+                ) -> EveryrustBytes {
+                    // SAFETY: the caller promises that the bytes are valid.
+                    let request = unsafe { slice(data, len) };
+                    let develop = std::panic::AssertUnwindSafe(|| host().develop(request));
+                    // The message is in the terminal by now. The server sees that this process
+                    // ends, and starts another one.
+                    let Ok(answer) = std::panic::catch_unwind(develop) else {
+                        std::process::exit(101)
+                    };
+                    answer.into()
                 }
 
                 #[unsafe(no_mangle)]

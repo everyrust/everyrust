@@ -12,6 +12,8 @@ typedef struct EveryrustBytes {
     size_t len;
 } EveryrustBytes;
 
+// The name of the Rust library.
+EveryrustBytes everyrust_name(void);
 EveryrustBytes everyrust_start(void);
 EveryrustBytes everyrust_dispatch(const uint8_t *data, size_t len);
 EveryrustBytes everyrust_resolve(const uint8_t *data, size_t len);

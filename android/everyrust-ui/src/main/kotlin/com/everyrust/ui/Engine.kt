@@ -43,6 +43,10 @@ internal class Engine(
 
     init {
         receive(transport.start())
+        transport.onReload {
+            failure = null
+            receive(it)
+        }
     }
 
     fun send(node: UiNode, action: Action) {

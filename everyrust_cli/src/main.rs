@@ -23,6 +23,11 @@ everyrust new <folder> [--id <id>]
 everyrust add [<widget>]
   Copies a widget into the ui folder of your app. The code is yours to change.
   Without a name, it says which widgets there are.
+
+everyrust dev
+  Hot reload for iOS and Android. Start it in the folder of your app, and then run the
+  app from Xcode or Android Studio. After you save a file, the open app has the new code.
+  For the web, `cargo run -p <app>_web` does the same.
 ";
 
 fn main() -> Result<()> {
@@ -41,7 +46,9 @@ fn main() -> Result<()> {
             println!("It is yours to change. The comment in it says how to use it.");
             return Ok(());
         }
-        [] | ["help" | "--help" | "-h"] | ["new" | "add", "--help" | "-h"] => {
+        ["dev"] => return everyrust_dev::run(&std::env::current_dir()?),
+        [everyrust_dev::RUN_APP, library, port] => return everyrust_dev::run_app(library, port),
+        [] | ["help" | "--help" | "-h"] | ["new" | "add" | "dev", "--help" | "-h"] => {
             print!("{HELP}");
             return Ok(());
         }

@@ -86,6 +86,18 @@ cargo run -p my_app_web
 Then open `http://localhost:8080`. The README in `my-app` says how to run it on iOS and
 Android. Keep the cloned folder, because new apps use the crates in it.
 
+### Hot reload
+
+Change the code and save: the open page has the new code in a few seconds, with the same screen
+open and the same text in the fields. For iOS and Android, run this in the folder of the app, and
+then start the debug version of the app from Xcode or Android Studio:
+
+```sh
+everyrust dev
+```
+
+[How it works, and its limits](./everyrust_cli/README.md#hot-reload).
+
 ## Widgets
 
 The [UI guide](./everyrust_ui/README.md) lists the widgets, and explains layout, themes,
@@ -161,7 +173,8 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
-| [`everyrust_cli`](./everyrust_cli)             | The command `everyrust new`                                |
+| [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add` and `dev`       |
+| [`everyrust_dev`](./everyrust_dev)             | Hot reload, for the two above                              |
 
 ## Examples
 

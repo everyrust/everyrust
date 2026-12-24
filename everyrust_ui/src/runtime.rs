@@ -4,7 +4,7 @@ use everyrust_core::{
 };
 use everyrust_http::protocol::HttpRequest;
 use everyrust_kv::KeyValueOperation;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::date::{ClockOperation, Date, Days, Time};
@@ -33,7 +33,7 @@ pub struct UiEvent {
     pub action: Action,
 }
 
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Action {
     /// A button was pressed.
@@ -119,6 +119,10 @@ impl<A: App> UiRuntime<A> {
     /// [`refresh`](Self::refresh) after you change the model through it.
     pub const fn core(&self) -> &Core<A> {
         &self.core
+    }
+
+    pub(crate) const fn tree(&self) -> &Tree<A::Event> {
+        &self.tree
     }
 }
 
