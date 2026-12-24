@@ -17,6 +17,12 @@ private let results: [EffectResult] = [
     .value(nil),
     .value(Data([0, 255])),
     .failed(reason: .io, message: "locked"),
+    .rows([
+        SQLRows(
+            columns: ["?", "?", "?", "?", "?"],
+            rows: [[.integer(.max), .real(5), .text("ཀ"), .blob(Data([0, 255])), .null]])
+    ]),
+    .failed(reason: .constraint, message: "NOT NULL"),
     .message(pressed: false),
     .message(pressed: false),
     .message(pressed: true),
@@ -48,8 +54,8 @@ struct EffectProtocolTests {
         let engine = Engine(transport: transport, effects: fake)
 
         // Each one gives way to the next one.
-        let deleted = ShortMessage(id: 15, text: "Note deleted", action: "Undo")
-        let copied = ShortMessage(id: 14, text: "Copied", action: nil)
+        let deleted = ShortMessage(id: 17, text: "Note deleted", action: "Undo")
+        let copied = ShortMessage(id: 16, text: "Copied", action: nil)
         #expect(engine.message == deleted)
         engine.close(copied, pressed: true)
         #expect(engine.message == deleted)
@@ -80,6 +86,21 @@ struct EffectProtocolTests {
                 .secureWrite(key: "token", value: Data([0, 255])),
                 .secureRead(key: "token"),
                 .secureDelete(key: "token"),
+                .database(
+                    name: "shop", migrations: ["CREATE TABLE tea (id INTEGER PRIMARY KEY)"],
+                    statements: [
+                        SQLStatement(
+                            sql: "SELECT ?, ?, ?, ?, ?",
+                            params: [
+                                .integer(.max), .real(5), .text("ཀ"), .blob(Data([0, 255])), .null,
+                            ])
+                    ]),
+                .database(
+                    name: "shop", migrations: ["CREATE TABLE tea (id INTEGER PRIMARY KEY)"],
+                    statements: [
+                        SQLStatement(sql: "DELETE FROM tea", params: []),
+                        SQLStatement(sql: "INSERT INTO tea VALUES (?)", params: [.integer(1)]),
+                    ]),
             ])
         let actual = try transport.responses.map { try JSONSerialization.jsonObject(with: $0) }
         let expected = try JSONSerialization.jsonObject(with: fixture("results")) as! NSArray
@@ -180,6 +201,111 @@ struct StorageTests {
             return
         }
         try? FileManager.default.removeItem(at: directory)
+    }
+}
+
+@MainActor
+struct DatabaseTests {
+    private let directory = FileManager.default.temporaryDirectory
+        .appending(path: "everyrust-\(UUID())")
+    private let tables = [
+        "CREATE TABLE tea (id TEXT PRIMARY KEY, stock INTEGER CHECK (stock >= 0))",
+        "CREATE TABLE bill (tea TEXT REFERENCES tea (id))",
+    ]
+
+    private func effects() -> NativeEffects {
+        NativeEffects(
+            configuration: .ephemeral, directory: directory, keychainService: "not used")
+    }
+
+    private func run(
+        _ effects: NativeEffects, _ statements: [(String, [SQLValue])], migrations: [String]? = nil
+    ) async -> EffectResult {
+        await effects.result(
+            .database(
+                name: "shop", migrations: migrations ?? tables,
+                statements: statements.map { SQLStatement(sql: $0.0, params: $0.1) }))
+    }
+
+    private func reason(_ result: EffectResult) -> EffectResult.FailureReason? {
+        if case .failed(let reason, _) = result { reason } else { nil }
+    }
+
+    @Test func keepsEveryKindOfValue() async {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let values: [SQLValue] = [
+            .integer(.min), .integer(.max), .real(0.1), .real(5), .text("ཀ\0 'x'"), .text(""),
+            .blob(Data([0, 255])), .blob(Data()), .null,
+        ]
+        let marks = values.map { _ in "?" }.joined(separator: ",")
+        let columns = values.indices.map { "c\($0)" }
+        let table = ["CREATE TABLE a (\(columns.joined(separator: ",")))"]
+        let insert = ("INSERT INTO a VALUES (\(marks))", values)
+        #expect(
+            await run(effects(), [insert, insert], migrations: table)
+                == .rows([SQLRows(changed: 1), SQLRows(changed: 1)]))
+        // As after a restart.
+        #expect(
+            await run(effects(), [("SELECT * FROM a", []), ("DELETE FROM a", [])], migrations: table)
+                == .rows([SQLRows(columns: columns, rows: [values, values]), SQLRows(changed: 2)]))
+    }
+
+    @Test func doesAllOrNothing() async {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let effects = effects()
+        _ = await run(effects, [("INSERT INTO tea VALUES ('t', 1)", [])])
+        let sell: [(String, [SQLValue])] = [
+            ("INSERT INTO bill VALUES (?)", [.text("t")]),
+            ("UPDATE tea SET stock = stock - 1", []),
+        ]
+        #expect(await run(effects, sell) == .rows([SQLRows(changed: 1), SQLRows(changed: 1)]))
+        #expect(await reason(run(effects, sell)) == .constraint)
+        let count = SQLRows(columns: ["n"], rows: [[.integer(1)]])
+        #expect(await run(effects, [("SELECT count(*) AS n FROM bill", [])]) == .rows([count]))
+        #expect(await reason(run(effects, [("INSERT INTO bill VALUES ('x')", [])])) == .constraint)
+        // Mistakes in the SQL.
+        #expect(await reason(run(effects, [("SELEC 1", [])])) == .io)
+        #expect(await reason(run(effects, [("SELECT ?, ?", [.null])])) == .io)
+        #expect(await reason(run(effects, [("SELECT ?", [.null, .null])])) == .io)
+        #expect(await reason(run(effects, [("SELECT 9e999", [])])) == .io)
+        #expect(await run(effects, [("SELECT count(*) AS n FROM bill", [])]) == .rows([count]))
+    }
+
+    @Test func doesOnlyNewMigrations() async {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = effects()
+        _ = await run(
+            first, [("INSERT INTO tea VALUES ('t', 1)", []), ("INSERT INTO bill VALUES ('t')", [])])
+
+        // It would leave a bill without its tea, so nothing changes.
+        let broken = tables + ["CREATE TABLE x (y)", "DELETE FROM tea"]
+        #expect(await reason(run(first, [], migrations: broken)) == .constraint)
+
+        let next =
+            tables + [
+                "CREATE TABLE new_tea (id TEXT PRIMARY KEY, name TEXT)",
+                "INSERT INTO new_tea SELECT id, 'old' FROM tea", "DROP TABLE tea",
+                "ALTER TABLE new_tea RENAME TO tea",
+            ]
+        let name = [("SELECT name FROM tea JOIN bill ON tea = id", [SQLValue]())]
+        let old = EffectResult.rows([SQLRows(columns: ["name"], rows: [[.text("old")]])])
+        // The first one is still open, as when only the code of the app is replaced.
+        #expect(await run(first, name, migrations: next) == old)
+        #expect(await run(effects(), name, migrations: next) == old)
+        // Foreign keys are on again.
+        let bill = [("INSERT INTO bill VALUES ('x')", [SQLValue]())]
+        #expect(await reason(run(first, bill, migrations: next)) == .constraint)
+        // An older version of the app.
+        #expect(await reason(run(effects(), [])) == .io)
+    }
+
+    @Test func aFileThatIsNotADatabaseIsReported() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let folder = directory.appending(path: "databases")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let text = Data(String(repeating: "not a database ", count: 100).utf8)
+        try text.write(to: folder.appending(path: "shop.sqlite"))
+        #expect(await reason(run(effects(), [])) == .io)
     }
 }
 

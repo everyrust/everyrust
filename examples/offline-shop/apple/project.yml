@@ -1,0 +1,48 @@
+name: "OfflineShop"
+configs:
+  Debug: debug
+  Profile: release
+  Release: release
+schemes:
+  "OfflineShop":
+    build:
+      targets:
+        "OfflineShop": all
+    run:
+      config: Debug
+    profile:
+      config: Profile
+    archive:
+      config: Release
+packages:
+  EveryrustUI:
+    path: ../../../swift/EveryrustUI
+targets:
+  "OfflineShop":
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [App]
+    dependencies:
+      - package: EveryrustUI
+        product: EveryrustHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.example.offlineshop
+      # So that no app name is also the name of a Swift module.
+      PRODUCT_MODULE_NAME: AppShell
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      INFOPLIST_FILE: App/Info.plist
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_CFBundleDisplayName: "Offline Shop"
+      # The script below runs cargo, which reads files all over the repository.
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+      LIBRARY_SEARCH_PATHS: $(inherited) "$(BUILT_PRODUCTS_DIR)/rust"
+      OTHER_LDFLAGS: $(inherited) -loffline_shop
+    preBuildScripts:
+      - name: Build Rust
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/build-rust.sh"
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/rust/liboffline_shop.a

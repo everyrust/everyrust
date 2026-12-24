@@ -1,4 +1,5 @@
-//! What crosses the boundary when an app uses HTTP, storage, the clock or short messages.
+//! What crosses the boundary when an app uses HTTP, storage, a database, the clock or short
+//! messages.
 //!
 //! The native side does the work and answers with the id of the request. It has
 //! only a few simple operations, and everything else is done here.
@@ -7,6 +8,7 @@ use std::collections::HashMap;
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use everyrust_core::Request;
+use everyrust_db::{DatabaseError, DatabaseOperation, Rows, Statement};
 use everyrust_http::{
     HttpError,
     protocol::{HttpHeader, HttpRequest, HttpResponse, HttpResult},
@@ -70,6 +72,13 @@ pub enum Effect {
     SecureWrite { key: String, value: Bytes },
     /// Answered with no value.
     SecureDelete { key: String },
+    /// Does the migrations that this database has not done yet, and then all statements or none.
+    /// Answered with one result for each statement.
+    Database {
+        name: &'static str,
+        migrations: &'static [&'static str],
+        statements: Vec<Statement>,
+    },
     /// Answered with the date and time where the user is.
     Now,
     /// Shown for a few seconds. Answered when it is gone.
@@ -121,6 +130,9 @@ pub enum EffectResult {
     Keys {
         keys: Vec<String>,
     },
+    Rows {
+        results: Vec<Rows>,
+    },
     Now {
         date: Date,
         time: Time,
@@ -144,6 +156,8 @@ pub enum Reason {
     Io,
     Timeout,
     Url,
+    /// The data breaks a rule of a table in a database.
+    Constraint,
     /// The platform can't do this at all.
     Unavailable,
 }
@@ -156,6 +170,7 @@ pub enum Answered {
         Request<SecureStorageOperation>,
         Result<Option<Vec<u8>>, SecureStorageError>,
     ),
+    Database(Request<DatabaseOperation>, Result<Vec<Rows>, DatabaseError>),
     Clock(Request<ClockOperation>, Now),
     Message(Request<MessageOperation>, bool),
     Plugin(Request<PluginOperation>, Result<String, PluginError>),
@@ -165,6 +180,7 @@ enum Waiting {
     Http(Request<HttpRequest>),
     Storage(Request<KeyValueOperation>),
     SecureStorage(Request<SecureStorageOperation>),
+    Database(Request<DatabaseOperation>),
     Clock(Request<ClockOperation>),
     Message(Request<MessageOperation>),
     Plugin(Request<PluginOperation>),
@@ -206,6 +222,10 @@ impl Outstanding {
                         secure_effect(&request.operation),
                         Waiting::SecureStorage(request),
                     ),
+                    UiEffect::Database(request) => (
+                        database_effect(&request.operation),
+                        Waiting::Database(request),
+                    ),
                     UiEffect::Clock(request) => (Effect::Now, Waiting::Clock(request)),
                     UiEffect::Message(request) => {
                         let MessageOperation { text, action } = request.operation.clone();
@@ -236,6 +256,9 @@ impl Outstanding {
             }
             Waiting::SecureStorage(request) => {
                 Answered::SecureStorage(request, secure_result(response.result))
+            }
+            Waiting::Database(request) => {
+                Answered::Database(request, database_result(response.result))
             }
             Waiting::Clock(request) => match response.result {
                 EffectResult::Now { date, time } => Answered::Clock(request, Now { date, time }),
@@ -271,7 +294,7 @@ fn http_result(result: EffectResult) -> HttpResult {
             body: body.0,
         }),
         EffectResult::Failed { reason, message } => HttpResult::Err(match reason {
-            Reason::Io | Reason::Unavailable => HttpError::Io(message),
+            Reason::Io | Reason::Constraint | Reason::Unavailable => HttpError::Io(message),
             Reason::Timeout => HttpError::Timeout,
             Reason::Url => HttpError::Url(message),
         }),
@@ -302,7 +325,7 @@ fn storage_result(operation: &KeyValueOperation, result: EffectResult) -> KeyVal
             return KeyValueResult::Err {
                 error: match reason {
                     Reason::Timeout => KeyValueError::Timeout,
-                    Reason::Io | Reason::Url | Reason::Unavailable => KeyValueError::Io { message },
+                    _ => KeyValueError::Io { message },
                 },
             };
         }
@@ -359,6 +382,31 @@ fn secure_result(result: EffectResult) -> Result<Option<Vec<u8>>, SecureStorageE
         } => Err(SecureStorageError::Unavailable),
         EffectResult::Failed { message, .. } => Err(SecureStorageError::Failed(message)),
         _ => Err(SecureStorageError::Failed(WRONG_ANSWER.into())),
+    }
+}
+
+fn database_effect(operation: &DatabaseOperation) -> Effect {
+    let DatabaseOperation {
+        name,
+        migrations,
+        statements,
+    } = operation.clone();
+    Effect::Database {
+        name,
+        migrations,
+        statements,
+    }
+}
+
+fn database_result(result: EffectResult) -> Result<Vec<Rows>, DatabaseError> {
+    match result {
+        EffectResult::Rows { results } => Ok(results),
+        EffectResult::Failed { reason, message } => Err(match reason {
+            Reason::Unavailable => DatabaseError::Unavailable,
+            Reason::Constraint => DatabaseError::Constraint(message),
+            Reason::Io | Reason::Timeout | Reason::Url => DatabaseError::Failed(message),
+        }),
+        _ => Err(DatabaseError::Failed(WRONG_ANSWER.into())),
     }
 }
 

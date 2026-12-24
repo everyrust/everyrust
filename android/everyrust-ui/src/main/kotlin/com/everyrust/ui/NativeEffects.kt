@@ -41,7 +41,7 @@ internal fun interface EffectRunner {
     fun run(effect: Effect, done: (EffectResult) -> Unit)
 }
 
-/** Uses OkHttp, files, the Keystore and the clock. */
+/** Uses OkHttp, files, the Keystore, SQLite and the clock. */
 internal class NativeEffects(
     directory: File,
     secureDirectory: File,
@@ -59,10 +59,14 @@ internal class NativeEffects(
     )
 
     private val storage = Storage(directory)
+    private val databases = Databases(File(directory, "databases"))
     private val secureStorage = SecureStorage(Storage(secureDirectory), secretKey)
 
     /** One thread, so that a read sees the writes before it. */
     private val storageThread = Executors.newSingleThreadExecutor()
+
+    /** Another one, so that a long query doesn't hold up the rest. */
+    private val databaseThread = Executors.newSingleThreadExecutor()
 
     // The same time as on Apple platforms.
     private val client =
@@ -80,6 +84,7 @@ internal class NativeEffects(
                 val now = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
                 finish(EffectResult.Now(now.toLocalDate(), now.toLocalTime()))
             }
+            is Effect.Database -> databaseThread.execute { finish(databases.run(effect)) }
             is Effect.SecureRead,
             is Effect.SecureWrite,
             is Effect.SecureDelete ->

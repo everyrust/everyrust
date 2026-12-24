@@ -172,6 +172,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
 | [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
+| [`everyrust_db`](./everyrust_db)               | SQLite database capability                                 |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
 | [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add` and `dev`       |
@@ -183,6 +184,7 @@ With the UI in Rust:
 
 - [`tea-shop`](./examples/tea-shop): a small shop with a cart, an order form and a theme
 - [`notes-native`](./examples/notes-native): notes kept on the device, and a tab to try the widgets
+- [`offline-shop`](./examples/offline-shop): 10,000 products and their bills in a database on the device
 
 With the logic in Rust and a UI written for each platform, as in Crux:
 [`counter`](./examples/counter), [`counter-http`](./examples/counter-http),
