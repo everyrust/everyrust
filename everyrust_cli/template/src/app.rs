@@ -5,7 +5,7 @@ use everyrust_core::{App, Command, render::render};
 use everyrust_ui::prelude::*;
 
 use crate::{
-    core::{i18n, logger},
+    core::{env::Flavor, i18n, logger},
     features::{notes, settings},
 };
 
@@ -51,7 +51,7 @@ impl App for Root {
         match event {
             Event::Started => {
                 logger::start();
-                log::info!("started");
+                log::info!("started, {:?}", Flavor::CURRENT);
                 notes::start()
                     .map_event(Event::Notes)
                     .and(settings::start().map_event(Event::Settings))

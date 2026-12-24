@@ -1,5 +1,5 @@
-//! Keeps values on the device, as JSON. It is not encrypted, so don't keep passwords or tokens
-//! here.
+//! Keeps values on the device, as JSON. It is not encrypted, so secrets belong in `security`
+//! and not here.
 
 use everyrust_core::Command;
 use everyrust_ui::{prelude::*, storage::error::KeyValueError};

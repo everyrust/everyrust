@@ -3,13 +3,13 @@
 //!
 //! Others can read the log, so never write passwords, tokens or what the user typed into it.
 
-use super::constants::LOG_LEVEL;
+use super::env::env;
 
 /// Call it once, when the app starts.
 #[cfg(target_os = "android")]
 pub fn start() {
     let config = android_logger::Config::default()
-        .with_max_level(LOG_LEVEL)
+        .with_max_level(env().log_level)
         .with_tag(env!("CARGO_PKG_NAME"));
     android_logger::init_once(config);
 }
@@ -17,7 +17,7 @@ pub fn start() {
 /// Call it once, when the app starts.
 #[cfg(target_arch = "wasm32")]
 pub fn start() {
-    if let Some(level) = LOG_LEVEL.to_level() {
+    if let Some(level) = env().log_level.to_level() {
         // It fails only if there is a logger already.
         let _ = console_log::init_with_level(level);
     }
@@ -28,7 +28,7 @@ pub fn start() {
 pub fn start() {
     // It fails only if there is a logger already.
     if log::set_logger(&Console).is_ok() {
-        log::set_max_level(LOG_LEVEL);
+        log::set_max_level(env().log_level);
     }
 }
 
@@ -38,7 +38,7 @@ struct Console;
 #[cfg(not(any(target_os = "android", target_arch = "wasm32")))]
 impl log::Log for Console {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
-        metadata.level() <= LOG_LEVEL
+        metadata.level() <= env().log_level
     }
 
     fn log(&self, record: &log::Record) {

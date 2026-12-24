@@ -79,11 +79,33 @@
     },
     {
       "effect": {
+        "key": "token",
+        "type": "secureWrite",
+        "value": "AP8="
+      },
+      "id": 10
+    },
+    {
+      "effect": {
+        "key": "token",
+        "type": "secureRead"
+      },
+      "id": 11
+    },
+    {
+      "effect": {
+        "key": "token",
+        "type": "secureDelete"
+      },
+      "id": 12
+    },
+    {
+      "effect": {
         "action": "View",
         "text": "Saved",
         "type": "message"
       },
-      "id": 10
+      "id": 13
     },
     {
       "effect": {
@@ -91,7 +113,7 @@
         "text": "Copied",
         "type": "message"
       },
-      "id": 11
+      "id": 14
     },
     {
       "effect": {
@@ -99,7 +121,7 @@
         "text": "Note deleted",
         "type": "message"
       },
-      "id": 12
+      "id": 15
     }
   ],
   "error": null,

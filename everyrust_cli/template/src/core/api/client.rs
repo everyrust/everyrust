@@ -6,9 +6,9 @@ use everyrust_ui::{
 use serde::{Serialize, de::DeserializeOwned};
 
 use super::ApiError;
-use crate::core::constants::API_URL;
+use crate::core::env::env;
 
-/// Sends requests to [`API_URL`]. Call it from the `data.rs` of a feature:
+/// Sends requests to the `api_url` in `core/env`. Call it from the `data.rs` of a feature:
 ///
 /// ```ignore
 /// // TasksLoaded(Result<Vec<Task>, ApiError>)
@@ -22,8 +22,8 @@ pub struct ApiClient {
 }
 
 impl ApiClient {
-    /// Sends the token of a signed-in user with each request. Keep it in the model only:
-    /// what `storage` keeps is not encrypted. It panics if a token has a line break.
+    /// Sends the token of a signed-in user with each request. To keep it after a restart,
+    /// use `security` and not `storage`, which is not encrypted. It panics if a token has a line break.
     pub fn with_token(token: impl Into<String>) -> Self {
         Self {
             token: Some(token.into()),
@@ -97,7 +97,7 @@ impl ApiClient {
 }
 
 fn url(path: &str) -> String {
-    format!("{API_URL}/{}", path.trim_start_matches('/'))
+    format!("{}/{}", env().api_url, path.trim_start_matches('/'))
 }
 
 fn send<T, Event>(

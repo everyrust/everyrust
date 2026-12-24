@@ -14,7 +14,10 @@ use everyrust_http::{
 use everyrust_kv::{KeyValueError, KeyValueOperation, KeyValueResponse, KeyValueResult};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
-use crate::{ClockOperation, Date, MessageOperation, Now, Time, UiEffect};
+use crate::{
+    ClockOperation, Date, MessageOperation, Now, SecureStorageError, SecureStorageOperation, Time,
+    UiEffect,
+};
 
 /// Bytes that are a base64 string in JSON.
 #[derive(Debug)]
@@ -60,6 +63,12 @@ pub enum Effect {
     StorageDelete { key: String },
     /// Answered with all keys, in any order.
     StorageKeys,
+    /// Answered with the value.
+    SecureRead { key: String },
+    /// Answered with no value.
+    SecureWrite { key: String, value: Bytes },
+    /// Answered with no value.
+    SecureDelete { key: String },
     /// Answered with the date and time where the user is.
     Now,
     /// Shown for a few seconds. Answered when it is gone.
@@ -123,12 +132,18 @@ pub enum Reason {
     Io,
     Timeout,
     Url,
+    /// The platform can't do this at all.
+    Unavailable,
 }
 
 /// A request with its answer, ready for the app.
 pub enum Answered {
     Http(Request<HttpRequest>, HttpResult),
     Storage(Request<KeyValueOperation>, KeyValueResult),
+    SecureStorage(
+        Request<SecureStorageOperation>,
+        Result<Option<Vec<u8>>, SecureStorageError>,
+    ),
     Clock(Request<ClockOperation>, Now),
     Message(Request<MessageOperation>, bool),
 }
@@ -136,6 +151,7 @@ pub enum Answered {
 enum Waiting {
     Http(Request<HttpRequest>),
     Storage(Request<KeyValueOperation>),
+    SecureStorage(Request<SecureStorageOperation>),
     Clock(Request<ClockOperation>),
     Message(Request<MessageOperation>),
 }
@@ -163,6 +179,10 @@ impl Outstanding {
                         storage_effect(&request.operation),
                         Waiting::Storage(request),
                     ),
+                    UiEffect::SecureStorage(request) => (
+                        secure_effect(&request.operation),
+                        Waiting::SecureStorage(request),
+                    ),
                     UiEffect::Clock(request) => (Effect::Now, Waiting::Clock(request)),
                     UiEffect::Message(request) => {
                         let MessageOperation { text, action } = request.operation.clone();
@@ -187,6 +207,9 @@ impl Outstanding {
             Waiting::Storage(request) => {
                 let result = storage_result(&request.operation, response.result);
                 Answered::Storage(request, result)
+            }
+            Waiting::SecureStorage(request) => {
+                Answered::SecureStorage(request, secure_result(response.result))
             }
             Waiting::Clock(request) => match response.result {
                 EffectResult::Now { date, time } => Answered::Clock(request, Now { date, time }),
@@ -221,7 +244,7 @@ fn http_result(result: EffectResult) -> HttpResult {
             body: body.0,
         }),
         EffectResult::Failed { reason, message } => HttpResult::Err(match reason {
-            Reason::Io => HttpError::Io(message),
+            Reason::Io | Reason::Unavailable => HttpError::Io(message),
             Reason::Timeout => HttpError::Timeout,
             Reason::Url => HttpError::Url(message),
         }),
@@ -252,7 +275,7 @@ fn storage_result(operation: &KeyValueOperation, result: EffectResult) -> KeyVal
             return KeyValueResult::Err {
                 error: match reason {
                     Reason::Timeout => KeyValueError::Timeout,
-                    Reason::Io | Reason::Url => KeyValueError::Io { message },
+                    Reason::Io | Reason::Url | Reason::Unavailable => KeyValueError::Io { message },
                 },
             };
         }
@@ -287,6 +310,29 @@ fn storage_result(operation: &KeyValueOperation, result: EffectResult) -> KeyVal
         _ => return wrong_answer(),
     };
     KeyValueResult::Ok { response }
+}
+
+fn secure_effect(operation: &SecureStorageOperation) -> Effect {
+    match operation.clone() {
+        SecureStorageOperation::Get { key } => Effect::SecureRead { key },
+        SecureStorageOperation::Set { key, value } => Effect::SecureWrite {
+            key,
+            value: Bytes(value),
+        },
+        SecureStorageOperation::Delete { key } => Effect::SecureDelete { key },
+    }
+}
+
+fn secure_result(result: EffectResult) -> Result<Option<Vec<u8>>, SecureStorageError> {
+    match result {
+        EffectResult::Value { value } => Ok(value.map(|bytes| bytes.0)),
+        EffectResult::Failed {
+            reason: Reason::Unavailable,
+            ..
+        } => Err(SecureStorageError::Unavailable),
+        EffectResult::Failed { message, .. } => Err(SecureStorageError::Failed(message)),
+        _ => Err(SecureStorageError::Failed(WRONG_ANSWER.into())),
+    }
 }
 
 fn wrong_answer() -> KeyValueResult {

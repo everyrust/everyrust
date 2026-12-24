@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Work that the Rust app asks for.
 public enum Effect: Equatable, Sendable {
@@ -11,6 +12,12 @@ public enum Effect: Equatable, Sendable {
     case storageDelete(key: String)
     /// The result is all keys, in any order.
     case storageKeys
+    /// The result is the value.
+    case secureRead(key: String)
+    /// The result is no value.
+    case secureWrite(key: String, value: Data)
+    /// The result is no value.
+    case secureDelete(key: String)
     /// The result is the date and time where the user is.
     case now
     /// A short text that goes away, with the label of its button. The result is whether the
@@ -56,10 +63,11 @@ public protocol EffectRunner {
     func run(_ effect: Effect, done: @escaping @MainActor @Sendable (EffectResult) -> Void)
 }
 
-/// Uses `URLSession`, files and the clock.
+/// Uses `URLSession`, files, the Keychain and the clock.
 public final class NativeEffects: EffectRunner {
     private let session: URLSession
     private let storage: Storage
+    private let keychain: Keychain
     /// Serial, so that a read sees the writes before it.
     private let queue = DispatchQueue(label: "everyrust.storage", qos: .userInitiated)
 
@@ -71,12 +79,16 @@ public final class NativeEffects: EffectRunner {
         let app = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
         self.init(
             configuration: configuration,
-            directory: URL.applicationSupportDirectory.appending(path: "\(app)/everyrust-storage"))
+            directory: URL.applicationSupportDirectory.appending(path: "\(app)/everyrust-storage"),
+            keychainService: "\(app).everyrust-secure")
     }
 
-    init(configuration: URLSessionConfiguration, directory: URL) {
+    init(configuration: URLSessionConfiguration, directory: URL, keychainService: String) {
         session = URLSession(configuration: configuration)
         storage = Storage(directory: directory)
+        keychain = Keychain(
+            service: keychainService,
+            marker: directory.appendingPathComponent("keychain-in-use", isDirectory: false))
     }
 
     public func run(
@@ -90,8 +102,12 @@ public final class NativeEffects: EffectRunner {
             let result = EffectResult.now(date: LocalDate(now), time: LocalTime(now))
             return DispatchQueue.main.async { done(result) }
         }
-        queue.async { [storage] in
-            let result = storage.run(effect)
+        queue.async { [storage, keychain] in
+            let result =
+                switch effect {
+                case .secureRead, .secureWrite, .secureDelete: keychain.run(effect)
+                default: storage.run(effect)
+                }
             DispatchQueue.main.async { done(result) }
         }
     }
@@ -136,6 +152,83 @@ public final class NativeEffects: EffectRunner {
     }
 }
 
+/// Keeps secrets in the Keychain of this device. They are not in a backup, and can be read
+/// only while the device is unlocked.
+private struct Keychain {
+    let service: String
+    /// The Keychain stays when the user removes the app, but this file does not. Without it,
+    /// the secrets are from an earlier installation, maybe of someone else.
+    let marker: URL
+
+    func run(_ effect: Effect) -> EffectResult {
+        do {
+            try forgetEarlierInstallation()
+            switch effect {
+            case .secureRead(let key):
+                return try .value(read(key))
+            case .secureWrite(let key, let value):
+                try write(key, value)
+                return .value(nil)
+            case .secureDelete(let key):
+                try check(SecItemDelete(query(key) as CFDictionary), or: errSecItemNotFound)
+                return .value(nil)
+            default:
+                return .failed(reason: .io, message: "not a secure storage effect")
+            }
+        } catch {
+            return .failed(reason: .io, message: error.localizedDescription)
+        }
+    }
+
+    private func query(_ key: String?) -> [CFString: Any] {
+        var query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword, kSecAttrService: service,
+        ]
+        query[kSecAttrAccount] = key
+        return query
+    }
+
+    private func read(_ key: String) throws -> Data? {
+        var query = query(key)
+        query[kSecReturnData] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        try check(status, or: errSecItemNotFound)
+        return status == errSecSuccess ? item as? Data : nil
+    }
+
+    private func write(_ key: String, _ value: Data) throws {
+        let new: [CFString: Any] = [
+            kSecValueData: value,
+            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(query(key) as CFDictionary, new as CFDictionary)
+        try check(status, or: errSecItemNotFound)
+        if status == errSecItemNotFound {
+            let item = query(key).merging(new) { _, new in new }
+            try check(SecItemAdd(item as CFDictionary, nil))
+        }
+    }
+
+    private func forgetEarlierInstallation() throws {
+        let files = FileManager.default
+        if files.fileExists(atPath: marker.path) { return }
+        var status = errSecSuccess
+        // On a Mac, each call can delete only one.
+        while status == errSecSuccess { status = SecItemDelete(query(nil) as CFDictionary) }
+        try check(status, or: errSecItemNotFound)
+        try files.createDirectory(
+            at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: marker)
+    }
+
+    private func check(_ status: OSStatus, or other: OSStatus = errSecSuccess) throws {
+        if status != errSecSuccess && status != other {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
+    }
+}
+
 /// Keeps each value in its own file.
 private struct Storage {
     let directory: URL
@@ -165,7 +258,7 @@ private struct Storage {
                 return .value(previous)
             case .storageKeys:
                 return try .keys(keys())
-            case .http, .now, .message:
+            case .http, .secureRead, .secureWrite, .secureDelete, .now, .message:
                 return .failed(reason: .io, message: "not a storage effect")
             }
         } catch {

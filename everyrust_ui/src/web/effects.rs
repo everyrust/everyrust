@@ -61,6 +61,15 @@ impl Effects {
                 let (date, time) = dates::now();
                 Ok(EffectResult::Now { date, time })
             }
+            // A page has nowhere to keep a secret from its own scripts.
+            Work::Waiting(
+                Effect::SecureRead { .. }
+                | Effect::SecureWrite { .. }
+                | Effect::SecureDelete { .. },
+            ) => Ok(EffectResult::Failed {
+                reason: Reason::Unavailable,
+                message: String::new(),
+            }),
             // These continue in the order in which they came, and before any later one,
             // because all of them wait for the same promise.
             Work::Waiting(effect) => match self.database().await {
@@ -120,7 +129,12 @@ impl Stored {
             Effect::StorageRead { key }
             | Effect::StorageWrite { key, .. }
             | Effect::StorageDelete { key } => store.get(&key.into())?,
-            Effect::Http { .. } | Effect::Now | Effect::Message { .. } => {
+            Effect::Http { .. }
+            | Effect::SecureRead { .. }
+            | Effect::SecureWrite { .. }
+            | Effect::SecureDelete { .. }
+            | Effect::Now
+            | Effect::Message { .. } => {
                 unreachable!("not a storage effect")
             }
         };

@@ -10,11 +10,12 @@ src
 ├── core                what all features share
 │   ├── api             ApiClient, and why a request failed
 │   ├── cache.rs        keeps answers of the API for some minutes
-│   ├── constants       the URL of the API, the level of the log, and names of saved values
+│   ├── constants       fixed values, such as the names of saved values
 │   ├── enums           choices, such as Language
+│   ├── env             the URL of the API and the level of the log, for each build
 │   ├── i18n            the texts, with a file for each language
 │   ├── logger.rs       shows `log::info!` and others on each platform
-│   ├── security        empty. See below
+│   ├── security        keeps secrets, such as the token of the user
 │   ├── storage.rs      keeps values on the device
 │   ├── theme           colours, and the shape of buttons
 │   ├── ui              the app's own widgets. `everyrust add` copies more into it
@@ -64,6 +65,19 @@ connect a phone, and then:
 cd android && ./gradlew :app:installDebug
 ```
 
+## Debug, profile and production
+
+Each build has the values of one file in the folder [`env`](./env):
+
+| File              | Web                                | Xcode                | Android                  |
+| ----------------- | ---------------------------------- | -------------------- | ------------------------ |
+| `debug.json`      | `cargo run -p {{crate}}_web`       | Run                  | `:app:installDebug`      |
+| `profile.json`    | with `APP_ENV=profile` before it   | Product, Profile     | `:app:installProfile`    |
+| `production.json` | `cargo run -p {{crate}}_web build` | Product, Archive     | `:app:assembleRelease`   |
+
+For a new value, add it to `Env` in `src/core/env/mod.rs` and to all three files. They are part
+of the app, and everyone can read them, so don't put secrets there.
+
 ## Test
 
 The tests are in [`tests`](./tests), with a file for each feature. They use the app from the
@@ -79,9 +93,9 @@ cargo test --test notes     # one file
 - The app's id is `{{id}}`. Choose your own before you publish the app. It is in
   `apple/project.yml`, `android/app/build.gradle.kts` and `MainActivity.kt`.
 - There is no app icon or release signing yet.
-- Nothing that the app saves is encrypted. Everyrust can't use the Keychain of iOS or the
-  Keystore of Android yet, and a key in the app itself would protect nothing. Until then,
-  don't save passwords or tokens. `src/core/security` is the place for it.
+- What `core/storage.rs` and `core/cache.rs` save is not encrypted. Passwords and tokens belong
+  in `core/security`, which uses the Keychain of iOS and the Keystore of Android. A browser has
+  no such place, so there it gives an error.
 - Everyrust is not published, so the app uses the copy at `{{everyrust}}`. If you move
   one of them, change the path in `Cargo.toml`, `apple/project.yml` and
   `android/settings.gradle.kts`.

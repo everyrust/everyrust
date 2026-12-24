@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.serialization.json.JsonElement
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -12,6 +13,7 @@ import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,7 +26,17 @@ class EffectsTest {
     private fun fixture(name: String) =
         File(System.getProperty("fixtures"), "$name.json").readText()
 
-    private fun effects() = NativeEffects(File(folder.root, "storage")) { it.run() }
+    private val secureFolder
+        get() = File(folder.root, "secure")
+
+    private fun effects(key: String = "0123456789abcdef") =
+        NativeEffects(
+            File(folder.root, "storage"),
+            secureFolder,
+            { SecretKeySpec(key.encodeToByteArray(), "AES") },
+        ) {
+            it.run()
+        }
 
     private fun NativeEffects.result(effect: Effect): EffectResult =
         CompletableFuture<EffectResult>()
@@ -49,6 +61,9 @@ class EffectsTest {
                 EffectResult.Failed(FailureReason.Io, "disk full"),
                 EffectResult.Failed(FailureReason.Timeout, ""),
                 EffectResult.Now(LocalDate.of(2026, 12, 24), LocalTime.of(14, 30)),
+                EffectResult.Value(null),
+                EffectResult.Value(bytes),
+                EffectResult.Failed(FailureReason.Io, "locked"),
             )
         val responses = mutableListOf<JsonElement>()
         val transport =
@@ -73,7 +88,7 @@ class EffectsTest {
         // Each message gives way to the next one.
         val message = engine.message!!
         assertEquals("Note deleted" to "Undo", message.text to message.action)
-        engine.close(ShortMessage(11, "Copied", null), pressed = true)
+        engine.close(ShortMessage(14, "Copied", null), pressed = true)
         assertEquals(message, engine.message)
         engine.close(message, pressed = true)
         assertNull(engine.message)
@@ -95,6 +110,9 @@ class EffectsTest {
         assertEquals("a", (effects[3] as Effect.StorageDelete).key)
         assertEquals(Effect.StorageKeys, effects[5])
         assertEquals(Effect.Now, effects[8])
+        assertArrayEquals(bytes, (effects[9] as Effect.SecureWrite).value)
+        assertEquals("token", (effects[10] as Effect.SecureRead).key)
+        assertEquals("token", (effects[11] as Effect.SecureDelete).key)
         assertEquals(
             json.parseToJsonElement(fixture("results")),
             kotlinx.serialization.json.JsonArray(responses),
@@ -121,6 +139,40 @@ class EffectsTest {
         assertNull(second.value(Effect.StorageDelete("a")))
         assertEquals("A", second.value(Effect.StorageRead("A")))
     }
+
+    @Test
+    fun keepsSecretsEncrypted() {
+        val first = effects()
+        assertNull(first.value(Effect.SecureRead("token")))
+        assertNull(first.value(Effect.SecureDelete("token")))
+        val secret = "secret".encodeToByteArray()
+        repeat(2) { assertNull(first.value(Effect.SecureWrite("token", secret))) }
+
+        val restarted = effects()
+        assertEquals("secret", restarted.value(Effect.SecureRead("token")))
+        val file = secureFolder.listFiles()!!.single()
+        assertFalse(file.readBytes().decodeToString().contains("secret"))
+        val keys = restarted.result(Effect.StorageKeys) as EffectResult.Keys
+        assertEquals(emptyList<String>(), keys.keys)
+
+        // With another name, another key, or a changed byte.
+        file.copyTo(File(secureFolder, "admin.value"))
+        assertFails(restarted.result(Effect.SecureRead("admin")))
+        assertFails(effects(key = "another key 1234").result(Effect.SecureRead("token")))
+        file.writeBytes(file.readBytes().also { it[it.lastIndex]++ })
+        assertFails(restarted.result(Effect.SecureRead("token")))
+        file.writeBytes(byteArrayOf(1))
+        assertFails(restarted.result(Effect.SecureRead("token")))
+
+        // A new value repairs it.
+        assertNull(restarted.value(Effect.SecureWrite("token", secret)))
+        assertEquals("secret", restarted.value(Effect.SecureRead("token")))
+        assertNull(restarted.value(Effect.SecureDelete("token")))
+        assertNull(restarted.value(Effect.SecureRead("token")))
+    }
+
+    private fun assertFails(result: EffectResult) =
+        assertEquals(FailureReason.Io, (result as EffectResult.Failed).reason)
 
     @Test
     fun aLaterWriteWins() {

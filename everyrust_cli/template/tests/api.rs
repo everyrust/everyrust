@@ -5,7 +5,7 @@ use everyrust_ui::{
 };
 use {{crate}}::core::{
     api::{ApiClient, ApiError},
-    constants::API_URL,
+    env::env,
 };
 
 type Numbers = Result<Vec<u32>, ApiError>;
@@ -21,7 +21,7 @@ where
 fn answer(response: HttpResponse) -> Numbers {
     let mut command = ApiClient::default().get("/numbers", |result| result);
     let mut request = request(&mut command);
-    assert_eq!(request.operation.url, format!("{API_URL}/numbers"));
+    assert_eq!(request.operation.url, format!("{}/numbers", env().api_url));
     request.resolve(HttpResult::Ok(response)).unwrap();
     command.events().next().unwrap()
 }

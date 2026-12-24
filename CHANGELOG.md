@@ -11,6 +11,11 @@
 - Added a renderer for browsers to `everyrust_ui`, in Rust. `examples/notes-native` also
   runs in a browser.
 - Added `gap`, `align` and `fill` to the layout of `everyrust_ui`.
+- Added `SecureStorage` to `everyrust_ui`, for secrets such as a token: the Keychain on iOS, and
+  the Keystore on Android. `UiEffect` has the new variant `SecureStorage`. In a browser, it gives
+  an error.
+- `everyrust new` makes one `src` folder with `core`, a folder for each feature, and `tests`. A
+  build is for debug, profile or production, each with its own file in `env`.
 - Added `Width` to `everyrust_ui`, so that an app can use the room of a wide window.
 - Added `Message` to `everyrust_ui`, a short text that goes away, with a button such as "Undo":
   Material's snackbar on Android, the bar above the tabs from iOS 26.1, and a popover in a

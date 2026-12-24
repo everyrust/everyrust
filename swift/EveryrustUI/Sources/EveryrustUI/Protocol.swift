@@ -304,6 +304,12 @@ extension Effect: Decodable {
                 value: c.decode(Data.self, forKey: .value))
         case "storageDelete": self = try .storageDelete(key: c.decode(String.self, forKey: .key))
         case "storageKeys": self = .storageKeys
+        case "secureRead": self = try .secureRead(key: c.decode(String.self, forKey: .key))
+        case "secureWrite":
+            self = try .secureWrite(
+                key: c.decode(String.self, forKey: .key),
+                value: c.decode(Data.self, forKey: .value))
+        case "secureDelete": self = try .secureDelete(key: c.decode(String.self, forKey: .key))
         case "now": self = .now
         case "message":
             self = try .message(

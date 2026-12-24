@@ -99,8 +99,8 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
         .unwrap();
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{output:?}");
-    // Twelve of the app, and two of the widgets.
-    assert_eq!(text.matches("... ok").count(), 14, "{output:?}");
+    // Sixteen of the app, and two of the widgets.
+    assert_eq!(text.matches("... ok").count(), 18, "{output:?}");
 
     let widget = ui.join("bento.rs");
     for file in [&code, &widget] {

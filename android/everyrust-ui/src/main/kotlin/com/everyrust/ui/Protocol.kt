@@ -343,6 +343,17 @@ internal sealed interface Effect {
     /** The result is all keys, in any order. */
     @Serializable @SerialName("storageKeys") data object StorageKeys : Effect
 
+    /** The result is the value. */
+    @Serializable @SerialName("secureRead") class SecureRead(val key: String) : Effect
+
+    /** The result is no value. */
+    @Serializable
+    @SerialName("secureWrite")
+    class SecureWrite(val key: String, val value: Bytes) : Effect
+
+    /** The result is no value. */
+    @Serializable @SerialName("secureDelete") class SecureDelete(val key: String) : Effect
+
     /** The result is the date and time where the user is. */
     @Serializable @SerialName("now") data object Now : Effect
 
