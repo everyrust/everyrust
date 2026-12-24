@@ -18,7 +18,6 @@ public struct EngineView: View {
             NodeView(node: root)
                 .environment(engine)
                 .tint(tint)
-                .buttonBorderShape(engine.theme?.buttons.shape ?? .automatic)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
@@ -53,6 +52,7 @@ extension Theme.Corners {
 
 extension EnvironmentValues {
     @Entry fileprivate var isInRow = false
+    @Entry fileprivate var isInToolbar = false
 }
 
 struct NodeView: View {
@@ -115,6 +115,10 @@ struct NodeView: View {
                     ForEach(node.children) { child in
                         NodeView(node: child).padding(child.scrollsItself ? [] : .horizontal)
                     }
+                    if node.children.last?.scrollsItself == false {
+                        // Room between the last one and the edge or the tab bar.
+                        Color.clear.frame(height: 8)
+                    }
                 } else {
                     ChildrenView(node: node)
                 }
@@ -173,8 +177,20 @@ private struct ButtonNodeView: View {
     let style: Widget.ButtonStyle
     @Environment(Engine.self) private var engine
     @Environment(\.isInRow) private var isInRow
+    @Environment(\.isInToolbar) private var isInToolbar
 
     var body: some View {
+        // Here and not around the whole app, because a sheet doesn't inherit it.
+        styled.buttonBorderShape(engine.theme?.buttons.shape ?? .automatic)
+    }
+
+    /// A finger needs this much room, also if the label is short.
+    private var minSize: CGFloat? {
+        style == .primary || isInToolbar ? nil : 44
+    }
+
+    @ViewBuilder
+    private var styled: some View {
         switch style {
         case .primary:
             Group {
@@ -224,6 +240,10 @@ private struct ButtonNodeView: View {
                     }
                 }
                 .frame(maxWidth: node.fill ? .infinity : nil)
+                .frame(
+                    minWidth: minSize, minHeight: minSize, alignment: isInRow ? .center : .leading
+                )
+                .contentShape(.rect)
             }
         }
         .accessibilityLabel(label)
@@ -308,8 +328,8 @@ private struct TabsNodeView: View {
 
 extension EnvironmentValues {
     @Entry fileprivate var isInNavigation = false
-    /// Closes the sheet that the screen is in.
-    @Entry fileprivate var closeSheet: (@MainActor () -> Void)?
+    /// The sheet that the screen is in.
+    @Entry fileprivate var sheet: UINode?
 }
 
 private struct NavigationNodeView: View {
@@ -343,7 +363,8 @@ private struct ScreenNodeView: View {
     let node: UINode
     let title: String
     @Environment(\.isInNavigation) private var isInNavigation
-    @Environment(\.closeSheet) private var closeSheet
+    @Environment(\.sheet) private var sheet
+    @Environment(Engine.self) private var engine
 
     private var content: UINode? { node.children.first }
     private var actions: [UINode] {
@@ -362,18 +383,26 @@ private struct ScreenNodeView: View {
     private var screen: some View {
         Group {
             if let content {
-                PaneView(node: content)
+                #if os(iOS)
+                    // What is around a list has the same background as the list.
+                    PaneView(node: content)
+                        .background(
+                            content.scrollsItself && sheet == nil
+                                ? Color(uiColor: .systemGroupedBackground) : .clear)
+                #else
+                    PaneView(node: content)
+                #endif
             }
         }
         .navigationTitle(title)
         .toolbar {
-            if let closeSheet {
+            if let sheet {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark", action: closeSheet)
+                    Button("Close", systemImage: "xmark") { engine.send(sheet, .close) }
                 }
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                ForEach(actions) { NodeView(node: $0) }
+                ForEach(actions) { NodeView(node: $0).environment(\.isInToolbar, true) }
             }
         }
         .modifier(SheetModifier(screen: node))
@@ -396,7 +425,7 @@ private struct SheetModifier: ViewModifier {
             .sheet(item: $shown) { sheet in
                 ChildrenView(node: sheet)
                     .environment(\.isInNavigation, false)
-                    .environment(\.closeSheet) { engine.send(sheet, .close) }
+                    .environment(\.sheet, sheet)
                     .presentationDetents([.medium, .large])
             }
             .onChange(of: sheet, initial: true) { shown = sheet }

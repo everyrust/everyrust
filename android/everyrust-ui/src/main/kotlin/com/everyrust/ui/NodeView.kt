@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -301,6 +303,10 @@ private fun ColumnView(node: UiNode, widget: Widget.Column, modifier: Modifier) 
         val beside = if (node.scrollsItself) Modifier.padding(horizontal = Margin) else Modifier
         node.children.forEach { child ->
             NodeView(child, if (child.scrollsItself) Modifier.weight(1f) else beside)
+        }
+        if (node.scrollsItself && node.children.last().scrollsItself.not()) {
+            // Room between the last one and the edge or the tab bar.
+            Spacer(Modifier.height(Spacing))
         }
     }
     AlignText(widget.align) {
