@@ -10,8 +10,8 @@ update() → effects → HTTP and storage of the platform
 ```
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
-  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Select`, `Card`,
-  `Grid`, `Alert`.
+  `Tabs`, `Navigation`, `Screen`, `Image`, `Toggle`, `Checkbox`, `Select`,
+  `MultiSelect`, `Card`, `Grid`, `Alert`.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
   A `primary()` button in a toolbar is a floating action button on Android. In a
@@ -157,8 +157,38 @@ Column::new()
 
 - **`Select`** is a menu with one choice. The app gives and gets the index of the option,
   and `None` means that nothing is chosen yet.
+- **`MultiSelect`** is a menu with any number of choices, and stays open while the user
+  chooses. The app gives and gets all their indexes: `Event::ExtrasChosen(Vec<usize>)`.
 - **`Checkbox`** is for agreeing, or for choosing several things. For a setting that changes
   something at once, use `Toggle`.
+
+A field can suggest what to write, in a list that floats below it:
+
+```rust
+TextField::new("Town", &model.town, Event::TownChanged)
+    .suggestions(towns(&model.town), Event::TownChosen)
+
+// In `update`, with the same function:
+Event::TownChosen(index) => model.town = towns(&model.town)[index].clone(),
+```
+
+- The app decides what fits the text, and an empty list is not shown. The user can always
+  write something else.
+- Give a short list. All of it is sent after each letter.
+- On iOS, the field has to be in a `Screen`, and not in a row of a `List`.
+
+## Buttons for a row
+
+```rust
+List::new(&model.notes, |note| note.id.to_string(), row)
+    .on_delete(Event::NoteDeleted)
+    .action("Star", IconName::Star, Event::NoteStarred)
+```
+
+- On iOS and Android, the user swipes the row to the side to see them. In a browser they
+  are always visible. The event gets the key of the row.
+- All rows have the same buttons. There is room for two or three.
+- Many people never find them, so put the action in another place too.
 
 ## Theme
 
@@ -239,8 +269,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.
 - There is no secure storage, such as the Keychain.
-- There are no images from files or URLs, custom drawing, sheets, alerts or
-  animations that you control.
+- There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
 
 ## Changing the protocol

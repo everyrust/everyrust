@@ -166,6 +166,17 @@
           same(page().activeElement.closest(".er-row").textContent.includes("Shopping"), true);
         });
 
+        await test("a button of a row does what it says", () => {
+          const row = () => all(".er-row").find((row) => row.textContent.includes("Shopping"));
+          const star = () => row().querySelector("[data-action='0']");
+          same(star().ariaLabel, "Star");
+          star().click();
+          same(row().querySelectorAll("[role=img][aria-label=Starred]").length, 1);
+          same(titles(), ["<b>Hi</b> ཀ", "Shopping"]);
+          star().click();
+          same(row().querySelectorAll("[role=img]").length, 0);
+        });
+
         await test("keeps the notes after a reload, even from an open note", async () => {
           button("Shopping").click();
           type(fields()[0], "Groceries");
@@ -256,6 +267,72 @@
           const box = all(".er-checkbox")[0];
           box.labels[0].click();
           same([box.checked, box.labels[0].textContent], [true, "I like this season"]);
+        });
+
+        const press = (element, key) => {
+          const { KeyboardEvent } = frame.contentWindow;
+          const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+          element.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+
+        // A page in the background gets no event for the focus.
+        const leave = () => {
+          const { PointerEvent } = frame.contentWindow;
+          button("Say hello").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        };
+
+        await test("a menu for several choices stays open until the user leaves", async () => {
+          const menu = all(".er-menu")[0];
+          const summary = menu.querySelector("summary");
+          const boxes = [...menu.querySelectorAll("input")];
+          summary.click();
+          same([menu.open, boxes.length, summary.textContent], [true, 5, ""]);
+          for (const index of [3, 0, 1, 1]) boxes[index].click();
+          same([menu.open, summary.textContent], [true, "Red, Green"]);
+          same(boxes.map((box) => box.checked), [true, false, false, true, false]);
+          same(boxes[0] === menu.querySelector("input"), true);
+          boxes[0].focus();
+          same([press(boxes[0], "Escape"), menu.open], [true, false]);
+          same(page().activeElement === summary, true);
+          summary.click();
+          leave();
+          same(menu.open, false);
+        });
+
+        await test("a field suggests, and the user chooses with a click or keys", async () => {
+          const [field] = all("[role=combobox]");
+          const list = page().getElementById(field.getAttribute("aria-controls"));
+          const shown = () =>
+            list.offsetHeight ? [...list.children].map((o) => o.textContent) : [];
+          type(field, "p");
+          same([shown(), field.ariaExpanded], [["Paro", "Phuentsholing", "Punakha"], "true"]);
+          // Below the field, in front of what follows.
+          const [a, b] = [field, list].map((e) => e.getBoundingClientRect());
+          same([b.top >= a.bottom, b.top - a.bottom < 10, a.width === b.width], [true, true, true]);
+          const at = page().elementFromPoint(b.left + 20, b.top + 20);
+          same(list.contains(at), true);
+          list.children[1].click();
+          same([field.value, shown(), field.selectionStart], ["Phuentsholing", [], 13]);
+          same(page().activeElement === field, true);
+
+          type(field, "t");
+          same(press(field, "Enter"), false);
+          same([press(field, "ArrowDown"), press(field, "ArrowUp")], [true, true]);
+          const active = page().getElementById(field.getAttribute("aria-activedescendant"));
+          same([active.textContent, active.ariaSelected], ["Trongsa", "true"]);
+          press(field, "Enter");
+          same([field.value, field.ariaExpanded, shown()], ["Trongsa", "false", []]);
+
+          type(field, "pa");
+          same([press(field, "Escape"), shown(), press(field, "Escape")], [true, [], false]);
+          type(field, "par");
+          same(shown(), ["Paro"]);
+          type(field, "parx");
+          same([shown(), field.ariaExpanded], [[], "false"]);
+          type(field, "p");
+          leave();
+          same(shown(), []);
         });
 
         await test("opens a sheet, and closes it in every way", async () => {

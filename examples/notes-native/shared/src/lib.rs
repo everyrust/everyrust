@@ -26,12 +26,16 @@ pub enum Event {
     TitleChanged(String),
     BodyChanged(String),
     NoteDeleted(String),
+    NoteStarred(String),
     IdeaPressed(u32),
     IdeaReceived(u32, http::Result<Response<String>>),
     FilterChanged(String),
     InternetToggled(bool),
     SeasonChosen(usize),
     AgreeChanged(bool),
+    ColorsChosen(Vec<usize>),
+    TownChanged(String),
+    TownChosen(usize),
     GreetPressed,
     NameChanged(String),
     GreetClosed,
@@ -46,6 +50,9 @@ pub struct Note {
     id: u32,
     title: String,
     body: String,
+    /// Older notes don't have it.
+    #[serde(default)]
+    is_starred: bool,
 }
 
 /// What is kept on the device.
@@ -75,6 +82,8 @@ struct Demo {
     internet: bool,
     season: Option<usize>,
     agrees: bool,
+    colors: Vec<usize>,
+    town: String,
     name: String,
     is_greeting: bool,
     alert: Option<DemoAlert>,
@@ -101,6 +110,7 @@ impl Default for Saved {
             id,
             title: title.into(),
             body: body.into(),
+            is_starred: false,
         };
         Self {
             notes: vec![
@@ -186,6 +196,7 @@ impl App for Notes {
                         id,
                         title: String::new(),
                         body: String::new(),
+                        is_starred: false,
                     },
                 );
                 model.open(Some(id));
@@ -208,6 +219,12 @@ impl App for Notes {
             Event::NoteDeleted(id) => {
                 if let Some(saved) = &mut model.saved {
                     saved.notes.retain(|note| note.id.to_string() != id);
+                }
+                return save(model);
+            }
+            Event::NoteStarred(id) => {
+                if let Some(note) = id.parse().ok().and_then(|id| model.note(id)) {
+                    note.is_starred = !note.is_starred;
                 }
                 return save(model);
             }
@@ -251,6 +268,13 @@ impl App for Notes {
             Event::InternetToggled(on) => model.demo.internet = on,
             Event::SeasonChosen(season) => model.demo.season = Some(season),
             Event::AgreeChanged(agrees) => model.demo.agrees = agrees,
+            Event::ColorsChosen(colors) => model.demo.colors = colors,
+            Event::TownChanged(town) => model.demo.town = town,
+            Event::TownChosen(index) => {
+                if let Some(town) = towns(&model.demo.town).nth(index) {
+                    model.demo.town = town.into();
+                }
+            }
             Event::GreetPressed => model.demo.is_greeting = true,
             Event::NameChanged(name) => model.demo.name = name,
             Event::GreetClosed => model.demo.is_greeting = false,
@@ -284,7 +308,9 @@ fn notes(model: &Model) -> Navigation<Event> {
     if let Some(problem) = &model.storage_problem {
         content = content.child(Text::new(problem).caption());
     }
-    let list = List::new(notes, |note| note.id.to_string(), row).on_delete(Event::NoteDeleted);
+    let list = List::new(notes, |note| note.id.to_string(), row)
+        .on_delete(Event::NoteDeleted)
+        .action("Star", IconName::Star, Event::NoteStarred);
     let open = notes.iter().find(|note| Some(note.id) == model.open);
     let content = if model.width.is_wide() {
         // The list and the note next to each other.
@@ -338,7 +364,13 @@ fn row(note: &Note) -> Button<Event> {
     if !note.body.is_empty() {
         content = content.child(Text::new(&note.body).caption());
     }
-    Button::new(title(note), Event::NoteOpened(note.id)).content(content)
+    let button = Button::new(title(note), Event::NoteOpened(note.id));
+    if note.is_starred {
+        let star = Icon::new(IconName::Star, "Starred");
+        button.content(Row::new().child(content.fill()).child(star))
+    } else {
+        button.content(content)
+    }
 }
 
 fn editor(note: &Note, idea: &Idea) -> Column<Event> {
@@ -390,6 +422,27 @@ const SEASONS: [(&str, &str); 4] = [
     ("Winter", "Snow"),
 ];
 
+const COLORS: [&str; 5] = ["Red", "Orange", "Yellow", "Green", "Blue"];
+
+const TOWNS: [&str; 8] = [
+    "Bumthang",
+    "Gelephu",
+    "Paro",
+    "Phuentsholing",
+    "Punakha",
+    "Thimphu",
+    "Trashigang",
+    "Trongsa",
+];
+
+/// The towns that begin with the text, in any case.
+fn towns(text: &str) -> impl Iterator<Item = &'static str> + use<> {
+    let text = text.trim().to_lowercase();
+    TOWNS
+        .into_iter()
+        .filter(move |town| !text.is_empty() && town.to_lowercase().starts_with(&text))
+}
+
 fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
     let mountains = include_bytes!("../assets/mountains.png");
     let mut content = Column::new()
@@ -430,6 +483,16 @@ fn widgets(demo: &Demo, width: Width) -> Screen<Event> {
             demo.agrees,
             Event::AgreeChanged,
         ))
+        .child(MultiSelect::new(
+            "Colors",
+            COLORS,
+            demo.colors.iter().copied(),
+            Event::ColorsChosen,
+        ))
+        .child(
+            TextField::new("Town", &demo.town, Event::TownChanged)
+                .suggestions(towns(&demo.town), Event::TownChosen),
+        )
         .child(Button::new("Say hello", Event::GreetPressed).primary())
         .child(Button::new("Reset", Event::ResetPressed).destructive());
 

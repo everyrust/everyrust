@@ -42,6 +42,8 @@ internal sealed interface Widget {
         val multiline: Boolean,
         val kind: FieldKind,
         val error: String?,
+        /** Null if the field never suggests anything. */
+        val suggestions: kotlin.collections.List<String>?,
     ) : Widget
 
     @Serializable
@@ -54,7 +56,12 @@ internal sealed interface Widget {
     @SerialName("column")
     data class Column(val gap: Gap, val align: Align) : Widget
 
-    @Serializable @SerialName("list") data class List(val deletable: Boolean) : Widget
+    @Serializable
+    @SerialName("list")
+    data class List(
+        val deletable: Boolean,
+        val actions: kotlin.collections.List<RowAction>,
+    ) : Widget
 
     @Serializable @SerialName("tabs") data class Tabs(val selected: Int) : Widget
 
@@ -89,6 +96,16 @@ internal sealed interface Widget {
         val error: String?,
     ) : Widget
 
+    @Serializable
+    @SerialName("multiSelect")
+    data class MultiSelect(
+        val label: String,
+        val options: kotlin.collections.List<String>,
+        /** In the order of the options. */
+        val selected: kotlin.collections.List<Int>,
+        val error: String?,
+    ) : Widget
+
     @Serializable @SerialName("card") data class Card(val press: String?) : Widget
 
     @Serializable @SerialName("grid") data class Grid(val columns: Int, val gap: Gap) : Widget
@@ -101,6 +118,9 @@ internal sealed interface Widget {
     @SerialName("alert")
     data class Alert(val title: String, val message: String, val close: String) : Widget
 }
+
+/** A button for each row of a list. */
+@Serializable internal data class RowAction(val label: String, val icon: IconName)
 
 @Serializable
 internal sealed interface ImageSize {
@@ -164,6 +184,7 @@ internal enum class IconName {
     @SerialName("note") Note,
     @SerialName("search") Search,
     @SerialName("settings") Settings,
+    @SerialName("star") Star,
 }
 
 @Serializable
@@ -307,6 +328,10 @@ internal sealed interface Action {
     @Serializable @SerialName("back") data class Back(val depth: Int) : Action
 
     @Serializable @SerialName("delete") data class Delete(val row: Long) : Action
+
+    @Serializable
+    @SerialName("rowAction")
+    data class RowAction(val row: Long, val index: Int) : Action
 
     @Serializable @SerialName("resize") data class Resize(val width: Int) : Action
 

@@ -12,7 +12,7 @@ enum Widget: Equatable {
     case icon(name: IconName, label: String)
     case row(gap: Gap, align: Align)
     case column(gap: Gap, align: Align)
-    case list(deletable: Bool)
+    case list(deletable: Bool, actions: [RowAction])
     case tabs(selected: Int)
     case tab(title: String, icon: IconName)
     case navigation
@@ -22,6 +22,7 @@ enum Widget: Equatable {
     case toggle(label: String, on: Bool)
     case checkbox(label: String, on: Bool)
     case select(Select)
+    case multiSelect(MultiSelect)
     case card(press: String?)
     case grid(columns: Int, gap: Gap)
     case cell(columns: Int)
@@ -34,12 +35,28 @@ enum Widget: Equatable {
         let multiline: Bool
         let kind: FieldKind
         let error: String?
+        /// Nil if the field never suggests anything.
+        let suggestions: [String]?
+    }
+
+    /// A button for each row of a list.
+    struct RowAction: Decodable, Equatable {
+        let label: String
+        let icon: IconName
     }
 
     struct Select: Decodable, Equatable {
         let label: String
         let options: [String]
         var selected: Int?
+        let error: String?
+    }
+
+    struct MultiSelect: Decodable, Equatable {
+        let label: String
+        let options: [String]
+        /// In the order of the options.
+        var selected: [Int]
         let error: String?
     }
 
@@ -50,14 +67,14 @@ enum Widget: Equatable {
     enum Align: String, Decodable { case start, center, end }
     enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
     enum IconName: String, Decodable { 
-        case add, collapse, delete, edit, expand, list, note, search, settings
+        case add, collapse, delete, edit, expand, list, note, search, settings, star
     }
 }
 
 extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
-        case gap, align, source, size, on, message, close, press, columns
+        case gap, align, source, size, on, message, close, press, columns, actions
     }
 
     init(from decoder: any Decoder) throws {
@@ -87,7 +104,10 @@ extension Widget: Decodable {
             self = try .column(
                 gap: c.decode(Gap.self, forKey: .gap),
                 align: c.decode(Align.self, forKey: .align))
-        case "list": self = try .list(deletable: c.decode(Bool.self, forKey: .deletable))
+        case "list":
+            self = try .list(
+                deletable: c.decode(Bool.self, forKey: .deletable),
+                actions: c.decode([RowAction].self, forKey: .actions))
         case "tabs": self = try .tabs(selected: c.decode(Int.self, forKey: .selected))
         case "tab":
             self = try .tab(
@@ -110,6 +130,7 @@ extension Widget: Decodable {
                 label: c.decode(String.self, forKey: .label),
                 on: c.decode(Bool.self, forKey: .on))
         case "select": self = try .select(Select(from: decoder))
+        case "multiSelect": self = try .multiSelect(MultiSelect(from: decoder))
         case "card": self = try .card(press: c.decodeIfPresent(String.self, forKey: .press))
         case "grid":
             self = try .grid(
@@ -292,6 +313,7 @@ struct UIEvent: Encodable {
         case select(index: Int)
         case back(depth: Int)
         case delete(row: NodeID)
+        case rowAction(row: NodeID, index: Int)
         case resize(width: Int)
         case toggle(on: Bool)
         case close
@@ -315,6 +337,10 @@ struct UIEvent: Encodable {
             case .delete(let row):
                 try c.encode("delete", forKey: .type)
                 try c.encode(row, forKey: .row)
+            case .rowAction(let row, let index):
+                try c.encode("rowAction", forKey: .type)
+                try c.encode(row, forKey: .row)
+                try c.encode(index, forKey: .index)
             case .resize(let width):
                 try c.encode("resize", forKey: .type)
                 try c.encode(width, forKey: .width)

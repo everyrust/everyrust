@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 52,
+            "id": 54,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 53,
+            "id": 55,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 51,
+        "id": 53,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 51,
+      "before": 53,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -78,13 +78,31 @@
         "kind": "email",
         "label": "Email",
         "multiline": false,
+        "suggestions": null,
         "type": "textField",
         "value": ""
       }
     },
     {
-      "fill": false,
+      "fill": true,
       "id": 27,
+      "op": "update",
+      "widget": {
+        "error": null,
+        "kind": "text",
+        "label": "Town",
+        "multiline": false,
+        "suggestions": [
+          "Paro",
+          "Punakha"
+        ],
+        "type": "textField",
+        "value": "P"
+      }
+    },
+    {
+      "fill": false,
+      "id": 28,
       "op": "update",
       "widget": {
         "disabled": true,
@@ -96,7 +114,7 @@
     },
     {
       "fill": true,
-      "id": 31,
+      "id": 32,
       "op": "update",
       "widget": {
         "align": "end",
@@ -106,7 +124,7 @@
     },
     {
       "fill": true,
-      "id": 32,
+      "id": 33,
       "op": "update",
       "widget": {
         "style": "body",
@@ -116,7 +134,7 @@
     },
     {
       "fill": true,
-      "id": 36,
+      "id": 37,
       "op": "update",
       "widget": {
         "label": "Gift",
@@ -126,7 +144,7 @@
     },
     {
       "fill": true,
-      "id": 37,
+      "id": 38,
       "op": "update",
       "widget": {
         "label": "Agree",
@@ -136,7 +154,7 @@
     },
     {
       "fill": true,
-      "id": 38,
+      "id": 39,
       "op": "update",
       "widget": {
         "error": null,
@@ -151,7 +169,25 @@
     },
     {
       "fill": true,
-      "id": 39,
+      "id": 40,
+      "op": "update",
+      "widget": {
+        "error": null,
+        "label": "Extras",
+        "options": [
+          "Milk",
+          "Sugar"
+        ],
+        "selected": [
+          0,
+          1
+        ],
+        "type": "multiSelect"
+      }
+    },
+    {
+      "fill": true,
+      "id": 41,
       "op": "update",
       "widget": {
         "columns": 3,
@@ -166,7 +202,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 58,
+            "id": 60,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -177,7 +213,7 @@
           }
         ],
         "fill": false,
-        "id": 57,
+        "id": 59,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -189,7 +225,7 @@
       "parent": 20
     },
     {
-      "before": 57,
+      "before": 59,
       "node": {
         "children": [
           {
@@ -197,7 +233,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 56,
+                "id": 58,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -206,7 +242,7 @@
               }
             ],
             "fill": false,
-            "id": 55,
+            "id": 57,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -214,7 +250,7 @@
           }
         ],
         "fill": false,
-        "id": 54,
+        "id": 56,
         "widget": {
           "type": "sheet"
         }

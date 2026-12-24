@@ -204,7 +204,7 @@ body > .er-screen {
 .er-button,
 .er-back,
 .er-close,
-.er-delete,
+.er-row-button,
 .er-tab {
   border: 0;
   border-radius: 0.625rem;
@@ -264,7 +264,7 @@ body > .er-screen {
 
 .er-back,
 .er-close:not(.er-button),
-.er-delete {
+.er-row-button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -286,7 +286,7 @@ body > .er-screen {
   .er-close:not(.er-button):hover,
   .er-tab:hover,
   .er-row:has(> .er-button:hover),
-  .er-delete:hover,
+  .er-row-button:hover,
   .er-button:not(.er-primary, :has(> [data-id])):hover {
     background: var(--er-hover);
   }
@@ -296,7 +296,7 @@ body > .er-screen {
   }
 }
 
-:is(.er-button, .er-back, .er-close, .er-delete, .er-tab, .er-input, .er-switch, .er-checkbox, .er-card-press):focus-visible {
+:is(.er-button, .er-back, .er-close, .er-row-button, .er-tab, .er-input, .er-switch, .er-checkbox, .er-card-press):focus-visible {
   outline: 2px solid var(--er-accent);
   outline-offset: 2px;
 }
@@ -329,7 +329,7 @@ body > .er-screen {
   min-width: 0;
 }
 
-.er-row > :not(.er-button, .er-delete) {
+.er-row > :not(.er-button, .er-row-button) {
   padding: 0.75rem 1rem;
 }
 
@@ -342,9 +342,12 @@ body > .er-screen {
   outline-offset: -2px;
 }
 
-.er-delete {
-  margin-inline-end: 0.5rem;
+.er-row-button {
   color: var(--er-muted);
+}
+
+.er-row-button:last-child {
+  margin-inline-end: 0.5rem;
 }
 
 .er-delete:hover {
@@ -354,6 +357,7 @@ body > .er-screen {
 /* Fields */
 
 .er-field {
+  position: relative;
   display: grid;
   gap: 0.25rem;
   text-align: start;
@@ -397,7 +401,7 @@ textarea.er-input {
 }
 
 /* The browser's own arrow is too close to the edge. */
-select.er-input {
+:is(select, summary).er-input {
   --er-arrow: 0.375rem 0.375rem no-repeat;
   padding-inline-end: 2.25rem;
   background:
@@ -411,8 +415,75 @@ select.er-input {
   cursor: pointer;
 }
 
-select.er-input:dir(rtl) {
+:is(select, summary).er-input:dir(rtl) {
   background-position: 0.875rem 50%, 1.25rem 50%, 0 0;
+}
+
+.er-menu {
+  position: relative;
+}
+
+summary.er-input {
+  display: block;
+  overflow: hidden;
+  line-height: 1.625rem;
+  white-space: nowrap;
+}
+
+summary.er-input::-webkit-details-marker {
+  display: none;
+}
+
+/* Lists that float below a field */
+
+/* They stay below the title of the screen when the page scrolls. */
+.er-body {
+  position: relative;
+  z-index: 0;
+}
+
+.er-options,
+.er-suggestions {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  max-height: 16rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--er-line);
+  border-radius: 0.625rem;
+  background: var(--er-surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 18%);
+}
+
+.er-options > .er-check {
+  padding-inline: 0.5rem;
+  border-radius: 0.375rem;
+}
+
+.er-suggestions {
+  /* Below the input, and above the error. */
+  grid-area: 2 / 1;
+  list-style: none;
+}
+
+.er-suggestions:empty,
+.er-suggestions:not([data-open]) {
+  display: none;
+}
+
+.er-suggestions > li {
+  padding: 0.625rem 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.er-suggestions > [aria-selected="true"],
+:is(.er-suggestions > li, .er-options > .er-check):hover {
+  background: var(--er-hover);
 }
 
 .er-toggle {

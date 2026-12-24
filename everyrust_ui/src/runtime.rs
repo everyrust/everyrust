@@ -7,7 +7,7 @@ use everyrust_kv::KeyValueOperation;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::diff::{NodeId, Patch, Tree};
+use crate::diff::{Mounted, NodeId, Patch, Tree};
 use crate::node::{Handler, Node, Widget};
 
 /// What an app can ask for: a UI update, an HTTP request, or stored data.
@@ -33,12 +33,15 @@ pub enum Action {
     Press,
     /// The text of a field is now `text`.
     Change { text: String },
-    /// The tab at `index` was chosen.
+    /// The tab, option or suggestion at `index` was chosen. In a menu for several
+    /// options, it was chosen or is no longer.
     Select { index: usize },
     /// The user went back, and `depth` screens above the root are left.
     Back { depth: usize },
     /// The user deleted the row with the id `row`.
     Delete { row: NodeId },
+    /// The button at `index` was pressed for the row with the id `row`.
+    RowAction { row: NodeId, index: usize },
     /// The switch is now on or off.
     Toggle { on: bool },
     /// The user wants to close a sheet or an alert.
@@ -158,7 +161,7 @@ where
 
         let event = match (&node.handler, action) {
             (Some(Handler::Press(event)), Action::Press) => event(),
-            (Some(Handler::Change(event)), Action::Change { text }) => {
+            (Some(Handler::Field { change: event, .. }), Action::Change { text }) => {
                 // The native field already shows this text. Record that, so that
                 // an app that keeps another value gets a patch to correct it.
                 if let Widget::TextField { value, .. } = &mut node.widget {
@@ -181,6 +184,38 @@ where
                 }
                 event(index)
             }
+            (Some(Handler::MultiSelect(event)), Action::Select { index }) => {
+                let Widget::MultiSelect {
+                    selected, options, ..
+                } = &mut node.widget
+                else {
+                    return Err(UiError::UnsupportedAction(id));
+                };
+                if index >= options.len() {
+                    return Err(UiError::UnsupportedAction(id));
+                }
+                match selected.binary_search(&index) {
+                    Ok(place) => {
+                        selected.remove(place);
+                    }
+                    Err(place) => selected.insert(place, index),
+                }
+                event(selected.clone())
+            }
+            // The field shows the choice only if the app changes the text.
+            (
+                Some(Handler::Field {
+                    choose: Some(event),
+                    ..
+                }),
+                Action::Select { index },
+            ) if matches!(
+                &node.widget,
+                Widget::TextField { suggestions: Some(options), .. } if index < options.len()
+            ) =>
+            {
+                event(index)
+            }
             (Some(Handler::Toggle(event)), Action::Toggle { on }) => {
                 if let Widget::Toggle { on: shown, .. } | Widget::Checkbox { on: shown, .. } =
                     &mut node.widget
@@ -191,14 +226,16 @@ where
             }
             (Some(Handler::Close(event)), Action::Close) => event(),
             (Some(Handler::Back(event)), Action::Back { depth }) => event(depth),
-            (Some(Handler::Delete(event)), Action::Delete { row }) => {
-                let key = node
-                    .children
-                    .iter()
-                    .find(|child| child.id == row)
-                    .and_then(|child| child.key.clone())
-                    .ok_or(UiError::UnknownNode(row))?;
-                event(key)
+            (
+                Some(Handler::Rows {
+                    delete: Some(event),
+                    ..
+                }),
+                Action::Delete { row },
+            ) => event(node.key_of(row)?),
+            (Some(Handler::Rows { actions, .. }), Action::RowAction { row, index }) => {
+                let event = actions.get(index).ok_or(UiError::UnsupportedAction(id))?;
+                event(node.key_of(row)?)
             }
             _ => return Err(UiError::UnsupportedAction(id)),
         };
@@ -207,12 +244,23 @@ where
     }
 }
 
+impl<Event> Mounted<Event> {
+    /// What the app calls the row with the id `row`.
+    fn key_of(&self, row: NodeId) -> Result<String, UiError> {
+        self.children
+            .iter()
+            .find(|child| child.id == row)
+            .and_then(|child| child.key.clone())
+            .ok_or(UiError::UnknownNode(row))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use everyrust_core::{Command, render::render};
 
     use super::*;
-    use crate::{Button, Column, IconName, List, Tabs, Text, TextField};
+    use crate::{Button, Column, IconName, List, MultiSelect, Tabs, Text, TextField};
 
     #[derive(Default)]
     struct Shout;
@@ -372,6 +420,96 @@ mod tests {
         assert!(matches!(
             ui.dispatch(select(2)),
             Err(UiError::UnsupportedAction(1))
+        ));
+    }
+
+    /// Has one of each widget that is new to the user's choices, and keeps what it is told.
+    #[derive(Default)]
+    struct Choices;
+
+    #[derive(Debug, Clone, PartialEq)]
+    enum Choice {
+        Extras(Vec<usize>),
+        Typed(String),
+        Town(usize),
+        Starred(String),
+    }
+
+    impl App for Choices {
+        type Event = Choice;
+        type Model = Option<Choice>;
+        type ViewModel = Node<Choice>;
+        type Effect = UiEffect;
+        fn update(&self, event: Choice, model: &mut Self::Model) -> Command<UiEffect, Choice> {
+            *model = Some(event);
+            render()
+        }
+        fn view(&self, model: &Self::Model) -> Node<Choice> {
+            let starred = match model {
+                Some(Choice::Starred(key)) => Some(key),
+                _ => None,
+            };
+            let extras = match model {
+                Some(Choice::Extras(extras)) => extras.clone(),
+                // Not in order, twice, and one that there is not.
+                _ => vec![2, 0, 2, 9],
+            };
+            Column::new()
+                .child(MultiSelect::new(
+                    "Extras",
+                    ["A", "B", "C"],
+                    extras,
+                    Choice::Extras,
+                ))
+                .child(
+                    TextField::new("Town", "P", Choice::Typed)
+                        .error(starred)
+                        .suggestions(["Paro", "Punakha"], Choice::Town),
+                )
+                .child(
+                    List::new(["x", "y"], |key| *key, |key| Text::new(key)).action(
+                        "Star",
+                        IconName::Star,
+                        Choice::Starred,
+                    ),
+                )
+                .into()
+        }
+    }
+
+    #[test]
+    fn choices_reach_the_app() {
+        let mut ui = UiRuntime::<Choices>::default();
+        ui.start();
+        let mut send = |node, action| {
+            ui.dispatch(UiEvent { node, action })?;
+            Ok(ui.tree.find_mut(node).unwrap().widget.clone())
+        };
+        let selected = |widget| match widget {
+            Ok(Widget::MultiSelect { selected, .. }) => selected,
+            other => panic!("{other:?}"),
+        };
+        let select = |index| Action::Select { index };
+        assert_eq!(selected(send(2, select(1))), [0, 1, 2]);
+        assert_eq!(selected(send(2, select(0))), [1, 2]);
+        assert_eq!(send(2, select(3)), Err(UiError::UnsupportedAction(2)));
+
+        // The app doesn't change the text, so the field still shows it.
+        assert!(matches!(
+            send(3, select(1)),
+            Ok(Widget::TextField { value, .. }) if value == "P"
+        ));
+        assert_eq!(send(3, select(2)), Err(UiError::UnsupportedAction(3)));
+
+        let star = |row, index| Action::RowAction { row, index };
+        assert_eq!(send(4, star(6, 1)), Err(UiError::UnsupportedAction(4)));
+        assert_eq!(send(4, star(9, 0)), Err(UiError::UnknownNode(9)));
+        let delete = Action::Delete { row: 6 };
+        assert_eq!(send(4, delete), Err(UiError::UnsupportedAction(4)));
+        send(4, star(6, 0)).unwrap();
+        assert!(matches!(
+            &ui.tree.find_mut(3).unwrap().widget,
+            Widget::TextField { error: Some(key), .. } if key == "y"
         ));
     }
 

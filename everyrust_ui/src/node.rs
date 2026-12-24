@@ -35,6 +35,9 @@ pub enum Widget {
         kind: FieldKind,
         /// What is wrong with the text, for the user.
         error: Option<String>,
+        /// What the user can choose instead of typing. `None` if the field never
+        /// suggests anything.
+        suggestions: Option<Vec<String>>,
     },
     Icon {
         name: IconName,
@@ -50,6 +53,8 @@ pub enum Widget {
     },
     List {
         deletable: bool,
+        /// What else the user can do with a row.
+        actions: Vec<RowAction>,
     },
     /// Children are [`Widget::Tab`]s.
     Tabs {
@@ -86,6 +91,14 @@ pub enum Widget {
         /// What is wrong with the choice, for the user.
         error: Option<String>,
     },
+    MultiSelect {
+        label: String,
+        options: Vec<String>,
+        /// In the order of the options.
+        selected: Vec<usize>,
+        /// What is wrong with the choice, for the user.
+        error: Option<String>,
+    },
     /// Its child is the content.
     Card {
         /// What a press does, if the user can press the card.
@@ -109,6 +122,13 @@ pub enum Widget {
         /// The label of the button that only closes the alert.
         close: String,
     },
+}
+
+/// A button for each row of a [`List`]. See [`List::action`].
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct RowAction {
+    pub label: String,
+    pub icon: IconName,
 }
 
 /// Where an [`Image`] comes from. In JSON it is a URL in both cases.
@@ -270,6 +290,7 @@ pub enum IconName {
     Note,
     Search,
     Settings,
+    Star,
 }
 
 type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
@@ -277,10 +298,19 @@ type With<T, Event> = Box<dyn Fn(T) -> Event + Send + Sync>;
 /// Turns what the user did into one of the app's events.
 pub(crate) enum Handler<Event> {
     Press(Box<dyn Fn() -> Event + Send + Sync>),
-    Change(With<String, Event>),
+    Field {
+        change: With<String, Event>,
+        /// Receives the index of a suggestion.
+        choose: Option<With<usize, Event>>,
+    },
     Select(With<usize, Event>),
+    MultiSelect(With<Vec<usize>, Event>),
     Back(With<usize, Event>),
-    Delete(With<String, Event>),
+    /// Both receive the key of the row.
+    Rows {
+        delete: Option<With<String, Event>>,
+        actions: Vec<With<String, Event>>,
+    },
     Toggle(With<bool, Event>),
     Close(Box<dyn Fn() -> Event + Send + Sync>),
 }
@@ -351,8 +381,9 @@ pub trait View<Event>: Into<Node<Event>> {
     ///
     /// In a [`Row`] this pushes what comes next to the other side, and children that
     /// fill share the width equally. A row or column with a child that fills also
-    /// fills. A [`TextField`], a [`Select`], a [`Toggle`], a [`Checkbox`], a
-    /// [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with content always do.
+    /// fills. A [`TextField`], a [`Select`], a [`MultiSelect`], a [`Toggle`], a
+    /// [`Checkbox`], a [`Card`], a [`Grid`], a wide [`Image`], a [`List`] and a button with
+    /// content always do.
     fn fill(self) -> Node<Event> {
         let mut node = self.into();
         node.fill = true;
@@ -624,6 +655,71 @@ impl<Event> From<Select<Event>> for Node<Event> {
     }
 }
 
+/// A menu to choose any number of options. It stays open until the user closes it.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # #[derive(Clone)] enum Event { ExtrasChosen(Vec<usize>) }
+/// # let extras = vec![];
+/// # let select: Node<Event> =
+/// MultiSelect::new("Extras", ["Milk", "Sugar", "Ginger"], extras, Event::ExtrasChosen)
+/// # .into();
+/// ```
+pub struct MultiSelect<Event> {
+    label: String,
+    options: Vec<String>,
+    selected: Vec<usize>,
+    error: Option<String>,
+    on_change: With<Vec<usize>, Event>,
+}
+
+impl<Event> MultiSelect<Event> {
+    /// A menu that always shows the options with the indexes `selected`. `on_change`
+    /// receives all indexes that the user wants, from low to high.
+    pub fn new(
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        selected: impl IntoIterator<Item = usize>,
+        on_change: impl Fn(Vec<usize>) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options: Vec<_> = options.into_iter().map(Into::into).collect();
+        let mut selected: Vec<_> = selected
+            .into_iter()
+            .filter(|index| *index < options.len())
+            .collect();
+        selected.sort_unstable();
+        selected.dedup();
+        Self {
+            label: label.into(),
+            options,
+            selected,
+            error: None,
+            on_change: Box::new(on_change),
+        }
+    }
+
+    /// Says below the menu what is wrong, as in a [`TextField`].
+    #[must_use]
+    pub fn error(mut self, error: Option<impl Into<String>>) -> Self {
+        self.error = error.map(Into::into).filter(|error| !error.is_empty());
+        self
+    }
+}
+
+impl<Event> From<MultiSelect<Event>> for Node<Event> {
+    fn from(select: MultiSelect<Event>) -> Self {
+        let mut node = Self::new(Widget::MultiSelect {
+            label: select.label,
+            options: select.options,
+            selected: select.selected,
+            error: select.error,
+        });
+        node.handler = Some(Handler::MultiSelect(select.on_change));
+        node.fill = true;
+        node
+    }
+}
+
 /// A surface around things that belong together.
 pub struct Card<Event> {
     content: Node<Event>,
@@ -878,6 +974,7 @@ pub struct TextField<Event> {
     kind: FieldKind,
     error: Option<String>,
     on_change: With<String, Event>,
+    suggestions: Option<(Vec<String>, With<usize, Event>)>,
 }
 
 impl<Event> TextField<Event> {
@@ -895,9 +992,11 @@ impl<Event> TextField<Event> {
             kind: FieldKind::Text,
             error: None,
             on_change: Box::new(on_change),
+            suggestions: None,
         }
     }
 
+    /// Several lines. Such a field has no [suggestions](Self::suggestions).
     #[must_use]
     pub const fn multiline(mut self) -> Self {
         self.multiline = true;
@@ -920,16 +1019,49 @@ impl<Event> TextField<Event> {
     }
 }
 
+impl<Event> TextField<Event> {
+    /// A list that floats below the field while the user types. The user can choose one
+    /// of `options`, or ignore them.
+    ///
+    /// The app decides what fits the text, and gives a new list after each edit. An empty
+    /// one is not shown. `on_choose` receives the index of an option. The text changes only
+    /// if the app then changes it.
+    ///
+    /// ```
+    /// # use everyrust_ui::prelude::*;
+    /// # #[derive(Clone)] enum Event { TownChanged(String), TownChosen(usize) }
+    /// # let (town, towns) = ("P", ["Paro", "Punakha"]);
+    /// # let field: Node<Event> =
+    /// TextField::new("Town", town, Event::TownChanged).suggestions(towns, Event::TownChosen)
+    /// # .into();
+    /// ```
+    #[must_use]
+    pub fn suggestions(
+        mut self,
+        options: impl IntoIterator<Item = impl Into<String>>,
+        on_choose: impl Fn(usize) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let options = options.into_iter().map(Into::into).collect();
+        self.suggestions = Some((options, Box::new(on_choose)));
+        self
+    }
+}
+
 impl<Event> From<TextField<Event>> for Node<Event> {
     fn from(field: TextField<Event>) -> Self {
+        let (suggestions, choose) = field.suggestions.filter(|_| !field.multiline).unzip();
         let mut node = Self::new(Widget::TextField {
             label: field.label,
             value: field.value,
             multiline: field.multiline,
             kind: field.kind,
             error: field.error,
+            suggestions,
         });
-        node.handler = Some(Handler::Change(field.on_change));
+        node.handler = Some(Handler::Field {
+            change: field.on_change,
+            choose,
+        });
         node.fill = true;
         node
     }
@@ -1037,6 +1169,7 @@ container!(
 pub struct List<Event> {
     rows: Vec<Node<Event>>,
     on_delete: Option<With<String, Event>>,
+    actions: Vec<(RowAction, With<String, Event>)>,
 }
 
 impl<Event> List<Event> {
@@ -1056,6 +1189,7 @@ impl<Event> List<Event> {
                 })
                 .collect(),
             on_delete: None,
+            actions: Vec::new(),
         }
     }
 
@@ -1066,14 +1200,38 @@ impl<Event> List<Event> {
         self.on_delete = Some(Box::new(event));
         self
     }
+
+    /// Add a button to each row. On a phone, it is behind the row until the user swipes
+    /// the row to the side. In a browser, it is always visible. The handler receives the
+    /// key of the row.
+    ///
+    /// There is room for two or three, with the one from [`on_delete`](Self::on_delete).
+    /// Many people never find them, so put the action in another place too.
+    #[must_use]
+    pub fn action(
+        mut self,
+        label: impl Into<String>,
+        icon: IconName,
+        event: impl Fn(String) -> Event + Send + Sync + 'static,
+    ) -> Self {
+        let label = label.into();
+        self.actions
+            .push((RowAction { label, icon }, Box::new(event)));
+        self
+    }
 }
 
 impl<Event> From<List<Event>> for Node<Event> {
     fn from(list: List<Event>) -> Self {
+        let (actions, events) = list.actions.into_iter().unzip();
         let mut node = Self::new(Widget::List {
             deletable: list.on_delete.is_some(),
+            actions,
         });
-        node.handler = list.on_delete.map(Handler::Delete);
+        node.handler = Some(Handler::Rows {
+            delete: list.on_delete,
+            actions: events,
+        });
         node.fill = true;
         node.children = list.rows;
         node

@@ -2,6 +2,7 @@
 
 mod dom;
 mod effects;
+mod popup;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -9,7 +10,8 @@ use std::rc::Rc;
 use everyrust_core::App;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{
-    Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement, PopStateEvent, Window,
+    Element, Event, HtmlInputElement, HtmlSelectElement, HtmlTextAreaElement, KeyboardEvent,
+    PopStateEvent, Window,
 };
 
 use crate::effects::{EffectRequest, EffectResponse};
@@ -63,6 +65,29 @@ where
         let runner = Rc::clone(self);
         listen("input", move |event| runner.typed(&event));
         let runner = Rc::clone(self);
+        listen("keydown", move |event| {
+            // Filling in a form sends events with this name that have no key.
+            if let (Some(event), Some(target)) = (event.dyn_ref::<KeyboardEvent>(), target(&event))
+            {
+                if let Some(option) = popup::key(event, &target) {
+                    runner.choose(&option);
+                }
+            }
+        });
+        listen("mousedown", |event| {
+            if target(&event).is_some_and(|target| popup::keeps_focus(&target)) {
+                event.prevent_default();
+            }
+        });
+        listen("toggle", |event| {
+            if let Some(menu) = target(&event) {
+                popup::toggled(&menu);
+            }
+        });
+        for name in ["pointerdown", "focusin"] {
+            listen(name, |event| popup::close_others(target(&event).as_ref()));
+        }
+        let runner = Rc::clone(self);
         listen("popstate", move |event| {
             runner.travelled(event.unchecked_ref());
         });
@@ -93,7 +118,29 @@ where
         }
     }
 
+    /// The user chose a suggestion.
+    fn choose(self: &Rc<Self>, option: &Element) {
+        let index = option.get_attribute("data-index");
+        let (Some(id), Some(index)) = (
+            dom::owner(option),
+            index.and_then(|index| index.parse().ok()),
+        ) else {
+            return;
+        };
+        let input = option.closest(".er-field").ok().flatten();
+        let input = input.and_then(|field| field.query_selector(".er-input").ok().flatten());
+        popup::open(option, false);
+        self.send(id, Action::Select { index });
+        if let Some(input) = input {
+            dom::go_to_end(&input);
+        }
+    }
+
     fn clicked(self: &Rc<Self>, event: &Event) {
+        if let Some(option) = target(event).as_ref().and_then(popup::clicked) {
+            self.choose(&option);
+            return;
+        }
         let Some(button) = target(event).and_then(|e| e.closest("button").ok().flatten()) else {
             return;
         };
@@ -106,8 +153,8 @@ where
             if let Ok(Some(dialog)) = button.closest("dialog") {
                 self.close(&dialog);
             }
-        } else if button.matches(".er-delete").is_ok_and(|yes| yes) {
-            self.delete(&button);
+        } else if button.matches(".er-row-button").is_ok_and(|yes| yes) {
+            self.row_button(&button);
         } else if let Some(index) = button
             .get_attribute("data-tab")
             .and_then(|i| i.parse().ok())
@@ -126,7 +173,7 @@ where
         }
     }
 
-    fn delete(self: &Rc<Self>, button: &Element) {
+    fn row_button(self: &Rc<Self>, button: &Element) {
         let row = button.parent_element().expect("the button is in a row");
         let (Some(list), Some(id)) = (
             dom::owner(&row),
@@ -137,10 +184,19 @@ where
         let neighbour = row
             .next_element_sibling()
             .or_else(|| row.previous_element_sibling());
-        self.send(list, Action::Delete { row: id });
+        let action = button.get_attribute("data-action");
+        let action = match action.and_then(|index| index.parse().ok()) {
+            Some(index) => Action::RowAction { row: id, index },
+            None => Action::Delete { row: id },
+        };
+        self.send(list, action);
         // Keep the place of someone who uses the keyboard.
         if !row.is_connected() {
-            let next = neighbour.and_then(|row| row.query_selector(".er-delete").ok().flatten());
+            let same = match button.get_attribute("data-action") {
+                Some(index) => format!("[data-action=\"{index}\"]"),
+                None => ".er-delete".into(),
+            };
+            let next = neighbour.and_then(|row| row.query_selector(&same).ok().flatten());
             dom::focus(next.as_ref());
         }
     }
@@ -152,8 +208,14 @@ where
             .filter(|input| input.type_() == "checkbox")
         {
             if let Some(id) = dom::owner(&field) {
-                let on = switch.checked();
-                self.send(id, Action::Toggle { on });
+                let index = field.get_attribute("data-index");
+                if let Some(index) = index.and_then(|index| index.parse().ok()) {
+                    self.dom.borrow_mut().toggle_option(id, index);
+                    self.send(id, Action::Select { index });
+                } else {
+                    let on = switch.checked();
+                    self.send(id, Action::Toggle { on });
+                }
             }
             return;
         }
@@ -173,6 +235,7 @@ where
         };
         if let Some(id) = dom::owner(&field) {
             self.send(id, Action::Change { text });
+            popup::open(&field, true);
         }
     }
 

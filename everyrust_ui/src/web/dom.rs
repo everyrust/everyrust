@@ -8,10 +8,10 @@ use web_sys::{
     HtmlSelectElement, HtmlTextAreaElement,
 };
 
-use super::window;
+use super::{popup, window};
 use crate::{
-    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, TextStyle,
-    Theme, Widget, WireNode,
+    Align, ButtonStyle, Corners, FieldKind, Gap, IconName, ImageSize, NodeId, Patch, RowAction,
+    TextStyle, Theme, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -22,6 +22,26 @@ struct View {
     /// The element that the parent contains. It is a wrapper for the row of a list.
     outer: Element,
     element: Element,
+}
+
+/// The buttons that each row of a list has.
+#[derive(Clone)]
+struct RowButtons {
+    deletable: bool,
+    actions: Vec<RowAction>,
+}
+
+impl RowButtons {
+    /// `None` if the widget is not a list.
+    fn of(widget: &Widget) -> Option<Self> {
+        match widget {
+            Widget::List { deletable, actions } => Some(Self {
+                deletable: *deletable,
+                actions: actions.clone(),
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// What to bring back when the user returns to a screen.
@@ -199,11 +219,8 @@ impl Dom {
                 node,
             } => {
                 let id = node.id;
-                let list = match self.view(parent).widget {
-                    Widget::List { deletable } => Some(deletable),
-                    _ => None,
-                };
-                self.mount(node, list);
+                let buttons = RowButtons::of(&self.view(parent).widget);
+                self.mount(node, buttons.as_ref());
                 self.place(parent, id, before);
             }
             Patch::Move { parent, id, before } => self.place(parent, id, before),
@@ -236,9 +253,8 @@ impl Dom {
             .expect("`before` is in the container");
     }
 
-    /// Make the elements for a node. `list` says if it is the row of a list, and if
-    /// the user can delete it.
-    fn mount(&mut self, node: WireNode, list: Option<bool>) -> Element {
+    /// Make the elements for a node. The row of a list has `buttons`.
+    fn mount(&mut self, node: WireNode, buttons: Option<&RowButtons>) -> Element {
         let WireNode {
             id,
             widget,
@@ -250,12 +266,10 @@ impl Dom {
         set_fill(&element, fill);
         self.paint(&element, &widget, None);
 
-        let outer = if let Some(deletable) = list {
+        let outer = if let Some(buttons) = buttons {
             let row = self.create("li", "er-row");
             append(&row, &element);
-            if deletable {
-                self.add_delete_button(&row);
-            }
+            self.add_row_buttons(&row, buttons);
             row
         } else {
             element.clone()
@@ -272,10 +286,7 @@ impl Dom {
             }
             _ => {}
         }
-        let rows = match widget {
-            Widget::List { deletable } => Some(deletable),
-            _ => None,
-        };
+        let rows = RowButtons::of(&widget);
         self.views.insert(
             id,
             View {
@@ -286,7 +297,7 @@ impl Dom {
         );
         for child in children {
             let container = self.container(id, &child.widget);
-            let child = self.mount(child, rows);
+            let child = self.mount(child, rows.as_ref());
             append(&container, &child);
         }
         outer
@@ -334,7 +345,22 @@ impl Dom {
                 append(&button, &self.create("span", "er-label"));
                 button
             }
-            Widget::TextField { multiline, .. } => self.labelled(&self.field(*multiline)),
+            Widget::TextField { multiline, .. } => {
+                let field = self.labelled(&self.field(*multiline));
+                let list = self.create("ul", "er-suggestions");
+                set(&list, "role", "listbox");
+                append(&field, &list);
+                field
+            }
+            Widget::MultiSelect { .. } => {
+                // The browser has no menu for several choices.
+                let menu = self.create("details", "er-menu");
+                append(&menu, &self.create("summary", "er-input"));
+                let options = self.create("div", "er-options");
+                set(&options, "role", "group");
+                append(&menu, &options);
+                self.labelled(&menu)
+            }
             Widget::Select { .. } => self.labelled(&self.create("select", "er-input")),
             Widget::Icon { .. } => self.create("span", "er-icon"),
             Widget::Row { .. } => self.create("div", "er-line"),
@@ -457,21 +483,17 @@ impl Dom {
         button
     }
 
-    fn add_delete_button(&self, row: &Element) {
-        let button = self.icon_button("er-delete", "Delete", icon(IconName::Delete));
-        if let Some(content) = row.first_element_child() {
-            // Reads as "Delete", and then the row.
-            if let Some(id) = content.get_attribute(ID) {
-                button.set_id(&format!("er-delete-{id}"));
-                content.set_id(&format!("er-row-{id}"));
-                set(
-                    &button,
-                    "aria-labelledby",
-                    &format!("er-delete-{id} er-row-{id}"),
-                );
-            }
+    fn add_row_buttons(&self, row: &Element, buttons: &RowButtons) {
+        for (index, action) in buttons.actions.iter().enumerate() {
+            let button = self.icon_button("er-row-button", &action.label, icon(action.icon));
+            set(&button, "data-action", &index.to_string());
+            add_row_button(row, &button, &index.to_string());
         }
-        append(row, &button);
+        if buttons.deletable {
+            let class = "er-row-button er-delete";
+            let button = self.icon_button(class, "Delete", icon(IconName::Delete));
+            add_row_button(row, &button, "delete");
+        }
     }
 
     /// Show what the widget says. `old` is what the element shows now.
@@ -517,6 +539,7 @@ impl Dom {
                 multiline,
                 kind,
                 error,
+                suggestions,
             } => {
                 let mut input = part(element, "er-input");
                 if matches!(old, Some(Widget::TextField { multiline: old, .. }) if old != multiline)
@@ -530,6 +553,11 @@ impl Dom {
                 set_kind(&input, *kind, *multiline);
                 paint_labelled(element, &input, label, error.as_deref());
                 set_value(&input, value);
+                let shown = match old {
+                    Some(Widget::TextField { suggestions, .. }) => suggestions.as_ref(),
+                    _ => None,
+                };
+                self.paint_suggestions(element, &input, label, suggestions.as_ref(), shown);
             }
             Widget::Icon { name, label } => {
                 element.set_inner_html(&svg(icon(*name)));
@@ -541,14 +569,16 @@ impl Dom {
                     set(element, "aria-label", label);
                 }
             }
-            Widget::List { deletable } => {
-                // New rows get their button in `mount`.
+            Widget::List { .. } => {
+                // New rows get their buttons in `mount`.
+                let buttons = RowButtons::of(widget).expect("it is a list");
                 for row in children(element) {
-                    match (deletable, row.query_selector(".er-delete").ok().flatten()) {
-                        (true, None) => self.add_delete_button(&row),
-                        (false, Some(button)) => button.remove(),
-                        _ => {}
+                    for button in children(&row).collect::<Vec<_>>() {
+                        if button.matches(".er-row-button").is_ok_and(|yes| yes) {
+                            button.remove();
+                        }
                     }
+                    self.add_row_buttons(&row, &buttons);
                 }
             }
             Widget::Screen { title } => {
@@ -621,6 +651,49 @@ impl Dom {
                     .set_selected_index(index.unwrap_or(-1));
                 paint_labelled(element, &select, label, error.as_deref());
             }
+            Widget::MultiSelect {
+                label,
+                options,
+                selected,
+                error,
+            } => {
+                let menu = part(element, "er-menu");
+                let list = part(&menu, "er-options");
+                // The same elements, so that the focus stays while the user chooses.
+                if !matches!(old, Some(Widget::MultiSelect { options: old, .. }) if old == options)
+                {
+                    list.set_text_content(None);
+                    for (index, option) in options.iter().enumerate() {
+                        let item = self.create("label", "er-check");
+                        let checkbox = self.create("input", "er-checkbox");
+                        set(&checkbox, "type", "checkbox");
+                        set(&checkbox, "data-index", &index.to_string());
+                        append(&item, &checkbox);
+                        let text = self.create("span", "");
+                        text.set_text_content(Some(option));
+                        append(&item, &text);
+                        append(&list, &item);
+                    }
+                }
+                for (index, item) in children(&list).enumerate() {
+                    let checkbox = part(&item, "er-checkbox");
+                    checkbox
+                        .unchecked_ref::<HtmlInputElement>()
+                        .set_checked(selected.contains(&index));
+                }
+                let names: Vec<_> = selected.iter().map(|index| &*options[*index]).collect();
+                let summary = part(&menu, "er-input");
+                summary.set_text_content(Some(&names.join(", ")));
+                paint_labelled(element, &summary, label, error.as_deref());
+                // A label belongs only to inputs, so say it in another way. What is chosen
+                // is read after it.
+                let title = part(element, "er-field-label");
+                let _ = title.remove_attribute("for");
+                title.set_id(&format!("{}-label", summary.id()));
+                let names = format!("{} {}", title.id(), summary.id());
+                set(&summary, "aria-labelledby", &names);
+                set(&list, "aria-label", label);
+            }
             Widget::Card { press } => {
                 let button = part(element, "er-card-press");
                 set_hidden(&button, press.is_none());
@@ -655,6 +728,52 @@ impl Dom {
         }
     }
 
+    fn paint_suggestions(
+        &self,
+        field: &Element,
+        input: &Element,
+        label: &str,
+        new: Option<&Vec<String>>,
+        old: Option<&Vec<String>>,
+    ) {
+        let list = part(field, "er-suggestions");
+        if new != old {
+            list.set_text_content(None);
+            for (index, text) in new.into_iter().flatten().enumerate() {
+                let option = self.create("li", "");
+                option.set_id(&format!("{}-{index}", input.id()));
+                set(&option, "role", "option");
+                set(&option, "data-index", &index.to_string());
+                option.set_text_content(Some(text));
+                append(&list, &option);
+            }
+        }
+        if new.is_some() {
+            list.set_id(&format!("{}-list", input.id()));
+            set(&list, "aria-label", label);
+            set(input, "role", "combobox");
+            set(input, "aria-autocomplete", "list");
+            set(input, "aria-controls", &list.id());
+            // The browser's own suggestions would cover ours.
+            set(input, "autocomplete", "off");
+        } else {
+            for name in [
+                "role",
+                "aria-autocomplete",
+                "aria-controls",
+                "aria-expanded",
+            ] {
+                let _ = input.remove_attribute(name);
+            }
+        }
+        if new.is_some() {
+            if new != old {
+                let _ = input.remove_attribute("aria-activedescendant");
+            }
+            popup::update(input, &list);
+        }
+    }
+
     fn paint_label(&self, element: &Element, label: &str, name: Option<IconName>) {
         element.set_text_content(None);
         if let Some(name) = name {
@@ -674,6 +793,25 @@ impl Dom {
             Some(Widget::Tabs { selected }) => std::mem::replace(selected, index) != index,
             _ => false,
         }
+    }
+
+    /// Show that an option of a menu for several choices is chosen, or no longer.
+    pub fn toggle_option(&mut self, menu: NodeId, index: usize) {
+        let Some(view) = self.views.get_mut(&menu) else {
+            return;
+        };
+        let old = view.widget.clone();
+        // Rust assumes that the menu shows this until it says otherwise.
+        if let Widget::MultiSelect { selected, .. } = &mut view.widget {
+            match selected.binary_search(&index) {
+                Ok(place) => {
+                    selected.remove(place);
+                }
+                Err(place) => selected.insert(place, index),
+            }
+        }
+        let view = self.view(menu);
+        self.paint(&view.element, &view.widget, Some(&old));
     }
 
     fn show_tabs(&self) {
@@ -806,7 +944,19 @@ impl Dom {
     }
 }
 
-/// Change the text of a field only if it is different, and keep the cursor.
+fn add_row_button(row: &Element, button: &Element, name: &str) {
+    if let Some(content) = row.first_element_child() {
+        // Reads as "Delete", and then the row.
+        if let Some(id) = content.get_attribute(ID) {
+            button.set_id(&format!("er-{name}-{id}"));
+            content.set_id(&format!("er-row-{id}"));
+            let names = format!("{} {}", button.id(), content.id());
+            set(button, "aria-labelledby", &names);
+        }
+    }
+    append(row, button);
+}
+
 const fn gap_name(gap: Gap) -> &'static str {
     match gap {
         Gap::None => "none",
@@ -871,6 +1021,15 @@ fn set_kind(input: &Element, kind: FieldKind, multiline: bool) {
     }
 }
 
+/// Put the cursor behind the text.
+pub fn go_to_end(input: &Element) {
+    if let Some(input) = input.dyn_ref::<HtmlInputElement>() {
+        let end = u32::try_from(input.value().encode_utf16().count()).unwrap_or(u32::MAX);
+        let _ = input.set_selection_range(end, end);
+    }
+}
+
+/// Change the text of a field only if it is different, and keep the cursor.
 fn set_value(field: &Element, value: &str) {
     if let Some(input) = field.dyn_ref::<HtmlInputElement>() {
         if input.value() != value {
@@ -906,6 +1065,7 @@ const fn icon(name: IconName) -> &'static str {
         IconName::Note => "M5 4h14v16H5zM9 9h6M9 13h6",
         IconName::Search => "M11 5a6 6 0 100 12 6 6 0 000-12zM15.5 15.5L20 20",
         IconName::Settings => "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
+        IconName::Star => "M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z",
     }
 }
 

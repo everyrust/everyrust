@@ -60,7 +60,7 @@ struct EngineTests {
                 == .textField(
                     .init(
                         label: "Name", value: "Ünï \"quoted\"\n", multiline: true, kind: .text,
-                        error: nil)))
+                        error: nil, suggestions: nil)))
     }
 
     @Test func appliesEveryKindOfPatchAndKeepsNodes() throws {
@@ -117,6 +117,20 @@ struct EngineTests {
                     .init(
                         label: "Size", options: ["S", "L"], selected: nil, error: "Choose a size")))
         )
+        #expect(has(.list(deletable: true, actions: [.init(label: "Star", icon: .star)])))
+        #expect(
+            has(
+                .multiSelect(
+                    .init(
+                        label: "Extras", options: ["Milk", "Sugar"], selected: [],
+                        error: "Choose an extra"))))
+        func town(_ suggestions: [String]) -> Widget {
+            .textField(
+                .init(
+                    label: "Town", value: "P", multiline: false, kind: .text, error: nil,
+                    suggestions: suggestions))
+        }
+        #expect(has(town([])))
         #expect(has(.grid(columns: 2, gap: .small)))
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
@@ -129,6 +143,13 @@ struct EngineTests {
         #expect(has(.checkbox(label: "Agree", on: true)))
         #expect(
             has(.select(.init(label: "Size", options: ["S", "L"], selected: 1, error: nil))))
+        #expect(
+            has(
+                .multiSelect(
+                    .init(
+                        label: "Extras", options: ["Milk", "Sugar"], selected: [0, 1], error: nil)))
+        )
+        #expect(has(town(["Paro", "Punakha"])))
         #expect(has(.grid(columns: 3, gap: .small)))
         #expect(has(.sheet))
         #expect(has(.alert(title: "Delete it?", message: "For ever.", close: "Keep")))
@@ -159,6 +180,7 @@ struct EngineTests {
     @Test func eventsMatchTheFixtureThatRustReads() throws {
         let actions: [UIEvent.Action] = [
             .press, .change(text: "ü"), .select(index: 2), .back(depth: 1), .delete(row: 9),
+            .rowAction(row: 9, index: 1),
             .resize(width: 834), .toggle(on: true), .close,
         ]
         let json = try JSONEncoder().encode(actions.map { UIEvent(node: 7, action: $0) })
@@ -197,7 +219,7 @@ struct LongListTests {
             return #"{"op":"insert","parent":1,"before":\#(before),"node":\#(row(id))}"#
         }
         let rows = ids.map(row).joined(separator: ",")
-        let root = #"{"id":1,"widget":{"type":"list","deletable":false},"fill":false,"children":[\#(rows)]}"#
+        let root = #"{"id":1,"widget":{"type":"list","deletable":false,"actions":[]},"fill":false,"children":[\#(rows)]}"#
         let engine = Engine(
             transport: ListTransport([
                 reply([#"{"op":"root","node":\#(root)}"#]), reply(removes), reply(inserts),

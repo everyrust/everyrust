@@ -126,8 +126,8 @@ struct NodeView: View {
                 }
             }
             .multilineTextAlignment(align.text)
-        case .list(let deletable):
-            ListNodeView(node: node, deletable: deletable)
+        case .list(let deletable, let actions):
+            ListNodeView(node: node, deletable: deletable, actions: actions)
         case .tabs(let selected):
             TabsNodeView(node: node, selected: selected)
         case .navigation:
@@ -147,6 +147,8 @@ struct NodeView: View {
                 #endif
         case .select(let select):
             SelectNodeView(node: node, select: select)
+        case .multiSelect(let select):
+            MultiSelectNodeView(node: node, select: select)
         case .card(let press):
             CardNodeView(node: node, press: press)
         case .grid(let columns, let gap):
@@ -278,6 +280,8 @@ private struct TextFieldNodeView: View {
     let field: Widget.TextField
     @Environment(Engine.self) private var engine
     @FocusState private var isFocused: Bool
+    /// Whether the suggestions are shown, if there are any.
+    @State private var isOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -303,6 +307,14 @@ private struct TextFieldNodeView: View {
             }
         }
         .multilineTextAlignment(.leading)
+        .onChange(of: isFocused) { isOpen = isFocused }
+        .anchorPreference(key: Suggestions.Key.self, value: .bounds) { bounds in
+            guard isOpen, let options = field.suggestions, !options.isEmpty else { return nil }
+            return Suggestions(label: field.label, options: options, field: bounds) { index in
+                isOpen = false
+                engine.send(node, .select(index: index))
+            }
+        }
     }
 
     private var input: some View {
@@ -310,7 +322,8 @@ private struct TextFieldNodeView: View {
             field.label, text: text, prompt: Text(verbatim: ""),
             axis: field.multiline ? .vertical : .horizontal
         )
-        .autocorrectionDisabled(field.kind == .name || field.kind == .email)
+        .autocorrectionDisabled(
+            field.kind == .name || field.kind == .email || field.suggestions != nil)
         #if os(iOS)
             .keyboardType(field.kind.keyboard)
             .textContentType(field.kind.content)
@@ -326,8 +339,78 @@ private struct TextFieldNodeView: View {
             // Rust assumes that the field shows this until it says otherwise.
             var shown = field
             shown.value = text
+            isOpen = true
             node.widget = .textField(shown)
             engine.send(node, .change(text: text))
+        }
+    }
+}
+
+/// What a text field suggests. Its screen draws it, in front of everything else.
+private struct Suggestions {
+    let label: String
+    let options: [String]
+    let field: Anchor<CGRect>
+    let choose: (Int) -> Void
+
+    struct Key: PreferenceKey {
+        static var defaultValue: Suggestions? { nil }
+        static func reduce(value: inout Suggestions?, nextValue: () -> Suggestions?) {
+            value = value ?? nextValue()
+        }
+    }
+}
+
+/// A list below the field, or above it if the keyboard leaves no room.
+private struct SuggestionsView: View {
+    let suggestions: Suggestions
+
+    private static let gap: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { screen in
+            let field = screen[suggestions.field]
+            let above = field.minY - Self.gap
+            let below = screen.size.height - field.maxY - Self.gap
+            let isAbove = below < 140 && above > below
+            list
+                .frame(maxHeight: 240, alignment: isAbove ? .bottom : .top)
+                .frame(
+                    width: field.width, height: max(0, isAbove ? above : below),
+                    alignment: isAbove ? .bottom : .top
+                )
+                .offset(x: field.minX, y: isAbove ? 0 : field.maxY + Self.gap)
+        }
+    }
+
+    private var list: some View {
+        ViewThatFits(in: .vertical) {
+            options
+            ScrollView { options }
+        }
+        .background(.regularMaterial, in: .rect(cornerRadius: 12))
+        .clipShape(.rect(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(suggestions.label)
+    }
+
+    private var options: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(suggestions.options.enumerated()), id: \.offset) { index, option in
+                if index > 0 { Divider() }
+                Button {
+                    suggestions.choose(index)
+                } label: {
+                    Text(option)
+                        .multilineTextAlignment(.leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 }
@@ -395,6 +478,61 @@ private struct SelectNodeView: View {
             var shown = select
             shown.selected = index
             node.widget = .select(shown)
+            engine.send(node, .select(index: index))
+        }
+    }
+}
+
+private struct MultiSelectNodeView: View {
+    let node: UINode
+    let select: Widget.MultiSelect
+    @Environment(Engine.self) private var engine
+
+    private var names: String {
+        select.selected.map { select.options[$0] }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                Menu {
+                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                        Toggle(option, isOn: isSelected(index))
+                    }
+                    #if !os(macOS)
+                        // Stays open, to choose more than one.
+                        .menuActionDismissBehavior(.disabled)
+                    #endif
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(names.isEmpty ? "–" : names).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel(select.label)
+                .accessibilityValue(names)
+            }
+            if let error = select.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+
+    private func isSelected(_ index: Int) -> Binding<Bool> {
+        Binding {
+            select.selected.contains(index)
+        } set: { isOn in
+            guard isOn != select.selected.contains(index) else { return }
+            // Rust assumes that the menu shows this until it says otherwise.
+            var shown = select
+            shown.selected.removeAll { $0 == index }
+            if isOn { shown.selected = (shown.selected + [index]).sorted() }
+            node.widget = .multiSelect(shown)
             engine.send(node, .select(index: index))
         }
     }
@@ -552,11 +690,18 @@ private struct GridLayout: Layout {
 private struct ListNodeView: View {
     let node: UINode
     let deletable: Bool
+    let actions: [Widget.RowAction]
     @Environment(Engine.self) private var engine
 
     var body: some View {
         List {
-            if deletable {
+            if !actions.isEmpty {
+                // With these, SwiftUI doesn't add its own button to delete.
+                ForEach(node.children) { row in
+                    NodeView(node: row)
+                        .swipeActions(allowsFullSwipe: deletable) { buttons(row) }
+                }
+            } else if deletable {
                 ForEach(node.children) { NodeView(node: $0) }
                     .onDelete { delete($0) }
             } else {
@@ -564,6 +709,24 @@ private struct ListNodeView: View {
             }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder
+    private func buttons(_ row: UINode) -> some View {
+        // The first one is at the edge, and is what a long swipe does.
+        if deletable {
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                engine.send(node, .delete(row: row.id))
+            }
+            // Otherwise it has the color of the app.
+            .tint(.red)
+        }
+        ForEach(Array(actions.enumerated()), id: \.offset) { index, action in
+            Button(action.label, systemImage: action.icon.symbol) {
+                engine.send(node, .rowAction(row: row.id, index: index))
+            }
+            .tint(engine.theme?.accent.map { Color(rgb: $0.fill) } ?? .blue)
+        }
     }
 
     private func delete(_ offsets: IndexSet) {
@@ -667,6 +830,9 @@ private struct ScreenNodeView: View {
                     PaneView(node: content)
                 #endif
             }
+        }
+        .overlayPreferenceValue(Suggestions.Key.self) { suggestions in
+            if let suggestions { SuggestionsView(suggestions: suggestions) }
         }
         .navigationTitle(title)
         .toolbar {
@@ -857,6 +1023,7 @@ extension Widget.IconName {
         case .note: "note.text"
         case .search: "magnifyingglass"
         case .settings: "gearshape"
+        case .star: "star"
         }
     }
 }

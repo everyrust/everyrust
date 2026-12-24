@@ -50,7 +50,8 @@ impl App for Gallery {
                     .child(Text::new(r).headline())
             },
         )
-        .on_delete(|_| Change);
+        .on_delete(|_| Change)
+        .action("Star", IconName::Star, |_| Change);
         // The layout changes too, and not only what is shown.
         let price = Text::new("Price");
         let price = Row::new()
@@ -75,6 +76,18 @@ impl App for Gallery {
                     .error(model.changed.then_some("Write your email")),
             )
             .child(
+                TextField::new("Town", "P", |_| Change).suggestions(
+                    if model.changed {
+                        &["Paro", "Punakha"][..]
+                    } else {
+                        &[]
+                    }
+                    .iter()
+                    .copied(),
+                    |_| Change,
+                ),
+            )
+            .child(
                 Button::new("Save", Change)
                     .disabled(model.changed)
                     .primary()
@@ -90,6 +103,15 @@ impl App for Gallery {
             .child(
                 Select::new("Size", ["S", "L"], model.changed.then_some(1), |_| Change)
                     .error((!model.changed).then_some("Choose a size")),
+            )
+            .child(
+                MultiSelect::new(
+                    "Extras",
+                    ["Milk", "Sugar"],
+                    if model.changed { vec![0, 1] } else { vec![] },
+                    |_| Change,
+                )
+                .error((!model.changed).then_some("Choose an extra")),
             )
             .child(
                 Grid::new(if model.changed { 3 } else { 2 })
@@ -177,6 +199,7 @@ fn events_from_the_renderer_can_be_read() {
             Action::Select { index: 2 },
             Action::Back { depth: 1 },
             Action::Delete { row: 9 },
+            Action::RowAction { row: 9, index: 1 },
             Action::Resize { width: 834 },
             Action::Toggle { on: true },
             Action::Close,
