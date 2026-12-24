@@ -16,6 +16,8 @@
   Material's snackbar on Android, the bar above the tabs from iOS 26.1, and a popover in a
   browser. `UiEffect` has the new variant `Message`. In `tea-shop`, "Order again" shows one
   and no longer opens the cart, and a tea that was removed from the cart can come back.
+- Animations can run at 120 Hz on iPhones that can. New apps have the key for it in
+  `apple/App/Info.plist`; add it to an app that you already have.
 - On Android, `headline` text no longer looks like `body` text, and the search bar of a phone
   that is held sideways is below the title.
 - On Android, the actions of a list row are in Material's menu at the end of the row, tabs are

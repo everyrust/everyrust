@@ -15,6 +15,7 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.NotesApp
       # So that no app name is also the name of a Swift module.
       PRODUCT_MODULE_NAME: AppShell
+      INFOPLIST_FILE: App/Info.plist
       GENERATE_INFOPLIST_FILE: YES
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_CFBundleDisplayName: "Notes"
