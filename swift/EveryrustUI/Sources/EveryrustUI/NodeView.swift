@@ -4,6 +4,7 @@ import SwiftUI
 public struct EngineView: View {
     private let engine: Engine
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(engine: Engine) {
         self.engine = engine
@@ -25,6 +26,9 @@ public struct EngineView: View {
                     engine.resize(width: $0)
                 }
                 .modifier(MessageModifier(engine: engine))
+                .onChange(of: scenePhase, initial: true) { engine.change(to: scenePhase) }
+                // Those of a scheme of the app, and of its website.
+                .onOpenURL { engine.open($0) }
         }
     }
 

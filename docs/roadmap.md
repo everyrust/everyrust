@@ -22,8 +22,10 @@ browsers have no control, so we look at the options first.
    Kotlin, without a change to Everyrust ([how](plugins.md)). Each native feature is then a library
    of its own, and anybody can write one. The first is [`everyrust_share`](../everyrust_share):
    share, copy and paste, and opening a link.
-2. **The life of the app and links into it:** the app goes to the background and comes back, and a
-   link opens the right screen.
+2. **The life of the app and links into it (done):** the app knows when it
+   [goes to the background](../everyrust_ui/README.md#the-app-in-the-background) and comes back,
+   and a [link](links.md) opens the right screen. Not tried yet: the links of a website on iOS and
+   Android, which need a website and a signed app.
 3. **Photo picker,** then the camera. This brings permissions.
 4. **The other must-haves,** in this order: device information (version, language, online),
    haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
@@ -72,6 +74,8 @@ privacy forms short.
 | Video | AVKit | Media3 | `<video>` |
 | Share (plugin) | Share sheet | Sharesheet | Web Share |
 | Open a link, mail, phone or map app (plugin) | UIApplication | Intent | Link |
+| Links that open the app | URL scheme, Universal Links | Intent filter, App Links | Address of the page |
+| The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
 ### Must have
@@ -81,9 +85,7 @@ privacy forms short.
 | Camera, one photo | UIImagePickerController | System camera | File field | Built in |
 | Pick photos and videos | PhotosPicker | Photo Picker | File field | Built in |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
-| Links that open the app | Universal Links | App Links | Address of the page | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
-| The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility | Built in |
 | Version, language, online | Bundle, Locale, NWPathMonitor | PackageManager, Locale, ConnectivityManager | `navigator` | Plugin |
 | Haptics | sensoryFeedback | HapticFeedback | None on an iPhone | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |

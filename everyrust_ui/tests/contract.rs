@@ -263,6 +263,10 @@ fn events_from_the_renderer_can_be_read() {
                 last: day(26),
             },
             Action::Close,
+            Action::Phase { foreground: false },
+            Action::Link {
+                url: "https://example.com/a?b=c".into()
+            },
         ]
     );
 }
@@ -303,6 +307,48 @@ fn an_app_is_told_only_when_the_kind_of_width_changes() {
     assert_eq!(shown(768).as_deref(), Some("Wide 1"));
     assert_eq!(shown(1200), None);
     assert_eq!(shown(500).as_deref(), Some("Narrow 2"));
+}
+
+/// Writes down what it was told.
+#[derive(Default)]
+struct Told;
+
+impl App for Told {
+    type Event = String;
+    type Model = Vec<String>;
+    type ViewModel = Node<String>;
+    type Effect = UiEffect;
+
+    fn update(&self, event: String, model: &mut Vec<String>) -> Command<UiEffect, String> {
+        model.push(event);
+        render()
+    }
+
+    fn view(&self, model: &Vec<String>) -> Node<String> {
+        Text::new(model.join(", ")).into()
+    }
+}
+
+#[test]
+fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
+    let mut host = Host::<Told>::default()
+        .on_phase(|phase| format!("{phase:?}"))
+        .on_link(|link| link.path().join("+"));
+    host.start();
+    let mut send = |action: &str| -> Value {
+        let event = format!(r#"{{"node":1,"action":{{{action}}}}}"#);
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    for foreground in [true, false, false, true] {
+        send(&format!(r#""type":"phase","foreground":{foreground}"#));
+    }
+    let reply = send(r#""type":"link","url":"shop://teas/mint""#);
+    assert_eq!(
+        reply["patches"][0]["widget"]["value"],
+        "Background, Foreground, teas+mint"
+    );
+    let reply = send(r#""type":"link","url":"teas""#);
+    assert!(reply["error"].as_str().unwrap().contains("not a link"));
 }
 
 /// Asks for every kind of effect, and shows the results as text.

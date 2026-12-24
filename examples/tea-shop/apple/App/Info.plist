@@ -5,5 +5,17 @@
 	<!-- Lets animations run at 120 Hz on iPhones that can. Xcode adds the other keys. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Links such as teashop://teas/mint open the app. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.everyrust.examples.teashop</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>teashop</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
