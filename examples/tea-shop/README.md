@@ -54,8 +54,8 @@ important is first.
 4. **A card that can be pressed looks like any other,** and it can't have a button in it,
    such as "Add to cart" below each tea.
 5. **An empty menu for several choices says nothing.** "Kinds" should say "All".
-6. **On iOS, a menu has its label next to it, and a field above it.** They don't line up in
-   one row, so the filter is in a sheet on a tablet too.
+6. **On iOS, controls only line up below each other,** in a form. In one `Row`, a menu has
+   its label next to it, and a field above it, so the filter is in a sheet on a tablet too.
 7. **All rows of a list have the same buttons.** "Order again" is also on orders that are
    too old for it, which then say so.
 8. **No format for money** of the user's country, no date inside a sentence, and no

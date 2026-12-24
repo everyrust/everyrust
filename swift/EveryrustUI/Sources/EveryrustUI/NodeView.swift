@@ -60,6 +60,8 @@ struct NodeView: View {
     let node: UINode
     @Environment(Engine.self) private var engine
     @Environment(\.multilineTextAlignment) private var textAlignment
+    @Environment(\.isInForm) private var isInForm
+    @Environment(\.isInFooter) private var isInFooter
 
     var body: some View {
         content.frame(maxWidth: node.fill ? .infinity : nil, alignment: alignment)
@@ -168,13 +170,13 @@ struct NodeView: View {
             DisclosureGroup(isExpanded: toggled(open) { .section(title: title, open: $0) }) {
                 ChildrenView(node: node)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom)
+                    .padding(.bottom, isInForm ? 0 : nil)
             } label: {
                 Text(title)
                     .font(.headline)
                     // As in a list. `.primary` alone would be a shade of the accent colour.
                     .foregroundStyle(Color.primary)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, isInForm ? 0 : 12)
             }
         case .grid(let columns, let gap):
             GridLayout(columns: columns, spacing: gap.points(standard: 12)) {
@@ -206,6 +208,8 @@ struct NodeView: View {
         case .title: text.font(.title.bold()).accessibilityAddTraits(.isHeader)
         case .headline: text.font(.headline)
         case .body: text
+        // The footer has its own font.
+        case .caption where isInFooter: text
         case .caption: text.font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -227,6 +231,7 @@ private struct ButtonNodeView: View {
     @Environment(Engine.self) private var engine
     @Environment(\.isInRow) private var isInRow
     @Environment(\.isInToolbar) private var isInToolbar
+    @Environment(\.isInForm) private var isInForm
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -236,7 +241,7 @@ private struct ButtonNodeView: View {
 
     /// A finger needs this much room, also if the label is short.
     private var minSize: CGFloat? {
-        style == .primary || isInToolbar ? nil : 44
+        style == .primary || isInToolbar || isInForm ? nil : 44
     }
 
     @ViewBuilder
@@ -251,6 +256,9 @@ private struct ButtonNodeView: View {
                 }
             }
             .tint(engine.theme?.accent.map { Color(rgb: $0.fill) })
+        case .destructive where isInForm:
+            // The whole row is the button.
+            button(role: .destructive)
         case .destructive:
             button(role: .destructive).buttonStyle(.borderless)
         case .standard where isInRow:
@@ -282,8 +290,11 @@ private struct ButtonNodeView: View {
                     .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
             } else {
                 Group {
-                    if style == .primary, isEnabled, let accent = engine.theme?.accent {
-                        labelView.foregroundStyle(Color(rgb: accent.onFill))
+                    if style == .primary, isEnabled {
+                        // Without a theme it is what the platform has, but said here, because
+                        // text around the button can have another colour.
+                        labelView.foregroundStyle(
+                            engine.theme?.accent.map { Color(rgb: $0.onFill) } ?? .white)
                     } else {
                         // The button's style decides.
                         labelView
@@ -307,8 +318,60 @@ private struct TextFieldNodeView: View {
     @FocusState private var isFocused: Bool
     /// Whether the suggestions are shown, if there are any.
     @State private var isOpen = false
+    @Environment(\.isInForm) private var isInForm
+    @Environment(\.openField) private var openField
 
     var body: some View {
+        if isInForm {
+            // The form shows the suggestions.
+            row
+        } else {
+            standalone
+        }
+    }
+
+    /// The label is where those of menus and date pickers are, and the text where their values
+    /// are. Text with several lines needs the whole width.
+    private var row: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if field.multiline {
+                // Smaller than the text, because it is right above it.
+                Text(field.label)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                input.lineLimit(3...)
+                    .focused($isFocused)
+                    .accessibilityLabel(field.label)
+            } else {
+                LabeledContent {
+                    input
+                        .multilineTextAlignment(.trailing)
+                        .focused($isFocused)
+                        .accessibilityLabel(field.label)
+                } label: {
+                    Text(field.label).accessibilityHidden(true)
+                }
+            }
+            if let error = field.error {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture { isFocused = true }
+        .onChange(of: isFocused) { open(isFocused) }
+    }
+
+    private func open(_ open: Bool) {
+        isOpen = open
+        if open {
+            openField.wrappedValue = node.id
+        } else if openField.wrappedValue == node.id {
+            openField.wrappedValue = nil
+        }
+    }
+
+    private var standalone: some View {
         VStack(alignment: .leading, spacing: 4) {
             // A placeholder would go away with the first letter.
             Text(field.label)
@@ -360,11 +423,12 @@ private struct TextFieldNodeView: View {
         Binding {
             field.value
         } set: { text in
-            guard text != field.value else { return }
+            // Not `field`: SwiftUI can call this twice before it draws again, and the old
+            // suggestions would replace the new ones.
+            guard case .textField(var shown) = node.widget, text != shown.value else { return }
             // Rust assumes that the field shows this until it says otherwise.
-            var shown = field
             shown.value = text
-            isOpen = true
+            open(true)
             node.widget = .textField(shown)
             engine.send(node, .change(text: text))
         }
@@ -473,43 +537,68 @@ private struct DateRangePickerNodeView: View {
     let node: UINode
     let picker: Widget.DateRangePicker
     @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
 
     var body: some View {
+        if isInForm {
+            // The section says what they are for, and shows the error.
+            if let days = picker.value {
+                first(days)
+                last(days)
+            } else {
+                add(picker.names[0])
+                add(picker.names[1])
+            }
+        } else {
+            standalone
+        }
+    }
+
+    private var standalone: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let days = picker.value {
                 Text(picker.label).font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 VStack(spacing: 8) {
-                    day(
-                        picker.names[0], days.first.date,
-                        in: dates(from: picker.min, to: picker.max)
-                    ) { first in
-                        // The last day moves too, if it would be before the first.
-                        let last = max(first, days.last.date)
-                        choose(.init(first: LocalDate(first), last: LocalDate(last)))
-                    }
-                    day(
-                        picker.names[1], days.last.date,
-                        in: dates(from: days.first, to: picker.max)
-                    ) { last in
-                        choose(.init(first: days.first, last: LocalDate(last)))
-                    }
+                    first(days)
+                    last(days)
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(picker.label)
             } else {
-                AddDateView(
-                    label: picker.label, symbol: "calendar",
-                    range: dates(from: picker.min, to: picker.max)
-                ) { date in
-                    choose(.init(first: LocalDate(date), last: LocalDate(date)))
-                }
+                add(picker.label)
             }
             if let error = picker.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private func first(_ days: Widget.DateRangePicker.Days) -> some View {
+        day(
+            picker.names[0], days.first.date, in: dates(from: picker.min, to: picker.max)
+        ) { first in
+            // The last day moves too, if it would be before the first.
+            let last = max(first, days.last.date)
+            choose(.init(first: LocalDate(first), last: LocalDate(last)))
+        }
+    }
+
+    private func last(_ days: Widget.DateRangePicker.Days) -> some View {
+        day(
+            picker.names[1], days.last.date, in: dates(from: days.first, to: picker.max)
+        ) { last in
+            choose(.init(first: days.first, last: LocalDate(last)))
+        }
+    }
+
+    private func add(_ label: String) -> some View {
+        AddDateView(
+            label: label, symbol: "calendar", range: dates(from: picker.min, to: picker.max)
+        ) { date in
+            choose(.init(first: LocalDate(date), last: LocalDate(date)))
+        }
     }
 
     private func day(
@@ -604,29 +693,37 @@ private struct SelectNodeView: View {
     let node: UINode
     let select: Widget.Select
     @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
-                Picker(select.label, selection: selected) {
-                    if select.selected == nil {
-                        // Something to press before the user has chosen.
-                        Text(verbatim: "–").tag(Int?.none)
-                    }
-                    ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
-                        Text(option).tag(Int?.some(index))
-                    }
+            if isInForm {
+                picker
+            } else {
+                HStack {
+                    Text(select.label).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityHidden(true)
+                    picker.labelsHidden()
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
             }
             if let error = select.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
         }
         .multilineTextAlignment(.leading)
+    }
+
+    private var picker: some View {
+        Picker(select.label, selection: selected) {
+            if select.selected == nil {
+                // Something to press before the user has chosen.
+                Text(verbatim: "–").tag(Int?.none)
+            }
+            ForEach(Array(select.options.enumerated()), id: \.offset) { index, option in
+                Text(option).tag(Int?.some(index))
+            }
+        }
+        .pickerStyle(.menu)
     }
 
     private var selected: Binding<Int?> {
@@ -647,6 +744,7 @@ private struct MultiSelectNodeView: View {
     let node: UINode
     let select: Widget.MultiSelect
     @Environment(Engine.self) private var engine
+    @Environment(\.isInForm) private var isInForm
 
     private var names: String {
         select.selected.map { select.options[$0] }.joined(separator: ", ")
@@ -670,10 +768,10 @@ private struct MultiSelectNodeView: View {
                         Text(names.isEmpty ? "–" : names).lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: isInForm ? nil : 44)
                     #if !os(macOS)
                         // As in the menu of a `Picker`, so that both end at the same place.
-                        .padding(.trailing, 12)
+                        .padding(.trailing, isInForm ? 0 : 12)
                     #endif
                     .contentShape(.rect)
                 }
@@ -1220,6 +1318,8 @@ private struct PaneView: View {
     var body: some View {
         if node.scrollsItself {
             NodeView(node: node)
+        } else if node.isForm {
+            FormView(node: node)
         } else {
             ScrollView {
                 NodeView(node: node)
@@ -1254,7 +1354,7 @@ extension UINode {
 }
 
 extension Widget.Gap {
-    fileprivate func points(standard: CGFloat) -> CGFloat {
+    func points(standard: CGFloat) -> CGFloat {
         switch self {
         case .none: 0
         case .small: 4

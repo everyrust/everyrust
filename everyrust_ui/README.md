@@ -190,6 +190,22 @@ Stepper::new("Guests", model.guests, 1..=8, Event::GuestsChanged)
 - It is a `Stepper` on iOS and an `<input type="number">` in a browser. Material has none, so
   it is made of Material's icon buttons on Android.
 
+### How a form looks on iOS
+
+When the content of a screen or a sheet is a `Column` with a field, a menu, a switch or a
+date picker, iOS shows it as a `Form`, as in the Settings app. The app does nothing for it:
+
+- Controls next to each other are the rows of one group, with the label at the left and the
+  value at the right. Several lines of text have the label above them.
+- A `headline` or `title` before a control is the header of its group, and a `caption` after
+  a group is the small text below it.
+- Buttons that aren't primary are rows too. Images, cards, primary buttons and everything
+  else are between the groups.
+- Suggestions are rows below their field.
+
+A `Stepper` alone doesn't make a form, because it is also on pages about a product. Controls
+inside a `Row`, or in a column with a `List`, stay as the app lays them out.
+
 ### Dates and times
 
 ```rust
