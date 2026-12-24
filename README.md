@@ -113,6 +113,26 @@ If the platforms have a native control that Everyrust lacks, add it to the frame
 widget is a description in Rust, and a few lines in each of the three renderers.
 [Add a widget](./CONTRIBUTING.md#add-a-widget) goes through every file, with an example.
 
+## When to use it for the web
+
+Everyrust is for apps first. On the web, your Rust runs as WebAssembly and creates real
+HTML elements, so one codebase gives you a web version of your mobile app.
+
+| You are building                                         | Use                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------- |
+| A mobile app that also runs in the browser               | Everyrust                                            |
+| A dashboard or a tool that people open to work in        | Everyrust                                            |
+| A public site, such as a landing page, a blog or a shop  | A web framework, with your logic in Rust if you like |
+
+A public site needs things that Everyrust doesn't have yet. The page is empty until the
+WebAssembly is loaded, because nothing is rendered on a server. Screens have no addresses of
+their own, so nobody can link to one. The other [limits](./everyrust_ui/README.md#limits) are
+in the UI guide.
+
+You can still share the logic: [`counter/web-nextjs`](./examples/counter/web-nextjs) and
+[`weather/web-nextjs`](./examples/weather/web-nextjs) have a UI in Next.js on top of a Rust
+core.
+
 ## How it works
 
 ```text
