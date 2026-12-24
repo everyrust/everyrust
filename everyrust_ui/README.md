@@ -208,8 +208,7 @@ fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
 - A request can't be cancelled on the native side, and a body has to fit in memory.
   Storage is for small values: there are no queries, and each value is written whole.
 - There is no secure storage, such as the Keychain.
-- There are no images from files or URLs, custom drawing, sheets, alerts or
-  animations that you control.
+- There is no custom drawing, and there are no animations that you control.
 - `view` builds the whole tree after each event.
 
 ## Changing the protocol
