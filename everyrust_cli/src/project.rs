@@ -70,6 +70,7 @@ pub fn create(folder: &Path, names: &Names) -> Result<()> {
 
 /// The text files of the app, with their paths. `everyrust` is the way from the app's
 /// folder to Everyrust.
+#[allow(clippy::too_many_lines)] // It is a list.
 fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
     let Names {
         display,
