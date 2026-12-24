@@ -38,6 +38,12 @@ impl Shown {
             element.remove();
             return None;
         }
+        // The page ends above it, so that it covers nothing.
+        let height = format!("{}px", element.offset_height());
+        let _ = document
+            .body()?
+            .style()
+            .set_property("--er-message-height", &height);
         Some(Self {
             id,
             element,
