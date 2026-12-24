@@ -1585,9 +1585,9 @@ impl<Event> List<Event> {
         self
     }
 
-    /// Add a button to each row. On a phone, it is behind the row until the user swipes
-    /// the row to the side. In a browser, it is always visible. The handler receives the
-    /// key of the row.
+    /// Add a button to each row. On iOS, it is behind the row until the user swipes the
+    /// row to the side. On Android, it is in a menu at the end of the row. In a browser, it
+    /// is always visible. The handler receives the key of the row.
     ///
     /// There is room for two or three, with the one from [`on_delete`](Self::on_delete).
     /// Many people never find them, so put the action in another place too.

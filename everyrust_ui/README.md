@@ -16,8 +16,8 @@ update() → effects → HTTP, storage and clock of the platform
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
   the platform's style: Liquid Glass on iOS 26 and later, Material 3 on Android.
-  A `primary()` button in a toolbar is a floating action button on Android. In a
-  browser, tabs are at the bottom of a phone and at the side of a wide window.
+  A `primary()` button in a toolbar is a floating action button on Android. On Android
+  and in a browser, tabs are at the bottom of a phone and at the side of a wide window.
 - **Layout:** see [below](#layout).
 - **Keys:** give items that move or disappear a key that is unique in their
   parent. The native control then follows the item.
@@ -306,10 +306,10 @@ List::new(&model.notes, |note| note.id.to_string(), row)
     .action("Star", IconName::Star, Event::NoteStarred)
 ```
 
-- On iOS and Android, the user swipes the row to the side to see them. In a browser they
-  are always visible. The event gets the key of the row.
+- On iOS, the user swipes the row to the side to see them. On Android, they are in a menu at
+  the end of the row. In a browser they are always visible. The event gets the key of the row.
 - All rows have the same buttons. There is room for two or three.
-- Many people never find them, so put the action in another place too.
+- Many people never find them on iOS, so put the action in another place too.
 
 ## Theme
 

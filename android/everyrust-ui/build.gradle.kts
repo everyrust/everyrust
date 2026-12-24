@@ -30,6 +30,7 @@ dependencies {
     api(platform("androidx.compose:compose-bom:2026.01.01"))
     api("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material3:material3-adaptive-navigation-suite")
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
