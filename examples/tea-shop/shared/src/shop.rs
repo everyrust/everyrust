@@ -259,8 +259,20 @@ impl Cart {
         }
     }
 
-    pub fn remove(&mut self, id: &str) {
-        self.lines.retain(|line| line.tea != id);
+    /// Gives what [`Cart::restore`] needs.
+    pub fn remove(&mut self, id: &str) -> Option<(usize, Line)> {
+        let index = self.lines.iter().position(|line| line.tea == id)?;
+        Some((index, self.lines.remove(index)))
+    }
+
+    /// Puts a tea back in its place.
+    pub fn restore(&mut self, index: usize, line: Line) {
+        if self.lines.iter().any(|other| other.tea == line.tea) {
+            // The user has added it again since.
+            self.add(&line.tea, line.count);
+        } else {
+            self.lines.insert(index.min(self.lines.len()), line);
+        }
     }
 }
 

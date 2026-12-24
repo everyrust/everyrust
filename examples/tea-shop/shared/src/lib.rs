@@ -11,7 +11,7 @@ mod ui;
 use everyrust_core::{App, Command, render::render};
 use everyrust_ui::{Now, prelude::*, storage::DataResult};
 
-use shop::{Filter, Kind, Problems, Saved, Sort};
+use shop::{Filter, Kind, Line, Problems, Saved, Sort};
 
 everyrust_ui::export_app!(
     TeaShop,
@@ -99,6 +99,8 @@ pub enum Event {
     TeaAdded(String),
     TeaCounted(String, u32),
     TeaRemoved(String),
+    /// Has the place in the cart where it was.
+    TeaRestored(usize, Line),
     EmptyPressed,
     CartEmptied,
     OrderPressed,
@@ -168,7 +170,19 @@ impl App for TeaShop {
             Event::TeaCounted(id, count) => {
                 return change(model, |saved| saved.cart.set_count(&id, count));
             }
-            Event::TeaRemoved(id) => return change(model, |saved| saved.cart.remove(&id)),
+            Event::TeaRemoved(id) => {
+                let mut removed = None;
+                let command = change(model, |saved| removed = saved.cart.remove(&id));
+                let (Some((index, line)), Some(tea)) = (removed, shop::tea(&id)) else {
+                    return command;
+                };
+                let message = Message::new(format!("{} removed", tea.name))
+                    .action("Undo", Event::TeaRestored(index, line));
+                return command.and(message.show());
+            }
+            Event::TeaRestored(index, line) => {
+                return change(model, |saved| saved.cart.restore(index, line));
+            }
             Event::EmptyPressed => model.question = Some(Question::EmptyCart),
             Event::CartEmptied => {
                 model.question = None;
@@ -324,6 +338,31 @@ mod tests {
 
         let _ = TeaShop.update(Event::TeaRemoved("mint".into()), &mut model);
         assert!(model.saved.unwrap().cart.is_empty());
+    }
+
+    #[test]
+    fn a_removed_tea_comes_back_to_its_place() {
+        let mut model = shop([add("black"), add("mint"), add("mint"), add("butter")]);
+        let before = model.saved.as_ref().unwrap().cart.clone();
+        let remove = Event::TeaRemoved("mint".into());
+
+        let mut command = TeaShop.update(remove.clone(), &mut model);
+        let effects: Vec<_> = command.effects().collect();
+        let message = effects.into_iter().find_map(UiEffect::into_message);
+        let mut message = message.unwrap();
+        assert_eq!(message.operation.text, "Garden mint removed");
+        assert_eq!(model.saved.as_ref().unwrap().cart.count_of("mint"), 0);
+
+        message.resolve(true).unwrap();
+        let undo = command.events().next().unwrap();
+        let _ = TeaShop.update(undo.clone(), &mut model);
+        assert_eq!(model.saved.as_ref().unwrap().cart, before);
+
+        // The packs that the user added in between stay too.
+        for event in [remove, add("mint"), undo] {
+            let _ = TeaShop.update(event, &mut model);
+        }
+        assert_eq!(model.saved.unwrap().cart.count_of("mint"), 3);
     }
 
     #[test]
