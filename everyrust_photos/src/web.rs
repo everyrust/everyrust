@@ -1,6 +1,6 @@
 //! What the plugin does in a browser.
 
-use everyrust_ui::plugin::PluginError;
+use everyrust_ui::plugin::{Bytes, PluginError};
 use js_sys::{Array, Promise, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
@@ -9,7 +9,7 @@ use web_sys::{
     Response, Url, Window,
 };
 
-use crate::{File, Photo, PickPhotos, ReadPhoto, TakePhoto};
+use crate::{Photo, PickPhotos, ReadPhoto, TakePhoto};
 
 fn window() -> Window {
     web_sys::window().expect("the UI runs in a page")
@@ -111,8 +111,8 @@ fn fit(width: u32, height: u32, side: u16) -> (u16, u16) {
     (scale(width), scale(height))
 }
 
-pub async fn read(photo: ReadPhoto) -> Result<File, PluginError> {
+pub async fn read(photo: ReadPhoto) -> Result<Bytes, PluginError> {
     let file = JsFuture::from(window().fetch_with_str(&photo.url)).await?;
     let bytes = JsFuture::from(file.unchecked_into::<Response>().array_buffer()?).await?;
-    Ok(File(Uint8Array::new(&bytes).to_vec()))
+    Ok(Bytes(Uint8Array::new(&bytes).to_vec()))
 }

@@ -172,6 +172,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_share`](./everyrust_share)         | Share, copy, paste and open links ([a plugin](./docs/plugins.md)) |
 | [`everyrust_photos`](./everyrust_photos)       | Pick and take photos (a plugin)                            |
 | [`everyrust_device`](./everyrust_device)       | Version, device, languages and haptics (a plugin)          |
+| [`everyrust_files`](./everyrust_files)         | Open and save files (a plugin)                             |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |

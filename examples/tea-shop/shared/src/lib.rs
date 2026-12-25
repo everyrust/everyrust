@@ -10,6 +10,7 @@ mod ui;
 
 use everyrust_core::{App, Command, render::render};
 use everyrust_device::{Device, Haptic, ReadDevice};
+use everyrust_files::{PickFiles, PickedFile, SaveFile};
 use everyrust_photos::{Photo, PickPhotos, TakePhoto};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
@@ -147,10 +148,17 @@ pub enum Event {
     /// Has the number of the order.
     OrderRepeated(String),
     OrdersPressed,
+    CopySaved,
+    CopyOpened,
+    CopyPicked(Result<Vec<PickedFile>, PluginError>),
+    CopyRead(Result<Vec<u8>, PluginError>),
     QuestionClosed,
 }
 
 const STORAGE_KEY: &str = "shop";
+const NO_ORDERS: &str = "This file has no orders of the shop";
+/// More than anybody orders. A larger file is something else.
+const LARGEST_COPY: u64 = 1_000_000;
 const WEBSITE: &str = "https://github.com/everyrust/everyrust";
 const ABOUT_TEA: &str = "https://en.wikipedia.org/wiki/Tea";
 
@@ -349,6 +357,44 @@ impl App for TeaShop {
                 model.question = None;
                 model.tab = ORDERS;
             }
+            Event::CopySaved => {
+                let Some(saved) = &model.saved else {
+                    return Command::done();
+                };
+                return SaveFile::new("tea-shop-orders.json", saved.copy())
+                    .request()
+                    .then_send(|result| match result {
+                        Ok(true) => Event::Done(Some("Copy saved"), Ok(())),
+                        result => Event::Done(None, result.map(drop)),
+                    });
+            }
+            Event::CopyOpened => {
+                return PickFiles::one()
+                    .only(["application/json"])
+                    .request()
+                    .then_send(Event::CopyPicked);
+            }
+            Event::CopyPicked(Ok(files)) => {
+                return match files.first() {
+                    None => Command::done(),
+                    Some(file) if file.size() > LARGEST_COPY => Message::new(NO_ORDERS).show(),
+                    Some(file) => file.read().then_send(Event::CopyRead),
+                };
+            }
+            Event::CopyRead(Ok(file)) => {
+                let mut added = None;
+                let command = change(model, |saved| added = saved.add_copy(&file));
+                let text = match added {
+                    None => NO_ORDERS.into(),
+                    Some(0) => "You have these orders already".into(),
+                    Some(1) => "1 order added".into(),
+                    Some(count) => format!("{count} orders added"),
+                };
+                return command.and(Message::new(text).show());
+            }
+            Event::CopyPicked(Err(error)) | Event::CopyRead(Err(error)) => {
+                return Command::event(Event::Done(None, Err(error)));
+            }
             Event::QuestionClosed => model.question = None,
         }
         render()
@@ -498,6 +544,49 @@ mod tests {
         assert!(form.photo_problem.is_some());
         let _ = TeaShop.update(Event::PhotoRemoved, &mut model);
         assert_eq!(model.form.unwrap().photo, None);
+    }
+
+    #[test]
+    fn a_copy_of_the_orders_can_be_opened_on_another_device() {
+        let day = Date::new(2026, 12, 28).unwrap();
+        let order = |saved: &mut shop::Saved, tea: &str| {
+            saved.cart.add(tea, 1);
+            saved.order(None, day);
+        };
+        let mut old = shop([]);
+        let saved = old.saved.as_mut().unwrap();
+        order(saved, "mint");
+        order(saved, "black");
+        let mut command = TeaShop.update(Event::CopySaved, &mut old);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        let copy = old.saved.unwrap().copy();
+        let file = SaveFile::new("tea-shop-orders.json", copy.clone());
+        assert_eq!(request.operation.read(), Some(file));
+
+        let mut model = shop([]);
+        order(model.saved.as_mut().unwrap(), "white");
+        let mut message = |event| {
+            let mut command = TeaShop.update(event, &mut model);
+            let message = command.effects().find_map(UiEffect::into_message);
+            message.map(|message| message.operation.text)
+        };
+        assert_eq!(
+            message(Event::CopyRead(Ok(copy))).as_deref(),
+            Some("1 order added")
+        );
+        assert_eq!(
+            message(Event::CopyRead(Ok(b"{}".to_vec()))).as_deref(),
+            Some(NO_ORDERS)
+        );
+        let large = PickedFile::new("file:///1", "a.json", LARGEST_COPY + 1);
+        assert_eq!(
+            message(Event::CopyPicked(Ok(vec![large]))).as_deref(),
+            Some(NO_ORDERS)
+        );
+        assert_eq!(message(Event::CopyPicked(Ok(vec![]))), None);
+        let orders = model.saved.unwrap().orders;
+        let packs: Vec<_> = orders.iter().map(|order| &order.packs[0][..]).collect();
+        assert_eq!(packs, ["1 × Mountain black", "1 × Silver needle"]);
     }
 
     #[test]

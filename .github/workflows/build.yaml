@@ -73,4 +73,4 @@ jobs:
 
       - name: Check the crates for browsers for wasm32-unknown-unknown
         shell: bash
-        run: cargo check -p everyrust_http -p everyrust_share -p everyrust_photos -p everyrust_device --target wasm32-unknown-unknown
+        run: cargo check -p everyrust_http -p everyrust_share -p everyrust_photos -p everyrust_device -p everyrust_files --target wasm32-unknown-unknown
