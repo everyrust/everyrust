@@ -8,13 +8,79 @@ everyrust new my-app --id bt.example.myapp
 ```
 
 The command goes into the `bin` folder of Cargo, or into `~/.local/bin` if there is none. The
-comment in [`install.sh`](../install.sh) says how to choose another folder or version. To get a
-newer version, run the same line again.
+comment in [`install.sh`](../install.sh) says how to choose another folder or version.
+To get a newer version, run the same line again.
 
 The app has two features, notes and settings with a language, and tests for both. Its
 [README](./template/README.md) explains the folders. The files for each
 platform come from [`examples/notes-native`](../examples/notes-native), and the rest from
 [`template`](./template).
+
+## Run and build
+
+These commands are not in a release yet. Until they are, install them with
+`cargo install --git https://github.com/everyrust/everyrust everyrust_cli`.
+
+Start them anywhere in the folder of your app. `everyrust --help` has all options.
+
+```sh
+everyrust run                      # on the device that is running. If there are more, it asks
+everyrust run -d ios               # or android, web, or an id or name from `everyrust devices`
+everyrust run -d web --port 8081
+everyrust run --profile            # or --release. Without hot reload, and with the log of the app
+```
+
+A simulator or emulator that is stopped is started. While the app is open, write `r` and Enter to
+start it again, `s` for a screenshot, and `q` to stop. In a browser, use the browser for these.
+
+A **phone** needs this once:
+
+- Android: turn on USB debugging in the developer options, connect the cable, and allow this
+  computer on the phone.
+- iPhone: connect the cable, trust this computer, and turn on Developer Mode in Settings, Privacy &
+  Security. Then add your team to `apple/project.yml`; `everyrust run` says how. Hot reload doesn't
+  work on an iPhone yet, so the app shows its log instead. We have not tried this on an iPhone yet.
+
+| Build                        | Result                                                                |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `everyrust build web`        | The folder `target/web/site`, for any web server                      |
+| `everyrust build ipa`        | An `.ipa` for the App Store and TestFlight. Needs your team           |
+| `everyrust build ios`        | An `.app` for a device, or for a simulator with `--simulator`         |
+| `everyrust build appbundle`  | An `.aab` for Google Play                                             |
+| `everyrust build apk`        | An `.apk`. With `--profile`, any phone can install it                 |
+
+A build is for users, unless you add `--profile` or `--debug`. For iOS without a team, use
+`--no-codesign`, for example to try a build in CI. A new app has no key for Android. Until you
+[add one](https://developer.android.com/studio/publish/app-signing), a release `.apk` can't be
+installed, and Google Play doesn't take the `.aab`. The command says so.
+
+The commands use `xcodegen`, `xcodebuild`, Gradle and Cargo. You can also use these, Xcode and
+Android Studio yourself. What they say in a build is in the folder `target/everyrust` of the app.
+
+If you know Flutter:
+
+| Flutter                              | Everyrust                                                     |
+| ------------------------------------ | ------------------------------------------------------------- |
+| `flutter create`                     | `everyrust new`, or `create`                                  |
+| `flutter run`, `attach`              | `everyrust run`, and `attach` or `dev`                        |
+| `flutter build`                      | `everyrust build`                                             |
+| `flutter devices`, `emulators`       | The same                                                      |
+| `flutter install`, `logs`, `screenshot` | The same                                                   |
+| `flutter symbolize`                  | The same, for Android. Xcode does it for iOS                  |
+| `flutter test`, `analyze`, `clean`   | The same                                                      |
+| `dart format`                        | `everyrust format`                                            |
+| `flutter pub`                        | `everyrust pub`, or Cargo itself                              |
+| `flutter doctor`, `precache`         | The same                                                      |
+| `flutter upgrade`                    | `everyrust upgrade` for the command, and `everyrust update` for an app |
+| `flutter downgrade`                  | `everyrust downgrade <version>`                               |
+| `flutter bash-completion`            | `everyrust completion <bash, zsh or fish>`                    |
+| `flutter gen-l10n`                   | Not needed. Texts are Rust code in `src/core/i18n`            |
+| `flutter channel`, `config`, `custom-devices` | Not needed. There is one channel and nothing to set  |
+| `flutter drive`, `widget-preview`    | None yet                                                      |
+| `flutter build aar`, `ios-framework` and others for an existing app | None yet                       |
+| `flutter build macos`                | None. Everyrust is for iOS, Android and the web               |
+
+For completion in zsh, add `source <(everyrust completion zsh)` to `~/.zshrc`, after `compinit`.
 
 ## The copy of Everyrust in an app
 
@@ -43,15 +109,14 @@ cargo run -p everyrust_cli -- new ../my-app --path .
 
 ## Hot reload
 
-In the folder of your app:
+`everyrust run` has it for iOS simulators, Android emulators, Android phones with a cable, and
+browsers. After you save a Rust file, the open app has the new code.
+
+To start the app from Xcode or Android Studio, run this first, in the folder of your app:
 
 ```sh
 everyrust dev
 ```
-
-Then start the debug version of the app in an iOS simulator, an Android emulator, or an Android
-phone with a cable. After you save a Rust file, the open app has the new code. For the web, do
-nothing: `cargo run -p my_app_web` does the same for the open page.
 
 The app on the phone still draws everything and does the work, such as HTTP and storage. Only its
 Rust code runs on your computer, so no build for the phone is needed. New code starts with an empty

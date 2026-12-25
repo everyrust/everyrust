@@ -20,6 +20,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 everyrust_dev = { path = "../everyrust_dev" }
+serde_json = "1.0"
 
 [dev-dependencies]
 tempfile = "3"

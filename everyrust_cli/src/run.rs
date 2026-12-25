@@ -1,0 +1,236 @@
+//! `everyrust run`
+
+use std::{
+    io::{self, IsTerminal},
+    net::{Ipv4Addr, TcpListener, TcpStream},
+    path::Path,
+    process::Command,
+    thread,
+    time::Duration,
+};
+
+use anyhow::{Context, Result, bail, ensure};
+
+use crate::{
+    app::{App, Ios},
+    arguments::{Mode, Run},
+    device::{self, Device, Kind, adb},
+    session,
+    tools::{self, xcrun},
+};
+
+/// The one of `everyrust_web`.
+const WEB_PORT: u16 = 8080;
+
+pub fn run(here: &Path, options: &Run) -> Result<()> {
+    let app = App::find(here)?;
+    let device = device::choose(options.device.as_deref())?;
+    ensure!(
+        options.port.is_none() || device.kind == Kind::Web,
+        "--port is only for the web"
+    );
+    println!("Running on {}", device.name);
+    if device.kind == Kind::Web {
+        return web(&app, options);
+    }
+    // An iPhone can't reach this computer through its cable.
+    if options.hot_reload && device.kind != Kind::Iphone {
+        let folder = app.folder.clone();
+        let mode = options.mode;
+        return everyrust_dev::run_with(&folder, move || {
+            let opened = install(&app, &device, mode).and_then(|installed| installed.open(&device));
+            if let Err(error) = opened {
+                eprintln!("Error: {error:#}");
+                std::process::exit(1);
+            }
+            println!("\nThe app is open. Change the code and save, and it has the new code.");
+            println!("r and Enter starts the app again, s takes a screenshot, and q stops this.\n");
+            keys(&app, &device);
+        });
+    }
+    if options.hot_reload {
+        println!("Hot reload doesn't work on an iPhone yet. Use a simulator for it");
+    }
+    install(&app, &device, options.mode)?.open_with_log(&app, &device)
+}
+
+/// What the user can write while the app is open.
+fn keys(app: &App, device: &Device) {
+    let open = || {
+        let id = if device.kind.is_android() {
+            app.android_id()?
+        } else {
+            app.ios_id()?
+        };
+        Installed { id }.open(device)
+    };
+    for line in io::stdin().lines().map_while(Result::ok) {
+        let result = match line.trim() {
+            "r" | "R" => open(),
+            "s" => session::screenshot(Some(&device.id), None),
+            "q" => std::process::exit(0),
+            _ => Ok(()),
+        };
+        if let Err(error) = result {
+            println!("{error:#}");
+        }
+    }
+}
+
+/// An app on a device.
+pub struct Installed {
+    /// The bundle id, or the application id.
+    pub id: String,
+}
+
+pub fn install(app: &App, device: &Device, mode: Mode) -> Result<Installed> {
+    let id = &*device.id;
+    if device.kind.is_android() {
+        let apk = app.build_apk(mode)?;
+        let file = apk.file.to_string_lossy();
+        ensure!(
+            !file.ends_with("-unsigned.apk"),
+            "a release needs your signing key before it can be installed. To try the app as users \
+             get it, use --profile. This is how to add a key: {SIGNING}"
+        );
+        let installed = tools::text(adb(id)?.args(["install", "-r", &file]));
+        installed.map_err(|error| {
+            if format!("{error:#}").contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") {
+                return anyhow::anyhow!(
+                    "the app is on the device already, from another computer or with another key. \
+                     Remove it there first. This deletes its data"
+                );
+            }
+            error
+        })?;
+        return Ok(Installed { id: apk.id });
+    }
+
+    let (target, mut tool) = if device.kind == Kind::Simulator {
+        (Ios::Simulator(Some(id)), xcrun(["simctl", "install", id]))
+    } else {
+        let tool = ["devicectl", "device", "install", "app", "--device", id];
+        (Ios::Device(Some(id)), xcrun(tool))
+    };
+    let bundle = app.build_ios(mode, target)?;
+    tools::text(tool.arg(&bundle))?;
+    let bundle_id = tools::text(
+        Command::new("plutil")
+            .args(["-extract", "CFBundleIdentifier", "raw", "-o", "-"])
+            .arg(bundle.join("Info.plist")),
+    )?;
+    Ok(Installed {
+        id: bundle_id.trim().into(),
+    })
+}
+
+/// How to sign an app for Android.
+pub const SIGNING: &str = "https://developer.android.com/studio/publish/app-signing";
+
+impl Installed {
+    /// Opens it from the start, and returns.
+    fn open(&self, device: &Device) -> Result<()> {
+        match device.kind {
+            Kind::Simulator => {
+                device::show_simulator(&device.id);
+                let launch = ["simctl", "launch", "--terminate-running-process"];
+                tools::text(xcrun(launch).args([&device.id, &self.id]))?;
+            }
+            Kind::Emulator | Kind::AndroidPhone => self.open_android(&device.id)?,
+            Kind::Iphone | Kind::Web => bail!("{} can't be used here", device.name),
+        }
+        Ok(())
+    }
+
+    fn open_android(&self, device: &str) -> Result<()> {
+        // The app connects when it starts, so this has to be there before.
+        everyrust_dev::connect(device)?;
+        let shell = |arguments: &[&str]| tools::text(adb(device)?.arg("shell").args(arguments));
+        shell(&["am", "force-stop", &self.id])?;
+        let activity = shell(&["cmd", "package", "resolve-activity", "--brief", &self.id])?;
+        let activity = activity
+            .lines()
+            .map(str::trim)
+            .rfind(|line| line.contains('/'));
+        let activity = activity.context("the app has nothing to open")?;
+        let started = shell(&["am", "start", "-W", "-n", activity])?;
+        ensure!(!started.contains("Error"), "{}", started.trim());
+        Ok(())
+    }
+
+    /// Opens it, and shows what it writes to its log until the user stops this.
+    pub fn open_with_log(&self, app: &App, device: &Device) -> Result<()> {
+        println!("The app is open. This is its log, and Ctrl+C stops it.\n");
+        match device.kind {
+            Kind::Simulator => {
+                device::show_simulator(&device.id);
+                let launch = ["simctl", "launch", "--console-pty"];
+                let mut launch = xcrun(launch);
+                launch.arg("--terminate-running-process");
+                tools::show(launch.args([&device.id, &self.id]))
+            }
+            Kind::Iphone => {
+                let launch = ["devicectl", "device", "process", "launch", "--console"];
+                let mut launch = xcrun(launch);
+                launch.args(["--terminate-existing", "--device"]);
+                tools::show(launch.args([&device.id, &self.id]))
+                    .context("could not open the app. Is the phone unlocked? The first time, trust the developer on it, in Settings, General, VPN & Device Management")
+            }
+            _ => {
+                self.open_android(&device.id)?;
+                self.android_log(app, &device.id)
+            }
+        }
+    }
+
+    /// Shows the log of the app that is open.
+    pub fn android_log(&self, app: &App, device: &str) -> Result<()> {
+        let process = tools::text(adb(device)?.args(["shell", "pidof", &self.id]));
+        let process = process
+            .map_err(|_| anyhow::anyhow!("the app is not open. Open it on the device first"))?;
+        // The logger of the app uses the name of its crate.
+        let tag = format!("{}:V", app.package()?);
+        tools::show(
+            adb(device)?
+                .args(["logcat", "-v", "tag", "--pid", process.trim()])
+                .args([&tag, "AndroidRuntime:E", "*:W"]),
+        )
+    }
+}
+
+fn web(app: &App, options: &Run) -> Result<()> {
+    let port = options.port.unwrap_or(WEB_PORT);
+    // Otherwise the browser would open what is there now.
+    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).with_context(|| {
+        format!("another program uses port {port}. Stop it, or choose another one with --port")
+    })?;
+    if io::stdout().is_terminal() {
+        thread::spawn(move || {
+            while TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err() {
+                thread::sleep(Duration::from_millis(300));
+            }
+            open_browser(&format!("http://localhost:{port}"));
+        });
+    }
+    let mut command = tools::cargo();
+    command
+        .args(["run", "--quiet", "--package", &app.web_package()?])
+        .current_dir(&app.folder)
+        .env("EVERYRUST_PORT", port.to_string())
+        .env("APP_ENV", options.mode.app_env());
+    if options.mode != Mode::Debug {
+        command.args(["--", "serve"]);
+    }
+    println!("Building for the web ({})", options.mode.gradle());
+    tools::show(&mut command)
+}
+
+fn open_browser(address: &str) {
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    // The address is in the terminal too.
+    let _ = tools::output(Command::new(program).arg(address));
+}
