@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["shared"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+# If you move the app or Everyrust, change the path here, in `apple/project.yml` and in
+# `android/settings.gradle.kts`.
+[workspace.dependencies]
+everyrust_core = { path = "../../everyrust_core" }
+everyrust_push = { path = "../../everyrust_push" }
+everyrust_share = { path = "../../everyrust_share" }
+everyrust_ui = { path = "../../everyrust_ui" }

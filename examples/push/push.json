@@ -1,0 +1,7 @@
+{
+  "aps": {
+    "alert": { "title": "Your tea comes today", "body": "2 × Butter tea" },
+    "sound": "default"
+  },
+  "link": "pushexample://news/7"
+}

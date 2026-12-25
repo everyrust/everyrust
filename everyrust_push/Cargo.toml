@@ -1,0 +1,22 @@
+[package]
+name = "everyrust_push"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Push notifications for an Everyrust app"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+everyrust_core = { path = "../everyrust_core" }
+everyrust_ui = { path = "../everyrust_ui" }
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[lints]
+workspace = true

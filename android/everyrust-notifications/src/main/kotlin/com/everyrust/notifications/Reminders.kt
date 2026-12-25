@@ -1,17 +1,14 @@
 package com.everyrust.notifications
 
-import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
-import androidx.core.net.toUri
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -69,28 +66,18 @@ internal class Reminders(context: Context) {
         shown.cancel(id, 0)
     }
 
-    // Without the permission, Android shows nothing.
-    @SuppressLint("MissingPermission")
     fun show(id: String) {
         val reminder = read(id) ?: return
         saved.edit { remove(id) }
-        val channel =
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName(context.getString(R.string.everyrust_reminders))
-                .build()
-        shown.createNotificationChannel(channel)
-        val notification =
-            NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.everyrust_notification)
-                .setContentTitle(reminder.title)
-                .setContentText(reminder.text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))
-                .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setAutoCancel(true)
-                .setContentIntent(tap(reminder.link))
-                .build()
-        shown.notify(id, 0, notification)
+        context.showNotification(
+            id,
+            reminder.title,
+            reminder.text,
+            reminder.link,
+            CHANNEL,
+            context.getString(R.string.everyrust_reminders),
+            NotificationCompat.CATEGORY_REMINDER,
+        )
     }
 
     private fun read(id: String): Reminder? =
@@ -101,23 +88,12 @@ internal class Reminders(context: Context) {
             Intent(context, ReminderReceiver::class.java)
                 .setAction(SHOW)
                 .setData(Uri.fromParts("reminder", id, null))
-        return PendingIntent.getBroadcast(context, 0, intent, FLAGS)
-    }
-
-    /** Opens the app with the link, in the same way as a link of another app. */
-    private fun tap(link: String?): PendingIntent? {
-        val start = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val intent =
-            if (link == null) start
-            else
-                Intent(Intent.ACTION_VIEW, link.toUri())
-                    .setComponent(start?.component)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return intent?.let { PendingIntent.getActivity(context, 0, it, FLAGS) }
-    }
-
-    private companion object {
-        const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }
 
