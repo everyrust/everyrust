@@ -49,3 +49,9 @@ targets:
         script: bash "$SRCROOT/build-rust.sh"
         outputFiles:
           - $(BUILT_PRODUCTS_DIR)/rust/libnotes_native.a
+    postBuildScripts:
+      - name: Let a scan connect the debug app
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/debug-info.sh"
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)

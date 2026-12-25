@@ -1,13 +1,13 @@
 //! What the renderers connect to.
 //!
 //! Each app opens two connections. The first message of both is [`HELLO`], what it is for, and
-//! the name of the app. On `calls`, the app asks and waits for the answer. On `changes`, it
+//! the name of the app. If it comes from another device, a secret comes after that. On `calls`, the app asks and waits for the answer. On `changes`, it
 //! gets a message when there is new code, and then asks for it on `calls`. So nothing changes
 //! while the app waits for something else.
 
 use std::{
     io,
-    net::{Ipv4Addr, TcpListener, TcpStream},
+    net::{IpAddr, Ipv4Addr, TcpListener, TcpStream},
     path::PathBuf,
     sync::{Arc, Condvar, Mutex, PoisonError},
     thread,
@@ -17,7 +17,7 @@ use std::{
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
-use crate::app::{App, read, write};
+use crate::app::{App, read, read_up_to, write};
 
 /// Says that this is an Everyrust app, and the version of the protocol. A web page can't send
 /// it, because a browser starts with something else.
@@ -64,28 +64,43 @@ impl Shared {
     }
 }
 
+/// The first message is short. Whoever sends it is not known yet.
+const LONGEST_HELLO: u32 = 1024;
+
 /// Serve `library`. It listens only for this computer. Android phones come through their cable.
-pub fn start(name: &str, port: u16, library: PathBuf) -> Result<Shared> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).with_context(|| {
+/// With `key`, it also listens for others in the network, who have to know it.
+pub fn start(name: &str, port: u16, key: Option<&str>, library: PathBuf) -> Result<Shared> {
+    let address = if key.is_some() {
+        Ipv4Addr::UNSPECIFIED
+    } else {
+        Ipv4Addr::LOCALHOST
+    };
+    let listener = TcpListener::bind((address, port)).with_context(|| {
         format!("could not listen on port {port}. Is `everyrust dev` running already?")
     })?;
     let shared = Shared::default();
     shared.publish(library);
     let (name, code) = (name.to_string(), shared.clone());
+    let key = key.map(ToOwned::to_owned);
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let (name, code) = (name.clone(), code.clone());
+            let (name, key, code) = (name.clone(), key.clone(), code.clone());
             // An error only says that the app was closed.
-            thread::spawn(move || welcome(stream, &name, &code));
+            thread::spawn(move || welcome(stream, &name, key.as_deref(), &code));
         }
     });
     Ok(shared)
 }
 
-fn welcome(mut stream: TcpStream, name: &str, code: &Shared) -> io::Result<()> {
+/// Can `from` use the app? `given` is the secret that it knows.
+fn is_allowed(from: IpAddr, key: Option<&str>, given: Option<&str>) -> bool {
+    from.is_loopback() || (key.is_some() && key == given)
+}
+
+fn welcome(mut stream: TcpStream, name: &str, key: Option<&str>, code: &Shared) -> io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let hello = read(&mut stream)?;
+    let hello = read_up_to(LONGEST_HELLO, &mut stream)?;
     let hello = String::from_utf8_lossy(&hello);
     let mut hello = hello.lines();
     if hello.next() != Some(HELLO) {
@@ -93,6 +108,9 @@ fn welcome(mut stream: TcpStream, name: &str, code: &Shared) -> io::Result<()> {
     }
     let kind = hello.next();
     let app = hello.next().unwrap_or_default();
+    if !is_allowed(stream.peer_addr()?.ip(), key, hello.next()) {
+        return write(&mut stream, b"not allowed");
+    }
     if app != name {
         println!("{app} is another app, so it runs with its own code");
         return write(&mut stream, b"another app");
@@ -174,5 +192,32 @@ impl Session {
         // done it.
         println!("The app panicked. It goes back to where it was before");
         self.reload(code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn other_devices_need_the_secret() {
+        let (here, phone) = ("127.0.0.1", "192.168.1.7");
+        let is_allowed = |from: &str, key, given| is_allowed(from.parse().unwrap(), key, given);
+        assert!(is_allowed(here, None, None));
+        assert!(is_allowed(here, Some("a"), None));
+        assert!(is_allowed(phone, Some("a"), Some("a")));
+        assert!(!is_allowed(phone, Some("a"), Some("b")));
+        assert!(!is_allowed(phone, Some("a"), None));
+        assert!(!is_allowed(phone, None, None));
+        assert!(!is_allowed(phone, None, Some("a")));
+    }
+
+    #[test]
+    fn a_long_first_message_is_refused() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let mut phone = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        write(&mut phone, &[b'a'; 2000]).unwrap();
+        assert!(welcome(stream, "app", None, &Shared::default()).is_err());
     }
 }

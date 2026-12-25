@@ -7,14 +7,16 @@ import SwiftUI
 // second one would take the UI and the effects away from the first.
 @MainActor private var engine: Engine?
 
-/// The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there.
-@MainActor private func transport() -> any Transport {
-    let own = RustTransport()
-    #if DEBUG
-        if let dev = DevTransport(name: own.name, own: own) { return dev }
-    #endif
-    return own
-}
+#if DEBUG
+    /// The Rust code of `everyrust run`, if it is there, or else that in the app.
+    @MainActor private let transport = {
+        let own = RustTransport()
+        return DevTransport(name: own.name, own: own)
+    }()
+#else
+    /// The Rust code in the app.
+    @MainActor private let transport = RustTransport()
+#endif
 
 /// The whole UI of the Rust app that is linked into this process.
 public struct EveryrustApp: View {
@@ -26,12 +28,16 @@ public struct EveryrustApp: View {
     }
 
     public var body: some View {
-        EngineView(engine: start())
+        #if DEBUG
+            EngineView(engine: start()).modifier(DevConnect(transport: transport))
+        #else
+            EngineView(engine: start())
+        #endif
     }
 
     private func start() -> Engine {
         if let engine { return engine }
-        let new = Engine(transport: transport(), plugins: plugins)
+        let new = Engine(transport: transport, plugins: plugins)
         engine = new
         return new
     }

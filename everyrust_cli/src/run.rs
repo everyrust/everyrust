@@ -10,11 +10,13 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
+use serde_json::json;
 
 use crate::{
     app::{App, Ios},
     arguments::{Mode, Run},
     device::{self, Device, Kind, adb},
+    network::{self, Network, Offer},
     session,
     tools::{self, xcrun},
 };
@@ -24,6 +26,9 @@ const WEB_PORT: u16 = 8080;
 
 pub fn run(here: &Path, options: &Run) -> Result<()> {
     let app = App::find(here)?;
+    if options.wifi {
+        return wifi(app, options);
+    }
     let device = device::choose(options.device.as_deref())?;
     ensure!(
         options.port.is_none() || device.kind == Kind::Web,
@@ -33,36 +38,41 @@ pub fn run(here: &Path, options: &Run) -> Result<()> {
     if device.kind == Kind::Web {
         return web(&app, options);
     }
-    // An iPhone can't reach this computer through its cable.
-    if options.hot_reload && device.kind != Kind::Iphone {
+    if options.hot_reload {
+        // An iPhone can't reach this computer through its cable, but through the network.
+        let network = if device.kind == Kind::Iphone {
+            println!("The iPhone connects through the Wi-Fi, so it has to be in the same one");
+            Some(Network::new(options.host)?)
+        } else {
+            None
+        };
         let folder = app.folder.clone();
         let mode = options.mode;
-        return everyrust_dev::run_with(&folder, move || {
-            let opened = install(&app, &device, mode).and_then(|installed| installed.open(&device));
+        let key = network.as_ref().map(|network| network.key.clone());
+        return everyrust_dev::run_with(&folder, key.as_deref(), move || {
+            let opened = install(&app, &device, mode)
+                .and_then(|installed| installed.open(&device, network.as_ref()));
             if let Err(error) = opened {
                 eprintln!("Error: {error:#}");
                 std::process::exit(1);
             }
             println!("\nThe app is open. Change the code and save, and it has the new code.");
             println!("r and Enter starts the app again, s takes a screenshot, and q stops this.\n");
-            keys(&app, &device);
+            keys(&app, &device, network.as_ref());
         });
-    }
-    if options.hot_reload {
-        println!("Hot reload doesn't work on an iPhone yet. Use a simulator for it");
     }
     install(&app, &device, options.mode)?.open_with_log(&app, &device)
 }
 
 /// What the user can write while the app is open.
-fn keys(app: &App, device: &Device) {
+fn keys(app: &App, device: &Device, network: Option<&Network>) {
     let open = || {
         let id = if device.kind.is_android() {
             app.android_id()?
         } else {
             app.ios_id()?
         };
-        Installed { id }.open(device)
+        Installed { id }.open(device, network)
     };
     for line in io::stdin().lines().map_while(Result::ok) {
         let result = match line.trim() {
@@ -124,12 +134,16 @@ pub fn install(app: &App, device: &Device, mode: Mode) -> Result<Installed> {
     })
 }
 
+const NOT_OPENED: &str = "could not open the app. Is the phone unlocked? The first time, trust the \
+    developer on it, in Settings, General, VPN & Device Management";
+
 /// How to sign an app for Android.
 pub const SIGNING: &str = "https://developer.android.com/studio/publish/app-signing";
 
 impl Installed {
     /// Opens it from the start, and returns.
-    fn open(&self, device: &Device) -> Result<()> {
+    /// An iPhone connects to `network`.
+    fn open(&self, device: &Device, network: Option<&Network>) -> Result<()> {
         match device.kind {
             Kind::Simulator => {
                 device::show_simulator(&device.id);
@@ -137,7 +151,17 @@ impl Installed {
                 tools::text(xcrun(launch).args([&device.id, &self.id]))?;
             }
             Kind::Emulator | Kind::AndroidPhone => self.open_android(&device.id)?,
-            Kind::Iphone | Kind::Web => bail!("{} can't be used here", device.name),
+            Kind::Iphone => {
+                let launch = ["devicectl", "device", "process", "launch"];
+                let mut launch = xcrun(launch);
+                launch.args(["--terminate-existing", "--device", &device.id]);
+                if let Some(network) = network {
+                    let variables = json!({ "EVERYRUST_DEV": network.variable() });
+                    launch.args(["--environment-variables", &variables.to_string()]);
+                }
+                tools::text(launch.arg(&self.id)).context(NOT_OPENED)?;
+            }
+            Kind::Web => bail!("{} can't be used here", device.name),
         }
         Ok(())
     }
@@ -173,8 +197,7 @@ impl Installed {
                 let launch = ["devicectl", "device", "process", "launch", "--console"];
                 let mut launch = xcrun(launch);
                 launch.args(["--terminate-existing", "--device"]);
-                tools::show(launch.args([&device.id, &self.id]))
-                    .context("could not open the app. Is the phone unlocked? The first time, trust the developer on it, in Settings, General, VPN & Device Management")
+                tools::show(launch.args([&device.id, &self.id])).context(NOT_OPENED)
             }
             _ => {
                 self.open_android(&device.id)?;
@@ -196,6 +219,24 @@ impl Installed {
                 .args([&tag, "AndroidRuntime:E", "*:W"]),
         )
     }
+}
+
+/// Shows a code, and the phone that scans it has hot reload.
+fn wifi(app: App, options: &Run) -> Result<()> {
+    let network = Network::new(options.host)?;
+    let folder = app.folder.clone();
+    let key = network.key.clone();
+    everyrust_dev::run_with(&folder, Some(&key), move || {
+        let shared = app.package().and_then(|name| {
+            let (ios, android) = (app.ios_id().ok(), app.android_id().ok());
+            network::share(name, &network, Offer::Connect { app, ios, android })
+        });
+        if let Err(error) = shared {
+            eprintln!("Error: {error:#}");
+            std::process::exit(1);
+        }
+        println!("\nThen change the code and save, and the phone shows it. Ctrl+C stops this.\n");
+    })
 }
 
 fn web(app: &App, options: &Run) -> Result<()> {

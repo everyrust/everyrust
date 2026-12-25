@@ -8,6 +8,7 @@ mod doctor;
 mod framework;
 mod kit;
 mod name;
+mod network;
 mod project;
 mod run;
 mod session;
@@ -47,6 +48,9 @@ everyrust run [-d <device>] [--profile | --release] [--no-hot-reload] [--port <p
                running, or asks.
   --profile    As fast as for users, to test and to measure. It has no hot reload.
   --release    The version for users.
+  --wifi       Shows a code to scan with a phone in the same Wi-Fi. No cable is needed. Android
+               can install the app from there, and an iPhone needs to have it already.
+  --host       With --wifi, the address of this computer, if it is in more than one network.
   --port       For the web. The default is 8080.
 
 everyrust build <web | ios | ipa | apk | appbundle> [--profile | --release | --debug]
@@ -57,7 +61,8 @@ everyrust build <web | ios | ipa | apk | appbundle> [--profile | --release | --d
                signature.
   ios          An .app for a device. With --simulator, for a simulator.
   appbundle    For Google Play.
-  apk          For Android, without a store.
+  apk          For Android, without a store. With --qr, a phone in the same Wi-Fi can scan a
+               code to install it.
 
 everyrust devices
   Shows where `everyrust run` can open the app.

@@ -201,6 +201,7 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
                 &[library_name, ("/../shared/", "/../")],
             ),
         ),
+        ("apple/debug-info.sh", notes!("apple/debug-info.sh").into()),
         (
             "apple/App/AppMain.swift",
             notes!("apple/App/AppMain.swift").into(),

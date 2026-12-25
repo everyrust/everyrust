@@ -97,11 +97,13 @@ its own copy of Everyrust, and `everyrust update` replaces it with a newer one.
 everyrust devices              # where the app can run
 everyrust run                  # on the device that is running, or it asks
 everyrust run -d ios           # starts a simulator if none is running. Or: android, web, a name
+everyrust run --wifi           # shows a code to scan with a phone, without a cable
 everyrust run --profile        # as fast as for users
 
 everyrust build web            # a folder for any web server
 everyrust build ipa            # for the App Store
 everyrust build appbundle      # for Google Play
+everyrust build apk --profile --qr   # scan the code to install it on an Android phone
 ```
 
 There are also `test`, `analyze`, `format`, `install`, `logs`, `screenshot`, `clean` and more.

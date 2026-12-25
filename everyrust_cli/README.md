@@ -38,8 +38,36 @@ A **phone** needs this once:
 - Android: turn on USB debugging in the developer options, connect the cable, and allow this
   computer on the phone.
 - iPhone: connect the cable, trust this computer, and turn on Developer Mode in Settings, Privacy &
-  Security. Then add your team to `apple/project.yml`; `everyrust run` says how. Hot reload doesn't
-  work on an iPhone yet, so the app shows its log instead. We have not tried this on an iPhone yet.
+  Security. Then add your team to `apple/project.yml`; `everyrust run` says how. Hot reload goes
+  through the Wi-Fi, so the iPhone has to be in the same one as the Mac. We have only tried this on
+  a simulator yet.
+
+### Scan a code instead of a cable
+
+```sh
+everyrust run --wifi
+```
+
+This shows a code. Scan it with the camera of a phone in the same Wi-Fi. The page that opens has a
+link to open the app, which then has hot reload. On Android, the page can also install the app. An
+iPhone needs to have it already, from one `everyrust run` with a cable, because Apple allows no
+other way without TestFlight.
+
+To give an Android phone a build that doesn't need your computer:
+
+```sh
+everyrust build apk --profile --qr
+```
+
+- If the page doesn't open, the Wi-Fi may keep its devices apart, as many at work do. Use the
+  hotspot of the phone for both, or a cable.
+- With a VPN or more than one network, `--host 192.168.1.5` says which address the phone uses.
+- The code has a secret, which is new each time. Without it, nobody in the network gets the page or
+  the app. What the phone and the computer say is not encrypted, so use a network that you trust.
+- The app asks before it connects, and only connects to an address in a local network.
+- Only debug builds have this. An app that you made before needs `apple/debug-info.sh` and
+  `postBuildScripts` in `apple/project.yml`, as in
+  [`examples/notes-native`](../examples/notes-native/apple).
 
 | Build                        | Result                                                                |
 | ---------------------------- | --------------------------------------------------------------------- |
@@ -133,9 +161,11 @@ it was, and the model needs nothing special for it.
 - After a change in Swift, Kotlin or the `Cargo.toml` of the iOS or Android project, build the app
   again.
 - If you stop the command, the app starts again with the code that was built into it.
-- An iPhone with a cable can't connect yet. Use a simulator.
+- An iPhone connects through the Wi-Fi, also with a cable. After it was away for long, open the app
+  again.
 
-It listens on port 7878, only on your own computer. It is not in a profile or release build. A
+It listens on port 7878, only on your own computer. With `--wifi`, or for an iPhone, it listens in
+your network too, for apps that know the secret. It is not in a profile or release build. A
 debug build on a phone trusts what answers on that port, so don't give debug builds to users.
 
 ## Add a widget
