@@ -1,7 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- For the HTTP requests that the Rust app makes. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To tell the Rust app when there is a network. The user is not asked. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application>
+        <!-- Runs `LatestIntent` before the first activity. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.everyrust.ui.LatestIntent"
+                android:value="androidx.startup" />
+        </provider>
+    </application>
 </manifest>

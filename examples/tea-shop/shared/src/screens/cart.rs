@@ -1,3 +1,4 @@
+use everyrust_device::Platform;
 use everyrust_ui::prelude::*;
 
 use super::order;
@@ -32,7 +33,12 @@ pub fn cart(model: &Model) -> Screen<Event> {
             .toolbar(Button::new("Empty", Event::EmptyPressed).icon(IconName::Delete))
     };
     let screen = match &model.form {
-        Some(form) => screen.sheet(order::order(form, saved, model.today), Event::OrderClosed),
+        Some(form) => {
+            let platform = model.device.as_ref().map(|device| device.platform);
+            let can_remind = matches!(platform, Some(Platform::Ios | Platform::Android));
+            let order = order::order(form, saved, model.today, can_remind);
+            screen.sheet(order, Event::OrderClosed)
+        }
         None => screen,
     };
     match model.question {

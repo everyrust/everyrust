@@ -22,6 +22,7 @@ include(
     ":everyrust-share",
     ":everyrust-photos",
     ":everyrust-device",
+    ":everyrust-notifications",
     ":everyrust-files",
 )
 
@@ -31,6 +32,7 @@ project(":everyrust-share").projectDir = file("../../../android/everyrust-share"
 
 project(":everyrust-photos").projectDir = file("../../../android/everyrust-photos")
 
+project(":everyrust-notifications").projectDir = file("../../../android/everyrust-notifications")
 project(":everyrust-device").projectDir = file("../../../android/everyrust-device")
 
 project(":everyrust-files").projectDir = file("../../../android/everyrust-files")

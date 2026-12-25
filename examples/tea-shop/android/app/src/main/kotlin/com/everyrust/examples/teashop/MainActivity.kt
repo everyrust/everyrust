@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.everyrust.device.DevicePlugin
 import com.everyrust.files.FilesPlugin
+import com.everyrust.notifications.NotificationsPlugin
 import com.everyrust.photos.PhotosPlugin
 import com.everyrust.share.SharePlugin
 import com.everyrust.ui.EveryrustApp
@@ -17,7 +18,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             EveryrustApp(
                 library = "tea_shop",
-                plugins = listOf(SharePlugin(), PhotosPlugin(), DevicePlugin(), FilesPlugin()),
+                plugins =
+                    listOf(
+                        SharePlugin(),
+                        PhotosPlugin(),
+                        DevicePlugin(),
+                        FilesPlugin(),
+                        NotificationsPlugin(),
+                    ),
             )
         }
     }

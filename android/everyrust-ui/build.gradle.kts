@@ -37,6 +37,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core:1.7.8")
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-ui-compose-material3:1.11.2")
+    implementation("androidx.startup:startup-runtime:1.1.1")
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     implementation("androidx.navigation3:navigation3-ui:1.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

@@ -7,7 +7,8 @@ use crate::{
     ui::{app_autocomplete, app_button, app_total},
 };
 
-pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
+/// `can_remind` is false where the platform has no notifications that an app can plan.
+pub fn order(form: &Form, saved: &Saved, today: Option<Date>, can_remind: bool) -> Screen<Event> {
     let customer = &saved.customer;
     let problems = if form.is_checked {
         customer.problems()
@@ -41,8 +42,23 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>) -> Screen<Event> {
             app_autocomplete("Town", &customer.town, TOWNS, Event::TownChanged)
                 .error(problems.town),
         )
-        .child(delivery)
-        .child(Toggle::new("It's a gift", form.is_gift, Event::GiftChanged));
+        .child(delivery);
+    if can_remind {
+        content = content.child(Toggle::new(
+            "Remind me on that day",
+            form.is_reminded,
+            Event::ReminderChanged,
+        ));
+        if let Some(problem) = &form.reminder_problem {
+            content = match problem {
+                PluginError::Denied => content
+                    .child(Text::new("Allow notifications in the settings first").caption())
+                    .child(Button::new("Open settings", Event::SettingsPressed)),
+                problem => content.child(Text::new(problem.to_string()).caption()),
+            };
+        }
+    }
+    content = content.child(Toggle::new("It's a gift", form.is_gift, Event::GiftChanged));
     if form.is_gift {
         content = content
             .child(TextField::new(

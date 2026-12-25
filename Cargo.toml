@@ -6,6 +6,7 @@ members = [
     "everyrust_db",
     "everyrust_dev",
     "everyrust_device",
+    "everyrust_notifications",
     "everyrust_files",
     "everyrust_http",
     "everyrust_kv",

@@ -73,6 +73,8 @@ class BatteryPlugin : Plugin {
   Kotlin, which is the activity.
 - **To wait for another screen:** use `context.askActivity(contract, input)` in Kotlin, with one of
   the `ActivityResultContracts`, such as a picker or the question for a permission.
+- **Something outside the app that the user tapped,** such as a notification: give the app a
+  link, with `registry.open` in Swift, and with an `Intent` to its activity in Kotlin.
 - **Files:** use `plugin::Bytes` in Rust, `Data` in Swift, and a `String` with `Base64` in Kotlin.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.
 

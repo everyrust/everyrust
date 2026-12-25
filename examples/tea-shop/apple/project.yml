@@ -6,6 +6,8 @@ packages:
     path: ../../../swift/EveryrustDevice
   EveryrustFiles:
     path: ../../../swift/EveryrustFiles
+  EveryrustNotifications:
+    path: ../../../swift/EveryrustNotifications
   EveryrustPhotos:
     path: ../../../swift/EveryrustPhotos
   EveryrustShare:
@@ -21,6 +23,7 @@ targets:
         product: EveryrustHost
       - package: EveryrustDevice
       - package: EveryrustFiles
+      - package: EveryrustNotifications
       - package: EveryrustPhotos
       - package: EveryrustShare
     settings:

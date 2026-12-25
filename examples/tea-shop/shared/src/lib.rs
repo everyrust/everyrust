@@ -11,6 +11,7 @@ mod ui;
 use everyrust_core::{App, Command, render::render};
 use everyrust_device::{Device, Haptic, ReadDevice};
 use everyrust_files::{PickFiles, PickedFile, SaveFile};
+use everyrust_notifications::{AllowNotifications, Reminder};
 use everyrust_photos::{Photo, PickPhotos, TakePhoto};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
@@ -56,6 +57,10 @@ pub struct Model {
 
 pub struct Form {
     delivery: Option<Date>,
+    /// Show a notification on the day of the delivery.
+    is_reminded: bool,
+    /// Why there can be no notification.
+    reminder_problem: Option<PluginError>,
     is_gift: bool,
     message: String,
     /// For the card.
@@ -72,6 +77,8 @@ impl Default for Form {
     fn default() -> Self {
         Self {
             delivery: None,
+            is_reminded: false,
+            reminder_problem: None,
             is_gift: false,
             message: String::new(),
             photo: None,
@@ -131,6 +138,8 @@ pub enum Event {
     OrderClosed,
     ClockRead(Now),
     DeliveryChosen(Date),
+    ReminderChanged(bool),
+    ReminderAllowed(Result<(), PluginError>),
     NameChanged(String),
     EmailChanged(String),
     AddressChanged(String),
@@ -278,6 +287,22 @@ impl App for TeaShop {
             Event::DeliveryChosen(day) => {
                 if let Some(form) = &mut model.form {
                     form.delivery = Some(day);
+                }
+            }
+            Event::ReminderChanged(is_reminded) => {
+                if let Some(form) = &mut model.form {
+                    form.is_reminded = is_reminded;
+                    form.reminder_problem = None;
+                    if is_reminded {
+                        let ask = AllowNotifications {}.request();
+                        return render().and(ask.then_send(Event::ReminderAllowed));
+                    }
+                }
+            }
+            Event::ReminderAllowed(result) => {
+                if let (Some(form), Err(problem)) = (&mut model.form, result) {
+                    form.is_reminded = false;
+                    form.reminder_problem = Some(problem);
                 }
             }
             Event::OrderClosed => model.form = None,
@@ -452,17 +477,30 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
         return render().and(Haptic::Error.play());
     };
     let gift = form.is_gift.then(|| form.message.trim().to_owned());
-    let is_kept = form.is_kept;
+    let (is_kept, is_reminded) = (form.is_kept, form.is_reminded);
     model.form = None;
     let mut number = 0;
+    let mut packs = String::new();
     let command = change(model, |saved| {
-        number = saved.order(gift, delivery).number;
+        let order = saved.order(gift, delivery);
+        (number, packs) = (order.number, order.packs.join(", "));
         if !is_kept {
             saved.customer = shop::Customer::default();
         }
     });
     model.question = Some(Question::Ordered(number));
-    command.and(Haptic::Success.play())
+    let command = command.and(Haptic::Success.play());
+    if !is_reminded {
+        return command;
+    }
+    let reminder = Reminder::new(
+        format!("order-{number}"),
+        delivery,
+        shop::MORNING,
+        "Your tea comes today",
+    );
+    let reminder = reminder.text(packs).link("teashop://orders").request();
+    command.and(reminder.then_send(|result| Event::Done(None, result)))
 }
 
 #[cfg(test)]
@@ -691,6 +729,41 @@ mod tests {
         assert_eq!(saved.orders[0].customer.town, "Paro");
         assert_eq!(saved.orders[0].delivery, Some(day));
         assert_eq!(saved.customer, shop::Customer::default());
+    }
+
+    #[test]
+    fn an_order_can_have_a_reminder() {
+        let customer =
+            r#"{"name":"Tashi","email":"t@example.com","address":"Main street 1","town":"Paro"}"#;
+        let saved = format!(r#"{{"cart":{{"lines":[]}},"customer":{customer},"orders":[]}}"#);
+        let day = Date::new(2026, 12, 28).unwrap();
+        let mut model = shop([
+            Event::Loaded(Ok(Some(saved.into()))),
+            add("mint"),
+            Event::OrderPressed,
+            Event::DeliveryChosen(day),
+        ]);
+
+        // The user is asked when they turn it on, and it goes back if they say no.
+        let mut command = TeaShop.update(Event::ReminderChanged(true), &mut model);
+        let ask = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(ask.operation.read(), Some(AllowNotifications {}));
+        let no = Event::ReminderAllowed(Err(PluginError::Denied));
+        let _ = TeaShop.update(no, &mut model);
+        assert!(!model.form.as_ref().unwrap().is_reminded);
+
+        let _ = TeaShop.update(Event::ReminderChanged(true), &mut model);
+        let _ = TeaShop.update(Event::ReminderAllowed(Ok(())), &mut model);
+        let mut command = TeaShop.update(Event::OrderSent, &mut model);
+        let reminder = command
+            .effects()
+            .filter_map(UiEffect::into_plugin)
+            .find_map(|request| request.operation.read::<Reminder>());
+        let title = "Your tea comes today";
+        let expected = Reminder::new("order-1", day, shop::MORNING, title)
+            .text("1 × Garden mint")
+            .link("teashop://orders");
+        assert_eq!(reminder, Some(expected));
     }
 
     #[test]
