@@ -97,6 +97,15 @@ Each build has the values of one file in the folder [`env`](./env):
 For a new value, add it to `Env` in `src/core/env/mod.rs` and to all three files. They are part
 of the app, and everyone can read them, so don't put secrets there.
 
+## Update Everyrust
+
+The folder `.everyrust` is a part of the app, so commit it. Don't change it, because this command
+replaces it with the version that the command has:
+
+```sh
+everyrust update
+```
+
 ## Test
 
 The tests are in [`tests`](./tests), with a file for each feature. They use the app from the
@@ -115,6 +124,5 @@ cargo test --test notes     # one file
 - What `core/storage.rs` and `core/cache.rs` save is not encrypted. Passwords and tokens belong
   in `core/security`, which uses the Keychain of iOS and the Keystore of Android. A browser has
   no such place, so there it gives an error.
-- Everyrust is not published, so the app uses the copy at `{{everyrust}}`. If you move
-  one of them, change the path in `Cargo.toml`, `apple/project.yml` and
-  `android/settings.gradle.kts`.
+- Everyrust is in `{{everyrust}}`. Everyone who works on the app has the same version, also
+  without the command `everyrust`.

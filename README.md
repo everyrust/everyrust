@@ -77,15 +77,15 @@ You need [Rust](https://rustup.rs). iOS also needs Xcode and `xcodegen`, and And
 needs JDK 21, the Android SDK and the NDK.
 
 ```sh
-git clone https://github.com/everyrust/everyrust
-cargo install --path everyrust/everyrust_cli
+curl -fsSL https://raw.githubusercontent.com/everyrust/everyrust/main/install.sh | sh
 everyrust new my-app
 cd my-app
 cargo run -p my_app_web
 ```
 
 Then open `http://localhost:8080`. The README in `my-app` says how to run it on iOS and
-Android. Keep the cloned folder, because new apps use the crates in it.
+Android. [`install.sh`](./install.sh) works on macOS and Linux, and needs no `sudo`. The app has
+its own copy of Everyrust, and `everyrust update` replaces it with a newer one.
 
 ### Hot reload
 
@@ -181,7 +181,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection                   |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
-| [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add` and `dev`       |
+| [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add`, `dev` and `update` |
 | [`everyrust_dev`](./everyrust_dev)             | Hot reload, for the two above                              |
 
 ## Examples

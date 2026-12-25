@@ -21,6 +21,8 @@ console_log = "1.1"
 [workspace]
 resolver = "3"
 members = ["web"]
+# Everyrust has its own settings.
+exclude = [".everyrust"]
 
 [workspace.package]
 version = "0.1.0"
@@ -28,8 +30,7 @@ edition = "2024"
 rust-version = "1.90"
 publish = false
 
-# If you move the app or Everyrust, change the path here, in `apple/project.yml` and in
-# `android/settings.gradle.kts`.
+# The same path is in `apple/project.yml` and `android/settings.gradle.kts`.
 [workspace.dependencies]
 everyrust_core = { path = "{{everyrust}}/everyrust_core" }
 everyrust_ui = { path = "{{everyrust}}/everyrust_ui" }

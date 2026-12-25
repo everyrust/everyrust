@@ -10,7 +10,7 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::name::Names;
+use crate::{framework, name::Names};
 
 macro_rules! template {
     ($path:literal) => {
@@ -93,8 +93,9 @@ const BINARIES: &[(&str, &[u8])] = binaries![
     "web/page/apple-touch-icon.png",
 ];
 
-/// Create the app in `folder`, which must not exist or be empty.
-pub fn create(folder: &Path, names: &Names) -> Result<()> {
+/// Create the app in `folder`, which must not exist or be empty. It gets a copy of Everyrust, or
+/// uses the one in `own`.
+pub fn create(folder: &Path, names: &Names, own: Option<&Path>) -> Result<()> {
     match fs::read_dir(folder) {
         Ok(mut files) => ensure!(
             files.next().is_none(),
@@ -106,14 +107,17 @@ pub fn create(folder: &Path, names: &Names) -> Result<()> {
     }
     fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
 
-    let everyrust = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let everyrust = everyrust.canonicalize().with_context(|| {
-        format!(
-            "Everyrust is no longer at {}. Install this command again from its new place",
-            everyrust.display()
-        )
-    })?;
-    let everyrust = relative(&folder.canonicalize()?, &everyrust)?;
+    let everyrust = if let Some(path) = own {
+        let everyrust = path
+            .canonicalize()
+            .ok()
+            .filter(|path| path.join("everyrust_ui/Cargo.toml").exists())
+            .with_context(|| format!("there is no Everyrust in {}", path.display()))?;
+        relative(&folder.canonicalize()?, &everyrust)?
+    } else {
+        framework::install(folder)?;
+        framework::FOLDER.into()
+    };
 
     for (path, text) in files(names, &everyrust) {
         write(&folder.join(path), text.as_bytes())?;
@@ -163,6 +167,7 @@ fn files(names: &Names, everyrust: &str) -> Vec<(String, String)> {
         ("Cargo.toml", fill(template!("workspace.toml"))),
         ("rust-toolchain.toml", template!("toolchain.toml").into()),
         (".gitignore", template!("gitignore").into()),
+        (".gitattributes", template!("gitattributes").into()),
         ("README.md", fill(template!("README.md"))),
         ("web/Cargo.toml", fill(template!("web.toml"))),
         (
@@ -324,7 +329,7 @@ fn android_sdk() -> Option<String> {
         .map(Into::into)
 }
 
-fn write(path: &Path, content: &[u8]) -> Result<()> {
+pub fn write(path: &Path, content: &[u8]) -> Result<()> {
     let folder = path.parent().context("a file is in a folder")?;
     fs::create_dir_all(folder)
         .and_then(|()| fs::write(path, content))

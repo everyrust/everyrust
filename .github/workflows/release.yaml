@@ -1,0 +1,119 @@
+# Builds the command `everyrust` for each system.
+#
+# A tag such as v0.0.1 makes a release of it, with the text from RELEASE_NOTES.md. A pull request
+# that changes the command or how it is installed only builds and tries it.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - ".github/workflows/release.yaml"
+      - "install.sh"
+      - "everyrust_cli/**"
+      - "RELEASE_NOTES.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: The tag, the command and the release notes have the same version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' everyrust_cli/Cargo.toml | head -1)
+          test -z "$TAG" || test "$TAG" = "v$version"
+          head -1 RELEASE_NOTES.md | grep -Fx "# Everyrust $version"
+          grep -F "## $version" CHANGELOG.md
+
+  build:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15
+          # An old system, because the command needs at least the glibc that it was built with.
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v6
+      # It has tools for all platforms, which the command doesn't need.
+      - run: rm rust-toolchain.toml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked -p everyrust_cli --target "$TARGET"
+      - run: |
+          mkdir dist
+          tar -czf "dist/everyrust-$TARGET.tar.gz" -C "target/$TARGET/release" everyrust -C "$PWD" LICENSE NOTICE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: everyrust-${{ matrix.target }}
+          path: dist
+          if-no-files-found: error
+
+  try:
+    needs: build
+    strategy:
+      matrix:
+        runner: [macos-15, ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: repository
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install it, and make an app
+        run: |
+          (cd dist && shasum -a 256 *.tar.gz > SHA256SUMS)
+          EVERYRUST_URL="file://$PWD/dist" sh repository/install.sh
+          # The app must not need it.
+          mv repository moved
+          everyrust new my-app
+          cd my-app
+          # It has tools for all platforms, which the tests don't need.
+          rm rust-toolchain.toml
+          cargo test
+          cargo check -p my_app_web
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          tail -n +3 RELEASE_NOTES.md > notes.md
+          gh release create "$TAG" dist/* --verify-tag --title "Everyrust ${TAG#v}" --notes-file notes.md

@@ -1,6 +1,6 @@
 [package]
 name = "everyrust_cli"
-version = "0.1.0"
+version = "0.0.1"
 authors = ["Everyrust contributors"]
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,7 @@ description = "Creates Everyrust apps for iOS, Android and the web"
 readme = "README.md"
 keywords.workspace = true
 categories.workspace = true
+# The number of each release of Everyrust. The crates have their own.
 # It copies files from the rest of the repository.
 publish = false
 
