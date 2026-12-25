@@ -71,6 +71,9 @@ class BatteryPlugin : Plugin {
   `PluginDenied` if they say no, now or before. Rust gets `PluginError::Denied`.
 - **To show something above the app:** use `PluginRegistry.screen` in Swift, and the `context` in
   Kotlin, which is the activity.
+- **To wait for another screen:** use `context.askActivity(contract, input)` in Kotlin, with one of
+  the `ActivityResultContracts`, such as a picker or the question for a permission.
+- **Files:** use `plugin::Bytes` in Rust, `Data` in Swift, and a `String` with `Base64` in Kotlin.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.
 
 ## A view

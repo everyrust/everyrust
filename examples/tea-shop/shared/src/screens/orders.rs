@@ -10,7 +10,9 @@ use crate::{
 pub fn orders(model: &Model) -> Screen<Event> {
     let orders = model.saved.as_ref().map_or(&[][..], |saved| &saved.orders);
     let Some(last) = orders.first() else {
-        return Screen::new("Orders", app_empty("You have no orders yet"));
+        let content = app_empty("You have no orders yet")
+            .child(Button::new("Open a copy", Event::CopyOpened));
+        return Screen::new("Orders", content);
     };
     let list = List::new(orders, |order| order.number.to_string(), row).action(
         "Order again",
@@ -19,7 +21,12 @@ pub fn orders(model: &Model) -> Screen<Event> {
     );
     let mut content = Column::new()
         .child(summary(orders, last, model.width))
-        .child(list);
+        .child(list)
+        .child(
+            Row::new()
+                .child(Button::new("Save a copy", Event::CopySaved))
+                .child(Button::new("Open a copy", Event::CopyOpened)),
+        );
     if let Some(device) = &model.device {
         content = content.child(Text::new(about(device)).caption());
     }

@@ -317,6 +317,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_files"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "js-sys",
+ "serde",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_http"
 version = "0.20.0"
 dependencies = [
@@ -366,7 +379,6 @@ dependencies = [
 name = "everyrust_photos"
 version = "0.1.0"
 dependencies = [
- "base64",
  "everyrust_core",
  "everyrust_ui",
  "js-sys",
@@ -1198,6 +1210,7 @@ version = "0.1.0"
 dependencies = [
  "everyrust_core",
  "everyrust_device",
+ "everyrust_files",
  "everyrust_photos",
  "everyrust_share",
  "everyrust_ui",
