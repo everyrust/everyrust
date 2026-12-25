@@ -28,6 +28,7 @@ dependencies {
     implementation(project(":everyrust-ui"))
     implementation(project(":everyrust-share"))
     implementation(project(":everyrust-photos"))
+    implementation(project(":everyrust-device"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 

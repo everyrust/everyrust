@@ -30,6 +30,9 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added the plugin `everyrust_device`: the version of the app, its device and languages, and
+  haptics. New apps have a version on iOS; in an app that you already have, add `MARKETING_VERSION`
+  and `CURRENT_PROJECT_VERSION` to `apple/project.yml`.
 - Added `TakePhoto` to the plugin `everyrust_photos`, which opens the camera of the platform,
   `OpenSettings` to `everyrust_share`, and `PluginError::Denied` for what the user did not allow.
 - Added `everyrust_sync`, which sends what the user did without a connection: jobs in the database
