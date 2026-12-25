@@ -1,0 +1,13 @@
+[package]
+name = "push_example"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+everyrust_core.workspace = true
+everyrust_push.workspace = true
+everyrust_share.workspace = true
+everyrust_ui.workspace = true
+serde_json = "1"

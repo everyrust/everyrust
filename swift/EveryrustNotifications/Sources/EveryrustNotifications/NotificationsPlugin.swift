@@ -18,13 +18,13 @@ public struct NotificationsPlugin: Plugin {
         Taps.shared.connect { [weak registry] in registry?.open($0) }
 
         registry.call("everyrust_notifications.allow") { (_: AllowNotifications) in
-            try await allow()
+            try await allowNotifications()
         }
         registry.call("everyrust_notifications.remind") { (reminder: Reminder) in
             let trigger = UNCalendarNotificationTrigger(
                 dateMatching: reminder.moment, repeats: false)
             guard trigger.nextTriggerDate() != nil else { throw TimeIsOver() }
-            try await allow()
+            try await allowNotifications()
             let content = UNMutableNotificationContent()
             content.title = reminder.title
             content.body = reminder.text
@@ -41,8 +41,9 @@ public struct NotificationsPlugin: Plugin {
     }
 }
 
-/// iOS shows the question only the first time.
-private func allow() async throws {
+/// For the call of a plugin: asks the user if the app may show notifications. iOS shows the question
+/// only the first time.
+public func allowNotifications() async throws {
     let isAllowed = try await UNUserNotificationCenter.current()
         .requestAuthorization(options: [.alert, .sound])
     if !isAllowed { throw PluginDenied() }
@@ -51,7 +52,8 @@ private func allow() async throws {
 /// Hears of the notifications that the user taps.
 private final class Taps: NSObject, UNUserNotificationCenterDelegate {
     @MainActor static let shared = Taps()
-    static let link = "everyrust.link"
+    /// The name in the content of a notification, also of one from a server.
+    static let link = "link"
 
     @MainActor private var open: ((URL) -> Void)?
     /// Of the tap that started the app.

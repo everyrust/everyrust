@@ -39,6 +39,9 @@ The first release. [RELEASE_NOTES.md](./RELEASE_NOTES.md) has the short version.
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added the plugin `everyrust_push`, for notifications from a server, with the services of Apple and
+  Google. It is not tried yet with real accounts. For plugins of your own, `everyrust_notifications`
+  now has `allowNotifications` in Swift and Kotlin, and `showNotification` in Kotlin.
 - Added the plugin `everyrust_notifications`, for reminders that the app plans. The platform shows
   them also when the app is closed, and a tap can open a link of the app. In Swift, a plugin can
   give the app such a link with `PluginRegistry.open`.

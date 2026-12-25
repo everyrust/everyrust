@@ -12,6 +12,7 @@ members = [
     "everyrust_kv",
     "everyrust_macros",
     "everyrust_photos",
+    "everyrust_push",
     "everyrust_share",
     "everyrust_sync",
     "everyrust_time",

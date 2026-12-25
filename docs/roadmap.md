@@ -30,8 +30,9 @@ browsers have no control, so we look at the options first.
    the first permission.
 4. **The other must-haves,** in this order: device information and haptics (done,
    [`everyrust_device`](../everyrust_device)), files (done,
-   [`everyrust_files`](../everyrust_files)), notifications (those of the app
-   itself are done, [`everyrust_notifications`](../everyrust_notifications), then push),
+   [`everyrust_files`](../everyrust_files)), notifications (done: those of the app
+   itself, [`everyrust_notifications`](../everyrust_notifications), and those of a server,
+   [`everyrust_push`](../everyrust_push), which nobody has tried yet with real accounts),
    sign-in with Apple, Google and passkeys, and face or fingerprint.
 
 Everything under [Later](#later), and location with maps, comes after these. Animations don't
