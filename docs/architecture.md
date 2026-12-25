@@ -157,8 +157,9 @@ the user sees the app, if there is a network, and links that open the app.
 ## While you develop
 
 Xcode, Gradle and [`everyrust_web`](../everyrust_web) run `cargo`, and put the result in the app.
+`everyrust run` starts the right one of them, installs the app and opens it.
 
-With `everyrust dev`, the app on the simulator or phone still draws everything, but its Rust code
+After that, the app on the simulator or phone still draws everything, but its Rust code
 runs on your computer. New code gets all earlier events and answers again, so the app stays where it
 was. [More about hot reload](../everyrust_cli/README.md#hot-reload).
 
