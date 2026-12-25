@@ -28,6 +28,11 @@ Everyrust is a framework for building iOS, Android and web apps in Rust. You wri
 logic and the UI once, and each platform draws it with its own native components:
 SwiftUI on iOS, Jetpack Compose on Android, and HTML on the web.
 
+**Heavy work is where Rust helps.** On an Android phone, Rust sorted 500,000 sales in 0.26 seconds
+and Dart in 1.1, and Rust read a large JSON answer 4 to 5 times faster. Other jobs were closer, and
+scrolling is about as fast as in Flutter. [All results, and what they don't
+show](./docs/comparison.md#speed).
+
 > [!NOTE]
 > Everyrust is at an early stage, and the UI layer is a prototype. It was tried on the
 > iOS Simulator, the Android Emulator and in a Chromium browser. Nothing is published to
