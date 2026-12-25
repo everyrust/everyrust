@@ -8,20 +8,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const CRATES: [&str; 12] = [
-    "everyrust_core",
-    "everyrust_db",
-    "everyrust_dev",
-    "everyrust_http",
-    "everyrust_kv",
-    "everyrust_macros",
-    "everyrust_photos",
-    "everyrust_share",
-    "everyrust_sync",
-    "everyrust_time",
-    "everyrust_ui",
-    "everyrust_web",
-];
+/// The command itself, and the server of the examples.
+const NOT_FOR_APPS: [&str; 2] = ["everyrust_cli", "examples_support/api_server"];
 
 /// Results of builds, and what belongs to one computer.
 const SKIPPED: [&str; 4] = ["target", "build", "local.properties", "xcuserdata"];
@@ -31,8 +19,20 @@ fn main() {
     let everyrust = here.parent().unwrap();
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
 
+    let manifest = everyrust.join("Cargo.toml");
+    println!("cargo::rerun-if-changed={}", manifest.display());
+    let manifest = fs::read_to_string(manifest).unwrap();
+    let (before, rest) = manifest.split_once("members = [").unwrap();
+    let (members, after) = rest.split_once(']').unwrap();
+    let crates: Vec<&str> = members
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|name| !NOT_FOR_APPS.contains(name))
+        .collect();
+
     let mut files = Vec::new();
-    for name in CRATES.iter().chain(&["android", "swift"]) {
+    for name in crates.iter().chain(&["android", "swift"]) {
         collect(&everyrust.join(name), &mut files);
     }
     for name in ["LICENSE", "NOTICE"] {
@@ -48,7 +48,8 @@ fn main() {
         writeln!(code, "({name:?}, include_bytes!({file:?})),").unwrap();
     }
     let workspace = out.join("Cargo.toml");
-    fs::write(&workspace, only_these_crates(&everyrust.join("Cargo.toml"))).unwrap();
+    // The settings that the crates share, without the crates that are not there.
+    fs::write(&workspace, format!("{before}members = {crates:?}{after}")).unwrap();
     let workspace = workspace.to_str().unwrap();
     writeln!(code, "(\"Cargo.toml\", include_bytes!({workspace:?})),\n]").unwrap();
     fs::write(out.join("framework.rs"), code).unwrap();
@@ -71,13 +72,4 @@ fn collect(folder: &Path, files: &mut Vec<PathBuf>) {
             files.push(path);
         }
     }
-}
-
-/// The settings that the crates share, without the crates that are not there.
-fn only_these_crates(manifest: &Path) -> String {
-    println!("cargo::rerun-if-changed={}", manifest.display());
-    let text = fs::read_to_string(manifest).unwrap();
-    let (before, rest) = text.split_once("members = [").unwrap();
-    let (_, after) = rest.split_once(']').unwrap();
-    format!("{before}members = {CRATES:?}{after}")
 }

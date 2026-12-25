@@ -23,7 +23,7 @@ Then open `http://localhost:8080`.
 - **Hot reload** on iOS, Android and the web. The app stays on the screen where it was.
 - **Apps that work offline:** a SQLite database on the device, and jobs that are sent when there is a connection again.
 - **Secrets** in the Keychain of iOS and the Keystore of Android.
-- **Photos, camera, share, copy and paste** as plugins. You can write your own in Swift and Kotlin.
+- **Photos, camera, share, copy and paste, haptics and device information** as plugins. You can write your own in Swift and Kotlin.
 - **An app with a structure:** `everyrust new` makes one with features, settings, two languages and tests.
 
 ## What to know before you start

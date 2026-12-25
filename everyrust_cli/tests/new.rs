@@ -160,6 +160,13 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
     git(&["init"]);
     let ignored = git(&["status", "--short", "--ignored", ".everyrust"]);
     assert!(!ignored.contains("!!"), "{ignored}");
+    // Every crate that it names is there.
+    let output = Command::new(env!("CARGO"))
+        .args(["metadata", "--no-deps", "--format-version", "1"])
+        .current_dir(app.join(".everyrust"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
     update_replaces_the_copy(&app);
 
     let widget = ui.join("bento.rs");
