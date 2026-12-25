@@ -1,0 +1,24 @@
+[package]
+name = "everyrust_device"
+version = "0.1.0"
+authors = ["Everyrust contributors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The version of an Everyrust app, its device and languages, and haptics"
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+everyrust_core = { path = "../everyrust_core" }
+everyrust_ui = { path = "../everyrust_ui" }
+serde = { workspace = true, features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Navigator", "Window"] }
+
+[lints]
+workspace = true

@@ -1,3 +1,4 @@
+import EveryrustDevice
 import EveryrustHost
 import EveryrustPhotos
 import EveryrustShare
@@ -7,7 +8,7 @@ import SwiftUI
 struct AppMain: App {
     var body: some Scene {
         WindowGroup {
-            EveryrustApp(plugins: [SharePlugin(), PhotosPlugin()])
+            EveryrustApp(plugins: [SharePlugin(), PhotosPlugin(), DevicePlugin()])
         }
     }
 }

@@ -2,6 +2,8 @@ name: "TeaShop"
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI
+  EveryrustDevice:
+    path: ../../../swift/EveryrustDevice
   EveryrustPhotos:
     path: ../../../swift/EveryrustPhotos
   EveryrustShare:
@@ -15,10 +17,14 @@ targets:
     dependencies:
       - package: EveryrustUI
         product: EveryrustHost
+      - package: EveryrustDevice
       - package: EveryrustPhotos
       - package: EveryrustShare
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.teashop
+      # The version in the App Store, and the number of the build.
+      MARKETING_VERSION: "1.0"
+      CURRENT_PROJECT_VERSION: 1
       # So that no app name is also the name of a Swift module.
       PRODUCT_MODULE_NAME: AppShell
       INFOPLIST_FILE: App/Info.plist

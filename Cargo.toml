@@ -5,6 +5,7 @@ members = [
     "everyrust_core",
     "everyrust_db",
     "everyrust_dev",
+    "everyrust_device",
     "everyrust_http",
     "everyrust_kv",
     "everyrust_macros",

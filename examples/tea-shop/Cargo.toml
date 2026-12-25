@@ -12,6 +12,7 @@ publish = false
 # `android/settings.gradle.kts`.
 [workspace.dependencies]
 everyrust_core = { path = "../../everyrust_core" }
+everyrust_device = { path = "../../everyrust_device" }
 everyrust_photos = { path = "../../everyrust_photos" }
 everyrust_share = { path = "../../everyrust_share" }
 everyrust_ui = { path = "../../everyrust_ui" }

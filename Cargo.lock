@@ -713,6 +713,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_device"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "js-sys",
+ "serde",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_http"
 version = "0.20.0"
 dependencies = [

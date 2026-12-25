@@ -1,3 +1,4 @@
+use everyrust_device::Device;
 use everyrust_ui::prelude::*;
 
 use crate::{
@@ -16,9 +17,12 @@ pub fn orders(model: &Model) -> Screen<Event> {
         IconName::Add,
         Event::OrderRepeated,
     );
-    let content = Column::new()
+    let mut content = Column::new()
         .child(summary(orders, last, model.width))
         .child(list);
+    if let Some(device) = &model.device {
+        content = content.child(Text::new(about(device)).caption());
+    }
     let screen = Screen::new("Orders", content);
     match model.question {
         Some(Question::NotSold) => screen.alert(
@@ -27,6 +31,26 @@ pub fn orders(model: &Model) -> Screen<Event> {
         ),
         _ => screen,
     }
+}
+
+/// What we ask for when somebody needs help: `Tea Shop 1.0 (1) · iOS 18.5 · iPhone17,1 · en-US`.
+fn about(device: &Device) -> String {
+    let mut app = String::from("Tea Shop");
+    if let Some(version) = &device.app_version {
+        app = format!("{app} {version}");
+    }
+    if let Some(build) = &device.app_build {
+        app = format!("{app} ({build})");
+    }
+    let system = device.system_version.as_deref().unwrap_or_default();
+    let system = format!("{} {system}", device.platform);
+    let parts = [
+        Some(app.as_str()),
+        Some(system.trim_end()),
+        device.model.as_deref(),
+        device.languages.first().map(String::as_str),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
 
 fn summary(orders: &[Order], last: &Order, width: Width) -> Grid<Event> {
