@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-labelledby="t d">
+<title id="t">Only the node that changed is sent</title><desc id="d">Rust builds a new tree of five nodes and compares it with the last one. Four are the same. One text is different, so one patch goes to the native side, and only that text changes.</desc>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.old,.tap{opacity:0}.tap{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 12s ease-in-out infinite}@keyframes a1{0%{opacity:0}24%{opacity:0}26%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a2{animation:a2 12s ease-in-out infinite}@keyframes a2{0%{opacity:0}29%{opacity:0}31%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a3{animation:a3 12s ease-in-out infinite}@keyframes a3{0%{opacity:0}34%{opacity:0}36%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a4{animation:a4 12s ease-in-out infinite}@keyframes a4{0%{opacity:0}39%{opacity:0}41%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a5{animation:a5 12s ease-in-out infinite}@keyframes a5{0%{opacity:0}44%{opacity:0}46%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a6{animation:a6 12s ease-in-out infinite}@keyframes a6{0%{opacity:0;transform:translateY(8px)}6%{opacity:0;transform:translateY(8px)}9%{opacity:1;transform:none}96%{opacity:1;transform:none}98.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.a7{animation:a7 12s ease-in-out infinite}@keyframes a7{0%{opacity:0}24%{opacity:0}26%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a8{animation:a8 12s ease-in-out infinite}@keyframes a8{0%{opacity:0;transform:translateY(8px)}8%{opacity:0;transform:translateY(8px)}11%{opacity:1;transform:none}96%{opacity:1;transform:none}98.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.a9{animation:a9 12s ease-in-out infinite}@keyframes a9{0%{opacity:0}29%{opacity:0}31%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a10{animation:a10 12s ease-in-out infinite}@keyframes a10{0%{opacity:0;transform:translateY(8px)}10%{opacity:0;transform:translateY(8px)}13%{opacity:1;transform:none}96%{opacity:1;transform:none}98.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.a11{animation:a11 12s ease-in-out infinite}@keyframes a11{0%{opacity:0}34%{opacity:0}36%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a12{animation:a12 12s ease-in-out infinite}@keyframes a12{0%{opacity:0;transform:translateY(8px)}12%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}96%{opacity:1;transform:none}98.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.a13{animation:a13 12s ease-in-out infinite}@keyframes a13{0%{opacity:0}39%{opacity:0}41%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a14{animation:a14 12s ease-in-out infinite}@keyframes a14{0%{opacity:0;transform:translateY(8px)}14%{opacity:0;transform:translateY(8px)}17%{opacity:1;transform:none}96%{opacity:1;transform:none}98.5%{opacity:0;transform:none}100%{opacity:0;transform:none}}
+.a15{animation:a15 12s ease-in-out infinite}@keyframes a15{0%{opacity:0}44%{opacity:0}46%{opacity:1}94%{opacity:1}97%{opacity:0}100%{opacity:0}}
+.a16{animation:a16 12s ease-in-out infinite}@keyframes a16{0%{opacity:0}24.5%{opacity:0}26%{opacity:1}95%{opacity:1}96.5%{opacity:0}100%{opacity:0}}
+.a17{animation:a17 12s ease-in-out infinite}@keyframes a17{0%{opacity:0}45.5%{opacity:0}47%{opacity:1}95%{opacity:1}96.5%{opacity:0}100%{opacity:0}}
+.a18{animation:a18 12s ease-in-out infinite}@keyframes a18{0%{opacity:0}48.5%{opacity:0}50%{opacity:1}95%{opacity:1}96.5%{opacity:0}100%{opacity:0}}
+.a19{animation:a19 12s ease-in-out infinite}@keyframes a19{0%{opacity:0}68%{opacity:0}70%{opacity:1}80%{opacity:0}100%{opacity:0}}
+.a20{animation:a20 12s ease-in-out infinite}@keyframes a20{0%{opacity:1}68%{opacity:1}69%{opacity:0}97%{opacity:0}98%{opacity:1}100%{opacity:1}}
+.a21{animation:a21 12s ease-in-out infinite}@keyframes a21{0%{opacity:0}68%{opacity:0}69%{opacity:1}96.5%{opacity:1}97.5%{opacity:0}100%{opacity:0}}
+.a22{animation:a22 12s ease-in-out infinite}@keyframes a22{0%{opacity:0;transform:translate(-220px,0px)}53%{opacity:0;transform:translate(-220px,0px)}55%{opacity:1;transform:translate(-220px,0px)}66%{opacity:1;transform:translate(0px,0px)}68%{opacity:0;transform:translate(10px,0px)}100%{opacity:0;transform:translate(10px,0px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1200" height="560" rx="28" fill="#1C1420"/>
+<text x="215" y="56" font-size="22" fill="#F3E4DA" text-anchor="middle" font-weight="700">On screen</text>
+<text x="215" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle">what view() gave last time</text>
+<path d="M215 160V212M215 252V286M93 320V286H337V320M215 286V320" fill="none" stroke="#4A3842" stroke-width="2.5"/>
+<rect x="159.0" y="118" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a1" x="159.0" y="118" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="215" y="146" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Screen</text>
+<rect x="159.0" y="210" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a2" x="159.0" y="210" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="215" y="238" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Column</text>
+<rect x="37.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a3" x="37.0" y="318" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text class="m" x="93" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">"Cart"</text>
+<rect x="159.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a4" x="159.0" y="318" width="112" height="44" rx="12" fill="none" stroke="#EE4B1E" stroke-width="3.5"/>
+<text class="m" x="215" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">"2 teas"</text>
+<rect x="281.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a5" x="281.0" y="318" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="337" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Button</text>
+<text x="605" y="56" font-size="22" fill="#F3E4DA" text-anchor="middle" font-weight="700">New</text>
+<text x="605" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle">what view() gave now</text>
+<path d="M605 160V212M605 252V286M483 320V286H727V320M605 286V320" fill="none" stroke="#4A3842" stroke-width="2.5"/>
+<g class="a6">
+<rect x="549.0" y="118" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a7" x="549.0" y="118" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="605" y="146" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Screen</text>
+</g>
+<g class="a8">
+<rect x="549.0" y="210" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a9" x="549.0" y="210" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="605" y="238" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Column</text>
+</g>
+<g class="a10">
+<rect x="427.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a11" x="427.0" y="318" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text class="m" x="483" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">"Cart"</text>
+</g>
+<g class="a12">
+<rect x="549.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a13" x="549.0" y="318" width="112" height="44" rx="12" fill="#EE4B1E" stroke="#EE4B1E" stroke-width="3.5"/>
+<text class="m" x="605" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">"3 teas"</text>
+</g>
+<g class="a14">
+<rect x="671.0" y="318" width="112" height="44" rx="12" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="a15" x="671.0" y="318" width="112" height="44" rx="12" fill="none" stroke="#8FD0C8" stroke-width="3.5"/>
+<text x="727" y="346" font-size="17" fill="#F3E4DA" text-anchor="middle" font-weight="600">Button</text>
+</g>
+<text class="a16" x="410" y="444" font-size="19" fill="#F3E4DA" text-anchor="middle" font-weight="600">5 nodes compared</text>
+<text class="a17" x="410" y="478" font-size="19" fill="#8FD0C8" text-anchor="middle" font-weight="600">4 are the same</text>
+<text class="a18" x="410" y="512" font-size="19" fill="#FF8A66" text-anchor="middle" font-weight="600">1 changed, so 1 patch is sent</text>
+<text x="1035" y="56" font-size="22" fill="#F3E4DA" text-anchor="middle" font-weight="700">Native</text>
+<text x="1035" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle">SwiftUI, Compose or HTML</text>
+<rect x="935" y="116" width="200" height="400" rx="30" fill="#FFFFFF" stroke="#0E090F" stroke-width="8"/>
+<text x="1035" y="180" font-size="24" fill="#1C1420" text-anchor="middle" font-weight="700">Cart</text>
+<rect class="old a19" x="959" y="254" width="152" height="52" rx="12" fill="#FFC565"/>
+<text class="old a20" x="1035" y="289" font-size="26" fill="#1C1420" text-anchor="middle" font-weight="600">2 teas</text>
+<text class="a21" x="1035" y="289" font-size="26" fill="#1C1420" text-anchor="middle" font-weight="600">3 teas</text>
+<rect x="965" y="410" width="140" height="50" rx="25" fill="#EE4B1E"/>
+<text x="1035" y="442" font-size="19" fill="#FFFFFF" text-anchor="middle" font-weight="600">Add</text>
+<path d="M605 362V380Q605 392 617 392H918M909 385L918 392L909 399" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="a22">
+<rect x="735" y="371" width="180" height="42" rx="21" fill="#EE4B1E"/>
+<text class="m" x="825" y="398" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">node 4: update</text>
+</g>
+</svg>

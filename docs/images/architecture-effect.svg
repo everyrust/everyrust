@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-labelledby="t d">
+<title id="t">How an app asks for native work</title><desc id="d">Rust asks for an HTTP request with a number and goes on. The native side does it while the screen keeps working. The answer comes back with the same number, becomes an event, and the list appears.</desc>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.old,.tap{opacity:0}.tap{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 14s ease-in-out infinite}@keyframes a1{0%{opacity:0}26%{opacity:0}28%{opacity:1}78%{opacity:1}80%{opacity:0}100%{opacity:0}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 1.1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.a2{animation:a2 14s ease-in-out infinite}@keyframes a2{0%{opacity:0}79.5%{opacity:0}81%{opacity:1}95%{opacity:1}96.5%{opacity:0}100%{opacity:0}}
+.a3{animation:a3 14s ease-in-out infinite}@keyframes a3{0%{opacity:0}3%{opacity:0}5%{opacity:1}11%{opacity:1}13%{opacity:0}100%{opacity:0}}
+.a4{animation:a4 14s ease-in-out infinite}@keyframes a4{0%{opacity:0}61%{opacity:0}63%{opacity:1}69%{opacity:1}71%{opacity:0}100%{opacity:0}}
+.a5{animation:a5 14s ease-in-out infinite}@keyframes a5{0%{opacity:0}69%{opacity:0}71%{opacity:1}77%{opacity:1}79%{opacity:0}100%{opacity:0}}
+.a6{animation:a6 14s ease-in-out infinite}@keyframes a6{0%{opacity:0;transform:translateX(25px)}12%{opacity:0;transform:translateX(25px)}13.5%{opacity:1;transform:translateX(25px)}23.5%{opacity:1;transform:translateX(-25px)}25%{opacity:0;transform:translateX(-25px)}100%{opacity:0;transform:translateX(-25px)}}
+.a7{animation:a7 14s ease-in-out infinite}@keyframes a7{0%{opacity:0;transform:translateX(45px)}28%{opacity:0;transform:translateX(45px)}29.5%{opacity:1;transform:translateX(45px)}36.5%{opacity:1;transform:translateX(-45px)}38%{opacity:0;transform:translateX(-45px)}100%{opacity:0;transform:translateX(-45px)}}
+.a8{animation:a8 14s ease-in-out infinite}@keyframes a8{0%{opacity:0;transform:translateX(-45px)}42%{opacity:0;transform:translateX(-45px)}43.5%{opacity:1;transform:translateX(-45px)}50.5%{opacity:1;transform:translateX(45px)}52%{opacity:0;transform:translateX(45px)}100%{opacity:0;transform:translateX(45px)}}
+.a9{animation:a9 14s ease-in-out infinite}@keyframes a9{0%{opacity:0;transform:translateX(-45px)}53%{opacity:0;transform:translateX(-45px)}54.5%{opacity:1;transform:translateX(-45px)}61.5%{opacity:1;transform:translateX(45px)}63%{opacity:0;transform:translateX(45px)}100%{opacity:0;transform:translateX(45px)}}
+.a10{animation:a10 14s ease-in-out infinite}@keyframes a10{0%{opacity:0;transform:translateX(35px)}77%{opacity:0;transform:translateX(35px)}78.5%{opacity:1;transform:translateX(35px)}82.5%{opacity:1;transform:translateX(-35px)}84%{opacity:0;transform:translateX(-35px)}100%{opacity:0;transform:translateX(-35px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1200" height="520" rx="28" fill="#1C1420"/>
+<text x="130" y="56" font-size="24" fill="#F3E4DA" text-anchor="middle" font-weight="700">Server</text>
+<text x="130" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle"></text>
+<text x="560" y="56" font-size="24" fill="#F3E4DA" text-anchor="middle" font-weight="700">Native</text>
+<text x="560" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle">URLSession, OkHttp or fetch</text>
+<text x="1010" y="56" font-size="24" fill="#F3E4DA" text-anchor="middle" font-weight="700">Rust</text>
+<text x="1010" y="84" font-size="17" fill="#B9A6AE" text-anchor="middle">your update</text>
+<rect x="50" y="190" width="160" height="180" rx="14" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect x="74" y="216" width="112" height="32" rx="8" fill="#4A3842"/><circle cx="92" cy="232" r="5" fill="#8FD0C8"/>
+<rect x="74" y="262" width="112" height="32" rx="8" fill="#4A3842"/><circle cx="92" cy="278" r="5" fill="#8FD0C8"/>
+<rect x="74" y="308" width="112" height="32" rx="8" fill="#4A3842"/><circle cx="92" cy="324" r="5" fill="#8FD0C8"/>
+<rect x="460" y="110" width="200" height="370" rx="30" fill="#FFFFFF" stroke="#0E090F" stroke-width="8"/>
+<text x="560" y="170" font-size="22" fill="#1C1420" text-anchor="middle" font-weight="700">Teas</text>
+<g class="old a1">
+<g class="spin"><circle cx="560" cy="280" r="24" fill="none" stroke="#E5DCE0" stroke-width="6"/><path d="M560 256A24 24 0 0 1 584 280" fill="none" stroke="#EE4B1E" stroke-width="6" stroke-linecap="round"/></g>
+<text x="560" y="344" font-size="15" fill="#6B5A63" text-anchor="middle">screen still works</text>
+</g>
+<g class="a2">
+<rect x="484" y="206" width="152" height="52" rx="12" fill="#F6EFEA"/>
+<text x="504" y="239" font-size="19" fill="#1C1420" font-weight="600">Mint</text>
+<rect x="484" y="272" width="152" height="52" rx="12" fill="#F6EFEA"/>
+<text x="504" y="305" font-size="19" fill="#1C1420" font-weight="600">Green</text>
+<rect x="484" y="338" width="152" height="52" rx="12" fill="#F6EFEA"/>
+<text x="504" y="371" font-size="19" fill="#1C1420" font-weight="600">Black</text>
+</g>
+<rect x="890" y="116" width="240" height="104" rx="14" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="old a3" x="890" y="116" width="240" height="104" rx="14" fill="none" stroke="#FFC565" stroke-width="4"/>
+<text x="1010" y="160" font-size="20" fill="#F3E4DA" text-anchor="middle" font-weight="600">A request</text>
+<text class="m" x="1010" y="192" font-size="18" fill="#8FD0C8" text-anchor="middle">effect 8</text>
+<rect x="890" y="240" width="240" height="104" rx="14" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="old a4" x="890" y="240" width="240" height="104" rx="14" fill="none" stroke="#FFC565" stroke-width="4"/>
+<text x="1010" y="284" font-size="20" fill="#F3E4DA" text-anchor="middle" font-weight="600">The answer</text>
+<text class="m" x="1010" y="316" font-size="18" fill="#8FD0C8" text-anchor="middle">Event::TeasLoaded</text>
+<rect x="890" y="364" width="240" height="104" rx="14" fill="#2A1F2E" stroke="#4A3842" stroke-width="2"/>
+<rect class="old a5" x="890" y="364" width="240" height="104" rx="14" fill="none" stroke="#FFC565" stroke-width="4"/>
+<text x="1010" y="408" font-size="20" fill="#F3E4DA" text-anchor="middle" font-weight="600">A new view</text>
+<text class="m" x="1010" y="440" font-size="18" fill="#8FD0C8" text-anchor="middle">3 rows</text>
+<path d="M875 168H675M684 161L675 168L684 175" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M675 292H875M866 285L875 292L866 299" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M875 416H675M684 409L675 416L684 423" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M445 250H225M234 243L225 250L234 257" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M225 320H445M436 313L445 320L436 327" fill="none" stroke="#4A3842" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="a6">
+<rect x="696" y="147" width="158" height="42" rx="21" fill="#FFC565"/>
+<text class="m" x="775" y="174" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">8: GET /teas</text>
+</g>
+<g class="a7">
+<rect x="272" y="229" width="127" height="42" rx="21" fill="#FFC565"/>
+<text class="m" x="335" y="256" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">GET /teas</text>
+</g>
+<g class="a8">
+<rect x="272" y="299" width="127" height="42" rx="21" fill="#8FD0C8"/>
+<text class="m" x="335" y="326" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">200, JSON</text>
+</g>
+<g class="a9">
+<rect x="727" y="271" width="96" height="42" rx="21" fill="#8FD0C8"/>
+<text class="m" x="775" y="298" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">8: 200</text>
+</g>
+<g class="a10">
+<rect x="712" y="395" width="127" height="42" rx="21" fill="#EE4B1E"/>
+<text class="m" x="775" y="422" font-size="17" fill="#1C1420" text-anchor="middle" font-weight="600">3 inserts</text>
+</g>
+</svg>

@@ -15,6 +15,7 @@
 <p align="center">
   <a href="#create-an-app">Create an app</a> ·
   <a href="#widgets">Widgets</a> ·
+  <a href="./docs/architecture.md">How it works</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#contributing">Contributing</a>
 </p>
@@ -154,13 +155,14 @@ that we build now.
 
 ## How it works
 
-```text
-view() → tree of nodes → diff → patches → SwiftUI, Compose or HTML
-update() ← events ←───────────────────────┘
-```
+<p align="center">
+  <img src="./docs/images/architecture-tap.svg" width="100%" alt="A tap on a native button goes to Rust as an event. Rust finds the handler, runs update and view, and compares the trees. One patch goes back, and one native text changes.">
+</p>
 
 Your `view` says what a screen means, such as a title or a primary button. Everyrust
 compares it with the last one, and sends only the changes to the renderer of the platform.
+
+[How Everyrust works](./docs/architecture.md) explains the tree, the bridge and the native side.
 
 | Folder                                         | What it is                                                 |
 | ---------------------------------------------- | ---------------------------------------------------------- |
