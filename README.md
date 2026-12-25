@@ -85,22 +85,40 @@ needs JDK 21, the Android SDK and the NDK.
 curl -fsSL https://raw.githubusercontent.com/everyrust/everyrust/main/install.sh | sh
 everyrust new my-app
 cd my-app
-cargo run -p my_app_web
+everyrust run
 ```
 
-Then open `http://localhost:8080`. The README in `my-app` says how to run it on iOS and
-Android. [`install.sh`](./install.sh) works on macOS and Linux, and needs no `sudo`. The app has
+This opens the app on the simulator, emulator or phone that is running, or in your browser.
+`everyrust doctor` says what is missing for a platform. [`install.sh`](./install.sh) works on macOS and Linux, and needs no `sudo`. The app has
 its own copy of Everyrust, and `everyrust update` replaces it with a newer one.
+
+### Run and build
+
+> [!NOTE]
+> `everyrust run` and the other commands here are not in a release yet. Until they are, install them
+> with `cargo install --git https://github.com/everyrust/everyrust everyrust_cli`.
+
+```sh
+everyrust devices              # where the app can run
+everyrust run                  # on the device that is running, or it asks
+everyrust run -d ios           # starts a simulator if none is running. Or: android, web, a name
+everyrust run --wifi           # shows a code to scan with a phone, without a cable
+everyrust run --profile        # as fast as for users
+
+everyrust build web            # a folder for any web server
+everyrust build ipa            # for the App Store
+everyrust build appbundle      # for Google Play
+everyrust build apk --profile --qr   # scan the code to install it on an Android phone
+```
+
+There are also `test`, `analyze`, `format`, `install`, `logs`, `screenshot`, `clean` and more.
+[All commands, signing, and the same commands in Flutter](./everyrust_cli/README.md#run-and-build).
 
 ### Hot reload
 
-Change the code and save: the open page has the new code in a few seconds, with the same screen
-open and the same text in the fields. For iOS and Android, run this in the folder of the app, and
-then start the debug version of the app from Xcode or Android Studio:
-
-```sh
-everyrust dev
-```
+While `everyrust run` is open, change the code and save. The open app has the new code in a few
+seconds, with the same screen open and the same text in the fields. If you start the app from Xcode
+or Android Studio, `everyrust dev` does only this part.
 
 [How it works, and its limits](./everyrust_cli/README.md#hot-reload).
 

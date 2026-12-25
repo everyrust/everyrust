@@ -56,43 +56,36 @@ The app has the icon of Everyrust until you replace these files with your own:
 
 ## Run
 
-**Web**, at `http://localhost:8080`:
-
 ```sh
-cargo run -p {{crate}}_web
+everyrust run               # on the device that is running. If there are more, it asks
+everyrust run -d ios        # or android, web, or a name from `everyrust devices`
+everyrust run --wifi        # shows a code to scan with a phone
 ```
 
-**iOS** needs Xcode and `xcodegen`. Then press Run in Xcode:
+After you change the code and save, the open app has the new code. `everyrust doctor` says what is
+missing on your computer. The web needs only Rust. iOS needs Xcode and `xcodegen`. Android needs
+JDK 21, the Android SDK 36 and NDK 28.2.13676358.
 
-```sh
-cd apple && xcodegen && open {{type}}.xcodeproj
-```
+You can also use the tools of each platform. `everyrust dev` then has the hot reload for iOS and
+Android:
 
-**Android** needs JDK 21, the Android SDK 36 and NDK 28.2.13676358. Start an emulator or
-connect a phone, and then:
-
-```sh
-cd android && ./gradlew :app:installDebug
-```
-
-## Hot reload
-
-On the web, change the code and save, and the open page shows it. For iOS and Android, run this
-here first, and then start the app as above:
-
-```sh
-everyrust dev
-```
+| Platform | Command                                                                       |
+| -------- | ----------------------------------------------------------------------------- |
+| Web      | `cargo run -p {{crate}}_web`                                                  |
+| iOS      | `cd apple && xcodegen && open {{type}}.xcodeproj`, and then Run               |
+| Android  | `cd android && ./gradlew :app:installDebug`, and then open the app            |
 
 ## Debug, profile and production
 
 Each build has the values of one file in the folder [`env`](./env):
 
-| File              | Web                                | Xcode                | Android                  |
-| ----------------- | ---------------------------------- | -------------------- | ------------------------ |
-| `debug.json`      | `cargo run -p {{crate}}_web`       | Run                  | `:app:installDebug`      |
-| `profile.json`    | with `APP_ENV=profile` before it   | Product, Profile     | `:app:installProfile`    |
-| `production.json` | `cargo run -p {{crate}}_web build` | Product, Archive     | `:app:assembleRelease`   |
+| File              | Run                       | Build                             | Xcode            | Gradle                 |
+| ----------------- | ------------------------- | --------------------------------- | ---------------- | ---------------------- |
+| `debug.json`      | `everyrust run`           | `everyrust build apk --debug`     | Run              | `:app:installDebug`    |
+| `profile.json`    | `everyrust run --profile` | `everyrust build apk --profile`   | Product, Profile | `:app:installProfile`  |
+| `production.json` | `everyrust run --release` | `everyrust build apk`             | Product, Archive | `:app:assembleRelease` |
+
+Instead of `apk`, build `appbundle` for Google Play, `ipa` for the App Store, or `web`.
 
 For a new value, add it to `Env` in `src/core/env/mod.rs` and to all three files. They are part
 of the app, and everyone can read them, so don't put secrets there.
@@ -112,15 +105,15 @@ The tests are in [`tests`](./tests), with a file for each feature. They use the 
 outside: they send events, and look at the state and at the work that a feature asks for.
 
 ```sh
-cargo test                  # all
-cargo test --test notes     # one file
+everyrust test                  # all
+everyrust test --test notes     # one file
 ```
 
 ## Good to know
 
 - The app's id is `{{id}}`. Choose your own before you publish the app. It is in
   `apple/project.yml`, `android/app/build.gradle.kts` and `MainActivity.kt`.
-- There is no release signing yet.
+- There is no release signing yet. `everyrust build` says what is missing.
 - What `core/storage.rs` and `core/cache.rs` save is not encrypted. Passwords and tokens belong
   in `core/security`, which uses the Keychain of iOS and the Keystore of Android. A browser has
   no such place, so there it gives an error.

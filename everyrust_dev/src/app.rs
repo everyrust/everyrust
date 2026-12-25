@@ -22,10 +22,15 @@ const LONGEST: u32 = 256 * 1024 * 1024;
 
 /// Each message has its length in front.
 pub fn read(stream: &mut TcpStream) -> io::Result<Vec<u8>> {
+    read_up_to(LONGEST, stream)
+}
+
+/// Fails if the message is longer than `longest`.
+pub fn read_up_to(longest: u32, stream: &mut TcpStream) -> io::Result<Vec<u8>> {
     let mut length = [0; 4];
     stream.read_exact(&mut length)?;
     let length = u32::from_be_bytes(length);
-    if length > LONGEST {
+    if length > longest {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let mut message = vec![0; length as usize];

@@ -39,9 +39,8 @@ depend on plugins, so they can come at any time.
 
 ## Hot reload
 
-Done: [how it works, and its limits](../everyrust_cli/README.md#hot-reload). Missing are an iPhone
-with a cable, which can't reach the computer yet, and a change of a large app, which we have not
-measured.
+Done: [how it works, and its limits](../everyrust_cli/README.md#hot-reload). Not tried yet are a
+real iPhone, and a change of a large app.
 
 ## Camera and photos
 

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in debug builds, for `everyrust run` with a phone in the same Wi-Fi. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- In a process of its own, because it starts that of the app again. -->
+        <activity
+            android:name="com.everyrust.ui.ConnectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:process=":everyrust_connect"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="connect"
+                    android:scheme="everyrust-dev.${applicationId}" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
