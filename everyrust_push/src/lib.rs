@@ -96,7 +96,7 @@ pub enum PushAddress {
         /// The device token, in hexadecimal.
         token: String,
         /// Whether to send to `api.sandbox.push.apple.com`. It is so for an app that Xcode put on
-        /// the device, and not for one from the App Store or TestFlight.
+        /// the device, and not for one from the App Store or `TestFlight`.
         sandbox: bool,
     },
     /// Firebase Cloud Messaging, for Android.
