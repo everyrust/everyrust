@@ -9,6 +9,7 @@ mod theme;
 mod ui;
 
 use everyrust_core::{App, Command, render::render};
+use everyrust_device::{Device, Haptic, ReadDevice};
 use everyrust_photos::{Photo, PickPhotos, TakePhoto};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
@@ -48,6 +49,8 @@ pub struct Model {
     /// The order form, if it is open.
     form: Option<Form>,
     question: Option<Question>,
+    /// `None` if it could not be read.
+    device: Option<Device>,
 }
 
 pub struct Form {
@@ -92,6 +95,7 @@ pub const ORDERS: usize = 2;
 #[derive(Clone, Debug)]
 pub enum Event {
     Started,
+    DeviceRead(Result<Device, PluginError>),
     WidthChanged(Width),
     PhaseChanged(Phase),
     LinkOpened(Link),
@@ -158,12 +162,19 @@ impl App for TeaShop {
 
     fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
         match event {
-            Event::Started => return Storage::get(STORAGE_KEY).then_send(Event::Loaded),
+            Event::Started => {
+                return Storage::get(STORAGE_KEY)
+                    .then_send(Event::Loaded)
+                    .and(ReadDevice {}.request().then_send(Event::DeviceRead));
+            }
+            Event::DeviceRead(device) => model.device = device.ok(),
             Event::WidthChanged(width) => model.width = width,
             Event::PhaseChanged(Phase::Background) => return Command::done(),
-            // It can be another day now.
+            // It can be another day now, or another language.
             Event::PhaseChanged(Phase::Foreground) => {
-                return Clock::now().then_send(Event::ClockRead);
+                return Clock::now()
+                    .then_send(Event::ClockRead)
+                    .and(ReadDevice {}.request().then_send(Event::DeviceRead));
             }
             Event::LinkOpened(link) => return open(model, &link),
             Event::Loaded(result) => match load(result) {
@@ -392,7 +403,7 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
     let is_ready = saved.customer.problems() == Problems::default() && !saved.cart.is_empty();
     let (true, Some(delivery)) = (is_ready, form.delivery) else {
         form.is_checked = true;
-        return render();
+        return render().and(Haptic::Error.play());
     };
     let gift = form.is_gift.then(|| form.message.trim().to_owned());
     let is_kept = form.is_kept;
@@ -405,7 +416,7 @@ fn send(model: &mut Model) -> Command<UiEffect, Event> {
         }
     });
     model.question = Some(Question::Ordered(number));
-    command
+    command.and(Haptic::Success.play())
 }
 
 #[cfg(test)]
@@ -424,6 +435,12 @@ mod tests {
 
     fn add(id: &str) -> Event {
         Event::TeaAdded(id.into())
+    }
+
+    fn haptic(event: Event, model: &mut Model) -> Option<Haptic> {
+        let mut command = TeaShop.update(event, model);
+        let request = command.effects().find_map(UiEffect::into_plugin)?;
+        request.operation.read()
     }
 
     #[test]
@@ -551,6 +568,7 @@ mod tests {
             Event::OrderSent,
         ]);
         assert!(model.form.as_ref().is_some_and(|form| form.is_checked));
+        assert_eq!(haptic(Event::OrderSent, &mut model), Some(Haptic::Error));
         let saved = model.saved.as_ref().unwrap();
         assert!(saved.orders.is_empty());
         let problems = saved.customer.problems();
@@ -571,9 +589,8 @@ mod tests {
         // The day is still missing.
         assert!(model.form.is_some());
         let day = Date::new(2026, 12, 28).unwrap();
-        for event in [Event::DeliveryChosen(day), Event::OrderSent] {
-            let _ = TeaShop.update(event, &mut model);
-        }
+        let _ = TeaShop.update(Event::DeliveryChosen(day), &mut model);
+        assert_eq!(haptic(Event::OrderSent, &mut model), Some(Haptic::Success));
 
         assert!(model.form.is_none());
         assert!(matches!(model.question, Some(Question::Ordered(1))));

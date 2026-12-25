@@ -28,9 +28,9 @@ browsers have no control, so we look at the options first.
    Android, which need a website and a signed app.
 3. **Photo picker and camera (done):** [`everyrust_photos`](../everyrust_photos). The camera brought
    the first permission.
-4. **The other must-haves,** in this order: device information (version, language),
-   haptics, files, notifications (first of the app itself, then push), sign-in with Apple, Google
-   and passkeys, and face or fingerprint.
+4. **The other must-haves,** in this order: device information and haptics (done,
+   [`everyrust_device`](../everyrust_device)), files, notifications (first of the app itself, then
+   push), sign-in with Apple, Google and passkeys, and face or fingerprint.
 
 Everything under [Later](#later), and location with maps, comes after these. Animations don't
 depend on plugins, so they can come at any time.
@@ -81,6 +81,8 @@ privacy forms short.
 | Online or not | NWPathMonitor | ConnectivityManager | `navigator.onLine` |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Take a photo (plugin) | UIImagePickerController | Camera app | File field |
+| Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
+| Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 
 ### Must have
@@ -90,8 +92,6 @@ privacy forms short.
 | Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Pick and save files | fileImporter, fileExporter | Storage Access Framework | File field, download | Built in |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
-| Version, language | Bundle, Locale | PackageManager, Locale | `navigator` | Plugin |
-| Haptics | sensoryFeedback | HapticFeedback | None on an iPhone | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
