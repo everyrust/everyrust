@@ -1,14 +1,15 @@
 # React Native, Flutter and Everyrust
 
-Written on 24 December 2026, about React Native 0.89, Flutter 3.50 and the `main` branch of
+Written on 24 and 25 December 2026, about React Native 0.89, Flutter 3.50 and the `main` branch of
 Everyrust. We make Everyrust, so check what matters to you.
 
 **In short:**
 
 - For an app that you have to ship now, use **React Native** or **Flutter**. Everyrust is a
   prototype.
-- On scrolling, all three are equally fast on the phone that we measured. Speed is no reason to
-  choose Everyrust.
+- On scrolling, all three are equally fast on the phone that we measured.
+- [Heavy work in your own code](#heavy-work-in-your-own-code), such as sorting a long list, was 1.1
+  to 5 times faster in Rust than in Dart. With a few hundred rows, nobody notices that.
 - The reason to choose Everyrust is that you write everything in Rust, and people get the
   platform's own interface.
 
@@ -66,8 +67,33 @@ What this means:
 The Everyrust app is `notes-native`, which has more screens than the other two. In a browser, its
 WebAssembly file is 607 KB, or 234 KB compressed.
 
-**Not measured:** starting the app, heavy work in the app's own code, animations next to each
-other, battery, iPhone, and other phones. One phone and small apps don't stand for all.
+**Not measured:** starting the app, the time from a tap to the new screen, heavy work in
+JavaScript, animations next to each other, battery, iPhone, and other phones. One phone and small
+apps don't stand for all.
+
+### Heavy work in your own code
+
+We did five jobs in Dart and in Rust, on the same phone, on 25 December 2026. One release app ran
+both, on the same thread and with the same data ([the code](./benchmarks/heavy-work)):
+
+| Job | Dart 3.13 | Rust 1.100 | Rust is faster by |
+| --- | --- | --- | --- |
+| Read JSON with 100,000 sales, 8 MB | 126 to 161 ms | 29 ms | 4.4 to 5.5 times |
+| Sort 500,000 sales by name and price | 1,111 to 1,155 ms | 253 to 261 ms | 4.3 to 4.6 times |
+| Total 500,000 sales for each product, with tax | 24 to 25 ms | 11 to 12 ms | 2.1 to 2.2 times |
+| Calculate with decimal numbers only | 42 ms | 31 ms | 1.3 times |
+| Find a word in 500,000 names | 42 ms | 36 to 37 ms | 1.1 times |
+
+Each time is the middle one of 11 rounds, and the range is from three runs of the app.
+
+What this means:
+
+- It matters for long lists and large answers from a server. Sorting takes a second in Dart, and a
+  quarter of that in Rust.
+- With a few hundred rows, both are too fast to notice a difference.
+- **It compares the languages, and not whole apps.** Everyrust also describes the screen again
+  after each event and sends the changes to the platform, which is not in these numbers.
+- Flutter can do such work in another isolate, so that the screen stays smooth meanwhile.
 
 ## Which one to choose
 
@@ -75,8 +101,8 @@ other, battery, iPhone, and other phones. One phone and small apps don't stand f
   native look.
 - **Flutter:** you want the same design everywhere, a lot of your own drawing and animation, or
   desktop apps too.
-- **Everyrust:** you want to write everything in Rust, you like the platform's own look, and you
-  can live with a prototype that changes.
+- **Everyrust:** you want to write everything in Rust, your app works with a lot of data, you like
+  the platform's own look, and you can live with a prototype that changes.
 - **None of them:** a public website, or an app for one platform only. Use a web framework, or
   SwiftUI or Compose themselves.
 
