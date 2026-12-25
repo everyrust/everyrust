@@ -369,6 +369,26 @@ impl Saved {
         &self.orders[0]
     }
 
+    /// The orders as a file, which [`add_copy`](Self::add_copy) reads.
+    pub fn copy(&self) -> Vec<u8> {
+        serde_json::to_vec_pretty(&self.orders).expect("it has only types that JSON supports")
+    }
+
+    /// Adds the orders of a file, but none with a number that is there already. Says how many it
+    /// added, or `None` if this is not a file with orders.
+    pub fn add_copy(&mut self, file: &[u8]) -> Option<usize> {
+        let orders: Vec<Order> = serde_json::from_slice(file).ok()?;
+        let before = self.orders.len();
+        for order in orders {
+            if self.orders.iter().all(|old| old.number != order.number) {
+                self.orders.push(order);
+            }
+        }
+        self.orders
+            .sort_by_key(|order| std::cmp::Reverse(order.number));
+        Some(self.orders.len() - before)
+    }
+
     /// Puts the teas of an order in the cart, and says whether the shop still sells any.
     pub fn repeat(&mut self, number: u32) -> bool {
         let Some(order) = self.orders.iter().find(|order| order.number == number) else {

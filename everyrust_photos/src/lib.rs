@@ -29,13 +29,12 @@ mod web;
 
 use std::future::Future;
 
-use base64::{Engine, prelude::BASE64_STANDARD};
 use everyrust_core::{Request, command::RequestBuilder};
 use everyrust_ui::{
     Image,
-    plugin::{self, Call, PluginError, PluginOperation},
+    plugin::{self, Bytes, Call, PluginError, PluginOperation},
 };
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+use serde::{Deserialize, Serialize};
 
 /// Opens the photo picker of the platform:
 /// `PickPhotos::one().request().then_send(Event::Picked)`.
@@ -209,7 +208,7 @@ impl Photo {
         Event: Send + 'static,
     {
         let url = self.url.clone();
-        plugin::request(ReadPhoto { url }).map(|file| file.map(|File(bytes)| bytes))
+        plugin::request(ReadPhoto { url }).map(|file| file.map(|Bytes(bytes)| bytes))
     }
 }
 
@@ -221,31 +220,11 @@ pub struct ReadPhoto {
 
 impl Call for ReadPhoto {
     const NAME: &'static str = "everyrust_photos.read";
-    type Output = File;
+    type Output = Bytes;
 
     #[cfg(target_arch = "wasm32")]
-    fn run(self) -> impl Future<Output = Result<File, PluginError>> {
+    fn run(self) -> impl Future<Output = Result<Bytes, PluginError>> {
         web::read(self)
-    }
-}
-
-/// The bytes of a file, which are base64 in JSON.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct File(pub Vec<u8>);
-
-impl Serialize for File {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&BASE64_STANDARD.encode(&self.0))
-    }
-}
-
-impl<'de> Deserialize<'de> for File {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        BASE64_STANDARD
-            .decode(text)
-            .map(Self)
-            .map_err(D::Error::custom)
     }
 }
 
@@ -262,10 +241,5 @@ mod tests {
         let photo: Photo =
             serde_json::from_str(r#"{"url":"file:///a.jpg","width":4,"height":3}"#).unwrap();
         assert_eq!(photo, Photo::new("file:///a.jpg", 4, 3));
-        let file: File = serde_json::from_str(r#""/9j/""#).unwrap();
-        assert_eq!(file, File(vec![0xFF, 0xD8, 0xFF]));
-        assert_eq!(serde_json::to_string(&file).unwrap(), r#""/9j/""#);
-        // Swift can write a slash like this.
-        assert_eq!(serde_json::from_str::<File>(r#""\/9j\/""#).unwrap(), file);
     }
 }

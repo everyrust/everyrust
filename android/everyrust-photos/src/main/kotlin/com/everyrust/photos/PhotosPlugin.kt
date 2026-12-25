@@ -1,15 +1,11 @@
 package com.everyrust.photos
 
 import android.Manifest
-import android.app.Activity
-import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
@@ -21,7 +17,7 @@ import com.everyrust.ui.Plugin
 import com.everyrust.ui.PluginDenied
 import com.everyrust.ui.PluginRegistry
 import com.everyrust.ui.PluginUnavailable
-import kotlinx.coroutines.CompletableDeferred
+import com.everyrust.ui.askActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -35,7 +31,7 @@ class PhotosPlugin : Plugin {
     override fun register(registry: PluginRegistry) {
         registry.call("everyrust_photos.pick") { context, wanted: PickPhotos ->
             val request = PickVisualMediaRequest(PickVisualMedia.ImageOnly)
-            val picked = context.ask(Pick(wanted.max), request).take(wanted.max)
+            val picked = context.askActivity(Pick(wanted.max), request).take(wanted.max)
             // One after the other, because a photo needs a lot of memory.
             withContext(Dispatchers.IO) { picked.map { copyPhoto(context, it, wanted.side) } }
         }
@@ -48,20 +44,17 @@ class PhotosPlugin : Plugin {
     }
 }
 
-private const val KEY = "everyrust_photos"
-private var isOpen = false
-
 /** The camera app takes the photo, and writes it in a file of this app. */
 private suspend fun Context.take(side: Int): Photo? {
     // The camera app needs no permission. But if the app asks for one, because something else in it
     // uses the camera, then Android wants it here too.
-    if (asksForCamera() && !ask(RequestPermission(), Manifest.permission.CAMERA)) {
+    if (asksForCamera() && !askActivity(RequestPermission(), Manifest.permission.CAMERA)) {
         throw PluginDenied()
     }
     val file = withContext(Dispatchers.IO) { newFile(this@take) }
     try {
         val uri = FileProvider.getUriForFile(this, "$packageName.everyrust_photos", file)
-        if (!ask(TakePicture(), uri)) return null
+        if (!askActivity(TakePicture(), uri)) return null
         return withContext(Dispatchers.IO) { copyPhoto(this@take, uri, side) }
     } catch (_: ActivityNotFoundException) {
         throw PluginUnavailable()
@@ -79,37 +72,6 @@ private fun Context.asksForCamera(): Boolean {
 /** Gives the camera app one file at a time. The name is its own, so that no other library has it. */
 class CameraFileProvider : FileProvider()
 
-/** Opens something above the app, and waits until the user is done. */
-private suspend fun <Input, Output> Context.ask(
-    contract: ActivityResultContract<Input, Output>,
-    input: Input,
-): Output {
-    val activity = this as? ComponentActivity ?: throw PluginUnavailable()
-    check(!isOpen) { "the photo picker or the camera is open already" }
-    val answer = CompletableDeferred<Output>()
-    val launcher = activity.activityResultRegistry.register(KEY, contract, answer::complete)
-    // Android can create the activity again while the picker is open, for example if the user
-    // turns the phone. The new one gets the result, when it asks for the same key.
-    val again =
-        object : OnActivityCreated {
-            override fun onActivityCreated(activity: Activity, state: Bundle?) {
-                (activity as? ComponentActivity)
-                    ?.activityResultRegistry
-                    ?.register(KEY, contract, answer::complete)
-            }
-        }
-    activity.application.registerActivityLifecycleCallbacks(again)
-    isOpen = true
-    try {
-        launcher.launch(input)
-        return answer.await()
-    } finally {
-        isOpen = false
-        activity.application.unregisterActivityLifecycleCallbacks(again)
-        launcher.unregister()
-    }
-}
-
 /** One or several photos. Android has a contract for each of them. */
 private class Pick(max: Int) : ActivityResultContract<PickVisualMediaRequest, List<Uri>>() {
     private val one = PickVisualMedia()
@@ -121,20 +83,6 @@ private class Pick(max: Int) : ActivityResultContract<PickVisualMediaRequest, Li
     override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> =
         several?.parseResult(resultCode, intent)
             ?: listOfNotNull(one.parseResult(resultCode, intent))
-}
-
-private interface OnActivityCreated : Application.ActivityLifecycleCallbacks {
-    override fun onActivityStarted(activity: Activity) {}
-
-    override fun onActivityResumed(activity: Activity) {}
-
-    override fun onActivityPaused(activity: Activity) {}
-
-    override fun onActivityStopped(activity: Activity) {}
-
-    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
-
-    override fun onActivityDestroyed(activity: Activity) {}
 }
 
 // The same fields as in Rust.

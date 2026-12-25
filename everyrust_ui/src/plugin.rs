@@ -35,8 +35,12 @@
 use std::fmt;
 use std::future::Future;
 
+use base64::{Engine, prelude::BASE64_STANDARD};
 use everyrust_core::{Command, Request, capability::Operation, command::RequestBuilder};
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{
+    Deserialize, Deserializer, Serialize, Serializer,
+    de::{DeserializeOwned, Error as _},
+};
 use thiserror::Error;
 
 use crate::node::{Handler, Node, Widget};
@@ -140,6 +144,31 @@ impl fmt::Debug for PluginOperation {
 
 impl Operation for PluginOperation {
     type Output = Result<String, PluginError>;
+}
+
+/// The bytes of a file, for the fields and the answer of a [`Call`]. They are base64 in JSON,
+/// which is what `Data` is in Swift. In Kotlin, use a `String` and `android.util.Base64`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Bytes(pub Vec<u8>);
+
+impl fmt::Debug for Bytes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Bytes({})", self.0.len())
+    }
+}
+
+impl Serialize for Bytes {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&BASE64_STANDARD.encode(&self.0))
+    }
+}
+
+impl<'de> Deserialize<'de> for Bytes {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        let bytes = BASE64_STANDARD.decode(text);
+        bytes.map(Self).map_err(D::Error::custom)
+    }
 }
 
 fn to_json(value: &impl Serialize) -> String {
@@ -268,5 +297,19 @@ mod web {
         if let Ok(event) = CustomEvent::new_with_event_init_dict(PLUGIN_EVENT, &options) {
             let _ = element.dispatch_event(&event);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Bytes;
+
+    #[test]
+    fn bytes_are_base64() {
+        let bytes: Bytes = serde_json::from_str(r#""/9j/""#).unwrap();
+        assert_eq!(bytes, Bytes(vec![0xFF, 0xD8, 0xFF]));
+        assert_eq!(serde_json::to_string(&bytes).unwrap(), r#""/9j/""#);
+        // Swift can write a slash like this.
+        assert_eq!(serde_json::from_str::<Bytes>(r#""\/9j\/""#).unwrap(), bytes);
     }
 }
