@@ -3,18 +3,43 @@
 Creates an app that runs on iOS, Android and the web, and reloads its code while you work:
 
 ```sh
-cargo install --path everyrust_cli
+curl -fsSL https://raw.githubusercontent.com/everyrust/everyrust/main/install.sh | sh
 everyrust new my-app --id bt.example.myapp
 ```
 
-You can also run it without installing it: `cargo run -p everyrust_cli -- new ../my-app`.
+The command goes into the `bin` folder of Cargo, or into `~/.local/bin` if there is none. The
+comment in [`install.sh`](../install.sh) says how to choose another folder or version. To get a
+newer version, run the same line again.
 
 The app has two features, notes and settings with a language, and tests for both. Its
 [README](./template/README.md) explains the folders. The files for each
 platform come from [`examples/notes-native`](../examples/notes-native), and the rest from
 [`template`](./template).
 
-An app uses the copy of Everyrust that this command was built from, through a relative path.
+## The copy of Everyrust in an app
+
+The command has the crates and the Swift and Kotlin code of Everyrust in it, and writes them to the
+folder `.everyrust` of a new app. Commit that folder: everyone who works on the app then has the
+same version. Don't change it, because this replaces it with the version of the command:
+
+```sh
+everyrust update
+```
+
+[The changelog](../CHANGELOG.md) says what is different, and what an app has to change.
+
+For work on Everyrust itself, let an app use your clone, through a relative path:
+
+```sh
+cargo run -p everyrust_cli -- new ../my-app --path .
+```
+
+## Release a version
+
+1. In a pull request, set `version` in `everyrust_cli/Cargo.toml`, give the changes in
+   `CHANGELOG.md` that version, and write `RELEASE_NOTES.md`. The workflow `release` builds the
+   command for each system and tries it.
+2. After the merge, push a tag such as `v0.0.1`. The same workflow then makes the release.
 
 ## Hot reload
 

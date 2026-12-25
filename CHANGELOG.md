@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.0.1 - 2026-12-25
+
+The first release. [RELEASE_NOTES.md](./RELEASE_NOTES.md) has the short version.
+
+- Added `install.sh`, which installs the command `everyrust` on macOS and Linux without a clone of
+  this repository.
+- `everyrust new` puts a copy of Everyrust into the folder `.everyrust` of the app. With `--path`,
+  an app uses a clone, as before. The new `everyrust update` replaces the copy with the version of
+  the command.
 - Added `everyrust_ui`, a UI tree in Rust with diffing, and the Swift package
   `EveryrustUI`, which draws it with SwiftUI.
 - Added the Android library `everyrust-ui`, which draws the same tree with Jetpack

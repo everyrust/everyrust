@@ -73,6 +73,53 @@ fn new(folder: &Path) -> Output {
         .unwrap()
 }
 
+fn update_replaces_the_copy(app: &Path) {
+    let everyrust = app.join(".everyrust");
+    fs::write(everyrust.join("VERSION"), "0.0.0\n").unwrap();
+    fs::write(everyrust.join("old.rs"), "").unwrap();
+    let output = run("update", app);
+    assert!(output.status.success(), "{output:?}");
+    let version = env!("CARGO_PKG_VERSION");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains(&format!("was 0.0.0, and is now {version}")));
+    let now = fs::read_to_string(everyrust.join("VERSION")).unwrap();
+    assert_eq!(now.trim(), version);
+    assert!(!everyrust.join("old.rs").exists());
+    assert!(everyrust.join("everyrust_ui/src/lib.rs").exists());
+    assert!(!app.join(".everyrust-old").exists());
+    // Not in a folder without an app.
+    assert!(!run("update", &app.join("src")).status.success());
+}
+
+fn run(command: &str, here: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_everyrust"))
+        .arg(command)
+        .current_dir(here)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn an_app_can_use_a_clone_of_everyrust() {
+    let temporary = tempfile::tempdir().unwrap();
+    let new = |app: &str, path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_everyrust"))
+            .args(["new", app, "--path"])
+            .arg(path)
+            .current_dir(temporary.path())
+            .output()
+            .unwrap()
+    };
+    let clone = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let output = new("my-app", clone);
+    assert!(output.status.success(), "{output:?}");
+    let app = temporary.path().join("my-app");
+    assert!(!app.join(".everyrust").exists());
+    let manifest = fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("/everyrust_ui\" }"), "{manifest}");
+    assert!(!new("other", temporary.path()).status.success());
+}
+
 #[test]
 fn a_new_app_passes_its_tests_and_is_not_overwritten() {
     let temporary = tempfile::tempdir().unwrap();
@@ -103,6 +150,17 @@ fn a_new_app_passes_its_tests_and_is_not_overwritten() {
     assert!(output.status.success(), "{output:?}");
     // Sixteen of the app, and two of the widgets.
     assert_eq!(text.matches("... ok").count(), 18, "{output:?}");
+
+    // The copy of Everyrust is a part of the app, so Git must not leave out a file of it.
+    let git = |arguments: &[&str]| {
+        let mut git = Command::new("git");
+        let output = git.args(arguments).current_dir(&app).output().unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    git(&["init"]);
+    let ignored = git(&["status", "--short", "--ignored", ".everyrust"]);
+    assert!(!ignored.contains("!!"), "{ignored}");
+    update_replaces_the_copy(&app);
 
     let widget = ui.join("bento.rs");
     for file in [&code, &widget] {
