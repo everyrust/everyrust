@@ -797,6 +797,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_notifications"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "everyrust_photos"
 version = "0.1.0"
 dependencies = [

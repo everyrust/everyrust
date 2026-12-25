@@ -69,6 +69,7 @@ public final class Engine {
         self.transport = transport
         self.effects = effects
         receive(transport.start())
+        self.plugins.onOpen = { [weak self] in self?.open($0) }
         transport.onReload { [weak self] reply in
             self?.failure = nil
             self?.receive(reply)

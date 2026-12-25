@@ -1,17 +1,21 @@
 import EveryrustDevice
 import EveryrustFiles
 import EveryrustHost
+import EveryrustNotifications
 import EveryrustPhotos
 import EveryrustShare
+import EveryrustUI
 import SwiftUI
 
 @main
 struct AppMain: App {
+    private let plugins: [any Plugin] = [
+        SharePlugin(), PhotosPlugin(), DevicePlugin(), FilesPlugin(), NotificationsPlugin(),
+    ]
+
     var body: some Scene {
         WindowGroup {
-            EveryrustApp(plugins: [
-                SharePlugin(), PhotosPlugin(), DevicePlugin(), FilesPlugin(),
-            ])
+            EveryrustApp(plugins: plugins)
         }
     }
 }

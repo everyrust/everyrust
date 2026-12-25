@@ -30,6 +30,11 @@
 - Added plugins to `everyrust_ui`: a library can add native work and native views in Swift and
   Kotlin, and an app lists them in `EveryrustApp(plugins:)`. `UiEffect` has the new variant
   `Plugin`. The first one is `everyrust_share`, to share, copy, paste and open links.
+- Added the plugin `everyrust_notifications`, for reminders that the app plans. The platform shows
+  them also when the app is closed, and a tap can open a link of the app. In Swift, a plugin can
+  give the app such a link with `PluginRegistry.open`.
+- Fixed links on Android after the system ended the app: the app opened the link from before, and
+  not the new one.
 - Added the plugin `everyrust_files`, to open and save files with the screens of each platform. It
   needs no permission. For plugins of your own, there are `plugin::Bytes` in Rust and `askActivity`
   in Kotlin.

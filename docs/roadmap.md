@@ -30,7 +30,8 @@ browsers have no control, so we look at the options first.
    the first permission.
 4. **The other must-haves,** in this order: device information and haptics (done,
    [`everyrust_device`](../everyrust_device)), files (done,
-   [`everyrust_files`](../everyrust_files)), notifications (first of the app itself, then push),
+   [`everyrust_files`](../everyrust_files)), notifications (those of the app
+   itself are done, [`everyrust_notifications`](../everyrust_notifications), then push),
    sign-in with Apple, Google and passkeys, and face or fingerprint.
 
 Everything under [Later](#later), and location with maps, comes after these. Animations don't
@@ -82,6 +83,7 @@ privacy forms short.
 | Online or not | NWPathMonitor | ConnectivityManager | `navigator.onLine` |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Take a photo (plugin) | UIImagePickerController | Camera app | File field |
+| Reminders that the app plans (plugin) | UserNotifications | AlarmManager, NotificationManager | None |
 | Open and save files (plugin) | UIDocumentPickerViewController | Storage Access Framework | File field, download |
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
@@ -96,7 +98,6 @@ privacy forms short.
 | Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
-| Notifications of the app itself | UserNotifications | NotificationManager | Notifications API | Add-on |
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
 | Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |
 | Web page in the app, sign in with a browser | WKWebView, ASWebAuthenticationSession | WebView, Custom Tabs | `<iframe>`, redirect | Add-on |

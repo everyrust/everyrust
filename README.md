@@ -171,6 +171,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_photos`](./everyrust_photos)       | Pick and take photos (a plugin)                            |
 | [`everyrust_device`](./everyrust_device)       | Version, device, languages and haptics (a plugin)          |
 | [`everyrust_files`](./everyrust_files)         | Open and save files (a plugin)                             |
+| [`everyrust_notifications`](./everyrust_notifications) | Reminders that the app plans (a plugin)            |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |

@@ -29,6 +29,8 @@ public final class PluginRegistry {
     private var calls: [String: Call] = [:]
     private var views: [String: MakeView] = [:]
     private let log = Logger(subsystem: "everyrust", category: "plugin")
+    /// The engine hears of the links here.
+    var onOpen: (URL) -> Void = { _ in }
 
     init(_ plugins: [any Plugin]) {
         for plugin in plugins { plugin.register(in: self) }
@@ -70,6 +72,10 @@ public final class PluginRegistry {
                 })
         }
     }
+
+    /// Gives the app a link, as if the user opened it. This is for something of the plugin that the
+    /// user tapped outside the app, such as a notification.
+    public func open(_ link: URL) { onOpen(link) }
 
     func run(_ name: String, _ input: String) async -> EffectResult {
         guard let call = calls[name] else {

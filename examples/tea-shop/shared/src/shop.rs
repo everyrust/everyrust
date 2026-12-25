@@ -2,7 +2,7 @@
 
 use std::ops::RangeInclusive;
 
-use everyrust_ui::{Date, ImageSource};
+use everyrust_ui::{Date, ImageSource, Time};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -333,6 +333,9 @@ pub struct Order {
     #[serde(default)]
     pub delivery: Option<Date>,
 }
+
+/// When to remind of a delivery.
+pub const MORNING: Time = Time::new(9, 0).unwrap();
 
 /// The days on which an order from today can arrive.
 pub fn delivery_days(today: Date) -> RangeInclusive<Date> {

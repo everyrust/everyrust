@@ -50,7 +50,7 @@ suspend fun <Input, Output> Context.askActivity(
     }
 }
 
-private interface OnActivityCreated : Application.ActivityLifecycleCallbacks {
+internal interface OnActivityCreated : Application.ActivityLifecycleCallbacks {
     override fun onActivityStarted(activity: Activity) {}
 
     override fun onActivityResumed(activity: Activity) {}

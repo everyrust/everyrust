@@ -173,7 +173,7 @@ private fun LinkEffect(engine: Engine) {
         fun open(intent: Intent) {
             val url = intent.dataString
             if (intent.action != Intent.ACTION_VIEW || url == null) return
-            // Android gives the first intent again to an activity that it creates again.
+            // So that it is not opened again. `LatestIntent` has the rest of this.
             intent.data = null
             // The user came back with the list of recent apps, and not with the link.
             val isOld = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
