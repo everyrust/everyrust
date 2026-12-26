@@ -281,10 +281,10 @@ fn web(app: &App, options: &Run) -> Result<()> {
     command
         .args(["run", "--quiet", "--package", &app.web_package()?])
         .current_dir(&app.folder)
-        .env("EVERYRUST_PORT", port.to_string())
-        .env("APP_ENV", options.mode.app_env());
+        .env("APP_ENV", options.mode.app_env())
+        .args(["--", "--port", &port.to_string()]);
     if options.mode != Mode::Debug {
-        command.args(["--", "serve"]);
+        command.arg("serve");
     }
     println!("Building for the web ({})", options.mode.gradle());
     tools::show(&mut command)

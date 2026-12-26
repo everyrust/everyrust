@@ -13,8 +13,12 @@
   `examples/notes-native`.
 - Hot reload works on an iPhone, through the Wi-Fi.
 - Hot reload does nothing if a file changes that is not a part of the app.
-- `everyrust_web` serves what users get with the argument `serve`, and uses the port in
-  `EVERYRUST_PORT`.
+- `everyrust_web` serves what users get with the argument `serve`.
+- The web server for development takes the argument `--port`, such as
+  `cargo run -p my_app_web -- --port 8081`, so that two apps can run at the same time, and
+  `everyrust run --port 8081` uses it. It still uses port 8080 without it. If the port is taken, it
+  says so before the build, and how to choose another. An argument that it doesn't know is now an
+  error.
 
 ## 0.0.1 - 2026-12-25
 

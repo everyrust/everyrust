@@ -60,6 +60,7 @@ The app has the icon of Everyrust until you replace these files with your own:
 everyrust run               # on the device that is running. If there are more, it asks
 everyrust run -d ios        # or android, web, or a name from `everyrust devices`
 everyrust run --wifi        # shows a code to scan with a phone
+everyrust run --port 8081   # in the browser, if another app uses port 8080
 ```
 
 After you change the code and save, the open app has the new code. `everyrust doctor` says what is
