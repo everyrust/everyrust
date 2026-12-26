@@ -2,7 +2,7 @@
 
 use std::{
     io::{self, IsTerminal},
-    net::{Ipv4Addr, TcpListener, TcpStream},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener, TcpStream},
     path::Path,
     process::Command,
     thread,
@@ -29,13 +29,21 @@ pub fn run(here: &Path, options: &Run) -> Result<()> {
     if options.wifi {
         return wifi(app, options);
     }
-    let device = device::choose(options.device.as_deref())?;
-    ensure!(
-        options.port.is_none() || device.kind == Kind::Web,
-        "--port is only for the web"
-    );
+    // A port is only for the web, so it chooses the browser, and nothing starts before.
+    let wanted = match (options.device.as_deref(), options.port) {
+        (None, Some(_)) => Some("web"),
+        (wanted, _) => wanted,
+    };
+    if options.port.is_some() {
+        ensure!(device::is_web(wanted), "--port is only for the web");
+    }
+    let device = device::choose(wanted)?;
     println!("Running on {}", device.name);
     if device.kind == Kind::Web {
+        ensure!(
+            options.hot_reload || options.mode != Mode::Debug,
+            "on the web, a debug build always has hot reload. Without it, use --profile"
+        );
         return web(&app, options);
     }
     if options.hot_reload {
@@ -140,6 +148,13 @@ const NOT_OPENED: &str = "could not open the app. Is the phone unlocked? The fir
 /// How to sign an app for Android.
 pub const SIGNING: &str = "https://developer.android.com/studio/publish/app-signing";
 
+/// Whether the app gets its code from this computer while it runs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reload {
+    Yes,
+    No,
+}
+
 impl Installed {
     /// Opens it from the start, and returns.
     /// An iPhone connects to `network`.
@@ -150,7 +165,7 @@ impl Installed {
                 let launch = ["simctl", "launch", "--terminate-running-process"];
                 tools::text(xcrun(launch).args([&device.id, &self.id]))?;
             }
-            Kind::Emulator | Kind::AndroidPhone => self.open_android(&device.id)?,
+            Kind::Emulator | Kind::AndroidPhone => self.open_android(&device.id, Reload::Yes)?,
             Kind::Iphone => {
                 let launch = ["devicectl", "device", "process", "launch"];
                 let mut launch = xcrun(launch);
@@ -166,9 +181,11 @@ impl Installed {
         Ok(())
     }
 
-    fn open_android(&self, device: &str) -> Result<()> {
-        // The app connects when it starts, so this has to be there before.
-        everyrust_dev::connect(device)?;
+    fn open_android(&self, device: &str, reload: Reload) -> Result<()> {
+        if reload == Reload::Yes {
+            // The app connects when it starts, so this has to be there before.
+            everyrust_dev::connect(device)?;
+        }
         let shell = |arguments: &[&str]| tools::text(adb(device)?.arg("shell").args(arguments));
         shell(&["am", "force-stop", &self.id])?;
         let activity = shell(&["cmd", "package", "resolve-activity", "--brief", &self.id])?;
@@ -200,7 +217,7 @@ impl Installed {
                 tools::show(launch.args([&device.id, &self.id])).context(NOT_OPENED)
             }
             _ => {
-                self.open_android(&device.id)?;
+                self.open_android(&device.id, Reload::No)?;
                 self.android_log(app, &device.id)
             }
         }
@@ -241,10 +258,17 @@ fn wifi(app: App, options: &Run) -> Result<()> {
 
 fn web(app: &App, options: &Run) -> Result<()> {
     let port = options.port.unwrap_or(WEB_PORT);
-    // Otherwise the browser would open what is there now.
-    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).with_context(|| {
-        format!("another program uses port {port}. Stop it, or choose another one with --port")
-    })?;
+    // Otherwise the browser would open what is there now. The server can listen on a port that a
+    // program already uses for all addresses or for IPv6, so this also asks who answers.
+    let ips: [IpAddr; 2] = [Ipv4Addr::LOCALHOST.into(), Ipv6Addr::LOCALHOST.into()];
+    let answers = ips.into_iter().any(|ip| {
+        let address = (ip, port).into();
+        TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_ok()
+    });
+    ensure!(
+        !answers && TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok(),
+        "another program uses port {port}. Stop it, or choose another one with --port"
+    );
     if io::stdout().is_terminal() {
         thread::spawn(move || {
             while TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_err() {

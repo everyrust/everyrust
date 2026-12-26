@@ -57,7 +57,9 @@ pub fn upgrade(version: Option<&str>) -> Result<()> {
     command
         .args(["-c", INSTALL])
         .env("EVERYRUST_INSTALL_DIR", folder)
-        .env_remove("EVERYRUST_VERSION");
+        // `EVERYRUST_URL` would win over the version.
+        .env_remove("EVERYRUST_VERSION")
+        .env_remove("EVERYRUST_URL");
     if let Some(version) = version {
         command.env("EVERYRUST_VERSION", tag(version)?);
     }

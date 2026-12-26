@@ -299,7 +299,7 @@ fn table<'a>(devices: impl Iterator<Item = &'a Device>) -> String {
             } else {
                 "stopped"
             };
-            [&device.name, device.kind.label(), state, &device.id].map(|text| text)
+            [&device.name, device.kind.label(), state, &device.id]
         })
         .collect();
     let width = |column: usize| {
@@ -399,6 +399,11 @@ fn ask<'a>(devices: &[&'a Device]) -> Result<&'a Device> {
     }
 }
 
+/// Whether `wanted`, as for `-d`, is the browser.
+pub fn is_web(wanted: Option<&str>) -> bool {
+    wanted.is_some_and(|wanted| matches!(&*wanted.to_lowercase(), "web" | "browser" | "chrome"))
+}
+
 /// `wanted` is a platform, an id, or a name or its beginning.
 fn matching<'a>(devices: &'a [Device], wanted: &str) -> Result<&'a Device> {
     let lower = wanted.to_lowercase();
@@ -410,7 +415,7 @@ fn matching<'a>(devices: &'a [Device], wanted: &str) -> Result<&'a Device> {
     let platform = match &*lower {
         "ios" => Some(best(&|device| device.kind.is_ios())),
         "android" => Some(best(&|device| device.kind.is_android())),
-        "web" | "browser" | "chrome" => Some(best(&|device| device.kind == Kind::Web)),
+        _ if is_web(Some(wanted)) => Some(best(&|device| device.kind == Kind::Web)),
         _ => None,
     };
     if let Some(device) = platform {
@@ -602,6 +607,8 @@ mod tests {
         assert_eq!(id("ios"), Some("S2"));
         assert_eq!(id("android"), Some("emulator-5554"));
         assert_eq!(id("chrome"), Some("web"));
+        assert!(is_web(Some("Browser")) && is_web(Some("web")));
+        assert!(!is_web(Some("ios")) && !is_web(None));
         assert_eq!(id("s3"), Some("S3"));
         // The whole name is meant, although another one starts with it.
         assert_eq!(id("iphone 17"), Some("S2"));

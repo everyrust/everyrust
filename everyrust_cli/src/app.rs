@@ -286,11 +286,13 @@ fn value(text: &str, key: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.into())
 }
 
+/// The newest, because an older build, such as of an app with another name, can be there too.
 fn file_with(folder: &Path, extension: &str) -> Result<PathBuf> {
     let files = fs::read_dir(folder).into_iter().flatten().flatten();
     files
+        .filter(|file| file.path().extension().is_some_and(|end| end == extension))
+        .max_by_key(|file| file.metadata().and_then(|data| data.modified()).ok())
         .map(|file| file.path())
-        .find(|path| path.extension().is_some_and(|end| end == extension))
         .with_context(|| format!("the build made no .{extension} in {}", folder.display()))
 }
 
