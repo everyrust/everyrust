@@ -5,12 +5,14 @@ import EveryrustNotifications
 import EveryrustPhotos
 import EveryrustShare
 import EveryrustUI
+import EveryrustUnlock
 import SwiftUI
 
 @main
 struct AppMain: App {
     private let plugins: [any Plugin] = [
         SharePlugin(), PhotosPlugin(), DevicePlugin(), FilesPlugin(), NotificationsPlugin(),
+        UnlockPlugin(),
     ]
 
     var body: some Scene {

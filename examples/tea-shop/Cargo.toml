@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 everyrust_core = { path = "../../everyrust_core" }
 everyrust_device = { path = "../../everyrust_device" }
+everyrust_unlock = { path = "../../everyrust_unlock" }
 everyrust_files = { path = "../../everyrust_files" }
 everyrust_notifications = { path = "../../everyrust_notifications" }
 everyrust_photos = { path = "../../everyrust_photos" }

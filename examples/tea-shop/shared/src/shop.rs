@@ -350,6 +350,9 @@ pub struct Saved {
     pub customer: Customer,
     /// The newest is the first.
     pub orders: Vec<Order>,
+    /// Whether the user has to unlock the orders.
+    #[serde(default)]
+    pub is_locked: bool,
 }
 
 impl Saved {
