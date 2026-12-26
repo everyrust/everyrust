@@ -3,6 +3,9 @@ package com.everyrust.ui
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import android.widget.Toast
 import java.io.DataInputStream
@@ -71,6 +74,9 @@ private constructor(private val name: String, first: Session, own: () -> Transpo
 
     companion object {
         private const val TAG = "Everyrust"
+        private const val TCP_KEEPIDLE = 4
+        private const val TCP_KEEPINTVL = 5
+        private const val TCP_KEEPCNT = 6
 
         /** Android forbids the network on the main thread, so the main thread waits for this. */
         private val network = Executors.newSingleThreadExecutor { task ->
@@ -114,14 +120,12 @@ private constructor(private val name: String, first: Session, own: () -> Transpo
                 throw e
             }
 
-        init {
-            // Nothing says when a phone loses its Wi-Fi, and the app must not wait for ever.
-            if (server.key != null) calls.wait(10_000)
-        }
-
         fun ask(kind: Char, content: ByteArray = ByteArray(0)): ByteArray =
             try {
                 onNetwork {
+                    // Nothing says when a phone loses its Wi-Fi, and the app must not wait for
+                    // ever. Starting the app again and going back to where it was takes longer.
+                    if (server.key != null) calls.wait(if (kind in "sl") 60_000 else 10_000)
                     calls.write(byteArrayOf(kind.code.toByte()) + content)
                     calls.read()
                 }
@@ -156,6 +160,7 @@ private constructor(private val name: String, first: Session, own: () -> Transpo
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
                 socket.connect(InetSocketAddress(server.host, server.port), 1_500)
+                findOutWhenGone()
                 socket.soTimeout = 2_000
                 val hello = listOfNotNull("everyrust 1", purpose, name, server.key)
                 write(hello.joinToString("\n").encodeToByteArray())
@@ -164,6 +169,19 @@ private constructor(private val name: String, first: Session, own: () -> Transpo
             } catch (e: IOException) {
                 socket.close()
                 throw e
+            }
+        }
+
+        /**
+         * Finds out in about 25 seconds that the computer is gone, although nothing is sent.
+         * Otherwise Android waits 2 hours. It has no names for these options of Linux.
+         */
+        private fun findOutWhenGone() {
+            ParcelFileDescriptor.fromSocket(socket).use { copy ->
+                val tcp = OsConstants.IPPROTO_TCP
+                Os.setsockoptInt(copy.fileDescriptor, tcp, TCP_KEEPIDLE, 10)
+                Os.setsockoptInt(copy.fileDescriptor, tcp, TCP_KEEPINTVL, 5)
+                Os.setsockoptInt(copy.fileDescriptor, tcp, TCP_KEEPCNT, 3)
             }
         }
 

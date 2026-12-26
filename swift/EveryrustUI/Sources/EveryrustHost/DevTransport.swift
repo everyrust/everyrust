@@ -53,9 +53,15 @@
         @discardableResult
         func connect(to server: DevServer, tries: Int) async -> Bool {
             let name = name
+            let before = session
             for number in 1...tries {
                 let new = await Task.detached { DevSession(server, name: name) }.value
                 if let new {
+                    // Meanwhile, the user could have scanned another one.
+                    guard session === before else {
+                        new.end()
+                        return false
+                    }
                     session?.end()
                     session = new
                     UserDefaults.standard.set(server.text, forKey: Self.saved)
@@ -139,14 +145,15 @@
             guard let calls = Connection(to: server, for: "calls", name: name),
                 let changes = Connection(to: server, for: "changes", name: name)
             else { return nil }
-            // Nothing says when a phone loses its Wi-Fi, and the app must not wait for ever.
-            if !server.isMac { calls.wait(seconds: 10) }
             self.server = server
             self.calls = calls
             self.changes = changes
         }
 
         func ask(_ kind: String, _ content: Data = Data()) -> Data {
+            // Nothing says when a phone loses its Wi-Fi, and the app must not wait for ever.
+            // Starting the app again and going back to where it was takes longer.
+            if !server.isMac { calls.wait(seconds: kind == "s" || kind == "l" ? 60 : 10) }
             if calls.write(Data(kind.utf8) + content), let answer = calls.read() { return answer }
             // An answer that comes later would be taken for that of the next question.
             end()
@@ -178,8 +185,10 @@
             setsockopt(socket, IPPROTO_TCP, TCP_CONNECTIONTIMEOUT, &seconds, size)
             // Finds out that the computer is gone, although nothing is sent.
             setsockopt(socket, SOL_SOCKET, SO_KEEPALIVE, &yes, size)
-            var pause: Int32 = 10
+            var (pause, interval, probes): (Int32, Int32, Int32) = (10, 5, 3)
             setsockopt(socket, IPPROTO_TCP, TCP_KEEPALIVE, &pause, size)
+            setsockopt(socket, IPPROTO_TCP, TCP_KEEPINTVL, &interval, size)
+            setsockopt(socket, IPPROTO_TCP, TCP_KEEPCNT, &probes, size)
 
             var address = sockaddr_in()
             address.sin_family = sa_family_t(AF_INET)

@@ -712,6 +712,7 @@ dependencies = [
  "anyhow",
  "libloading",
  "serde_json",
+ "socket2",
  "tempfile",
 ]
 

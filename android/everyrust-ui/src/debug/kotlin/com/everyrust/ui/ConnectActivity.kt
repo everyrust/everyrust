@@ -6,13 +6,9 @@ import android.os.Bundle
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 
 /**
  * Opened by the link of the page that the user scanned. Asks if the app may connect to that
@@ -29,7 +25,8 @@ class ConnectActivity : ComponentActivity() {
             return
         }
         setContent {
-            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            // The platform's colours, as in the app.
+            EveryrustTheme(theme = null) {
                 AlertDialog(
                     onDismissRequest = ::finish,
                     title = { Text("Connect to a computer?") },

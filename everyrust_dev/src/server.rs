@@ -16,6 +16,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
+use socket2::{SockRef, TcpKeepalive};
 
 use crate::app::{App, read, read_up_to, write};
 
@@ -117,10 +118,22 @@ fn welcome(mut stream: TcpStream, name: &str, key: Option<&str>, code: &Shared) 
     }
     write(&mut stream, b"welcome")?;
     stream.set_read_timeout(None)?;
+    stay_in_touch(&stream)?;
     match kind {
         Some("changes") => tell(stream, code),
         _ => Session::default().serve(stream, code),
     }
+}
+
+/// A phone that loses its Wi-Fi says nothing. Without this, its session and the process of its
+/// app would wait for it until the command stops.
+fn stay_in_touch(stream: &TcpStream) -> io::Result<()> {
+    let keepalive = TcpKeepalive::new()
+        .with_time(Duration::from_secs(10))
+        .with_interval(Duration::from_secs(5));
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let keepalive = keepalive.with_retries(3);
+    SockRef::from(stream).set_tcp_keepalive(&keepalive)
 }
 
 fn tell(mut stream: TcpStream, code: &Shared) -> io::Result<()> {
@@ -219,5 +232,20 @@ mod tests {
         let (stream, _) = listener.accept().unwrap();
         write(&mut phone, &[b'a'; 2000]).unwrap();
         assert!(welcome(stream, "app", None, &Shared::default()).is_err());
+    }
+
+    #[test]
+    fn a_phone_that_is_gone_is_found_out() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let _phone = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        stay_in_touch(&stream).unwrap();
+        let socket = SockRef::from(&stream);
+        assert!(socket.keepalive().unwrap());
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        assert_eq!(
+            socket.tcp_keepalive_time().unwrap(),
+            Duration::from_secs(10)
+        );
     }
 }
