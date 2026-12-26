@@ -7,8 +7,8 @@
 
 use std::{
     env, fs,
-    io::{BufRead, BufReader, Write},
-    net::{TcpListener, TcpStream},
+    io::{BufRead, BufReader, ErrorKind, Write},
+    net::{Ipv4Addr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Condvar, Mutex, PoisonError},
@@ -16,17 +16,22 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use everyrust_dev::Watcher;
 use wasm_bindgen_cli_support::Bindgen;
 
-const ADDRESS: &str = "127.0.0.1:8080";
+/// The port of the server, unless the program has the argument `--port`.
+const DEFAULT_PORT: u16 = 8080;
 const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Build the app, and then serve it unless the program's first argument is `build`.
 ///
 /// While it serves the app, it builds it again after each change. The page then loads the new
 /// code, and the app is where it was.
+///
+/// The server is at `http://localhost:8080`. With the argument `--port`, such as
+/// `cargo run -p my_app_web -- --port 8081`, it uses another port, so that two apps can run
+/// at the same time.
 ///
 /// The app can read the variable `APP_ENV` with `option_env!`. If it is not set, it is
 /// `production` with the argument `build`, and otherwise `debug`.
@@ -37,18 +42,25 @@ const TARGET: &str = "wasm32-unknown-unknown";
 ///
 /// # Errors
 ///
-/// Fails if the app doesn't compile, or if the server can't start.
+/// Fails if an argument is wrong, if the port is taken, if the app doesn't compile, or if the
+/// server can't start.
 pub fn run(here: &str, library: &str) -> Result<()> {
-    let only_build = env::args().nth(1).as_deref() == Some("build");
+    let Options { only_build, port } = Options::parse(env::args().skip(1))?;
+    // Before the build, which can take a while, so that a taken port is found at once.
+    let listener = if only_build {
+        None
+    } else {
+        Some(listen(port)?)
+    };
     let here = Path::new(here);
     let mut watcher = Watcher::new(here.parent().unwrap_or(here));
     let site = build(here, library, only_build)?;
     println!("Built {}", site.display());
-    if only_build {
+    let Some(listener) = listener else {
         return Ok(());
-    }
+    };
     let version = Version::default();
-    serve(site, version.clone())?;
+    serve(listener, site, version.clone())?;
     loop {
         watcher.wait();
         let start = Instant::now();
@@ -61,6 +73,68 @@ pub fn run(here: &str, library: &str) -> Result<()> {
             Err(error) => println!("{error:#}. Waiting for a change"),
         }
     }
+}
+
+/// What the program's arguments ask for.
+#[derive(Debug, PartialEq, Eq)]
+struct Options {
+    only_build: bool,
+    port: u16,
+}
+
+impl Options {
+    fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
+        let mut options = Self {
+            only_build: false,
+            port: DEFAULT_PORT,
+        };
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            let port = match arg.as_str() {
+                "build" => {
+                    options.only_build = true;
+                    continue;
+                }
+                "--port" => args
+                    .next()
+                    .context("`--port` needs a number after it, such as `--port 8081`")?,
+                _ => match arg.strip_prefix("--port=") {
+                    Some(port) => port.to_owned(),
+                    None => bail!("`{arg}` is not an argument. Use `build` or `--port 8081`"),
+                },
+            };
+            options.port = match port.parse() {
+                Ok(port) if port != 0 => port,
+                _ => bail!(
+                    "`{port}` is not a port. Choose a number from 1 to 65535, such as `--port 8081`"
+                ),
+            };
+        }
+        Ok(options)
+    }
+}
+
+/// Listens on this computer only. If the port is taken, the error says how to choose another.
+fn listen(port: u16) -> Result<TcpListener> {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
+        if error.kind() != ErrorKind::AddrInUse {
+            return anyhow!(error).context(format!("could not listen on port {port}"));
+        }
+        let other = if port == u16::MAX {
+            DEFAULT_PORT
+        } else {
+            port + 1
+        };
+        // Cargo says which package it runs.
+        let command = env::var("CARGO_PKG_NAME").map_or_else(
+            |_| format!("the argument `--port {other}`"),
+            |package| format!("`cargo run -p {package} -- --port {other}`"),
+        );
+        anyhow!(
+            "port {port} is taken, perhaps by another app that runs. Stop that app, or choose \
+             another port with {command}"
+        )
+    })
 }
 
 /// How often the app was built again.
@@ -176,10 +250,9 @@ fn build(here: &Path, library: &str, for_users: bool) -> Result<PathBuf> {
     Ok(site)
 }
 
-fn serve(site: PathBuf, version: Version) -> Result<()> {
-    let listener =
-        TcpListener::bind(ADDRESS).with_context(|| format!("could not listen on {ADDRESS}"))?;
-    println!("Open http://localhost:8080 (Ctrl+C stops the server)");
+fn serve(listener: TcpListener, site: PathBuf, version: Version) -> Result<()> {
+    let port = listener.local_addr()?.port();
+    println!("Open http://localhost:{port} (Ctrl+C stops the server)");
     println!("Change the code and save, and the open page shows it");
     thread::spawn(move || {
         for stream in listener.incoming() {
@@ -252,4 +325,81 @@ fn respond(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) -> Res
     )?;
     stream.write_all(body)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<Options> {
+        Options::parse(args.iter().map(ToString::to_string))
+    }
+
+    #[test]
+    fn port_8080_without_arguments() {
+        let options = parse(&[]).unwrap();
+        assert_eq!(
+            options,
+            Options {
+                only_build: false,
+                port: 8080
+            }
+        );
+    }
+
+    #[test]
+    fn port_from_argument() {
+        assert_eq!(parse(&["--port", "8081"]).unwrap().port, 8081);
+        assert_eq!(parse(&["--port=3000"]).unwrap().port, 3000);
+    }
+
+    #[test]
+    fn build_with_and_without_port() {
+        assert!(parse(&["build"]).unwrap().only_build);
+        let options = parse(&["build", "--port", "9000"]).unwrap();
+        assert_eq!(
+            options,
+            Options {
+                only_build: true,
+                port: 9000
+            }
+        );
+    }
+
+    #[test]
+    fn wrong_ports_say_what_to_use() {
+        for args in [
+            &["--port"][..],
+            &["--port", "abc"],
+            &["--port", "0"],
+            &["--port=70000"],
+        ] {
+            let error = parse(args).unwrap_err().to_string();
+            assert!(error.contains("--port 8081"), "{args:?}: {error}");
+        }
+    }
+
+    #[test]
+    fn unknown_argument_is_an_error() {
+        let error = parse(&["--prot", "8081"]).unwrap_err().to_string();
+        assert!(error.contains("`--prot`"), "{error}");
+    }
+
+    #[test]
+    fn listens_on_a_free_port() {
+        let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = taken.local_addr().unwrap().port();
+        drop(taken);
+        let listener = listen(port).unwrap();
+        assert_eq!(listener.local_addr().unwrap().port(), port);
+    }
+
+    #[test]
+    fn taken_port_says_how_to_choose_another() {
+        let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = taken.local_addr().unwrap().port();
+        let error = listen(port).unwrap_err().to_string();
+        assert!(error.contains(&format!("port {port} is taken")), "{error}");
+        assert!(error.contains(&format!("--port {}", port + 1)), "{error}");
+    }
 }

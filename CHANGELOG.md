@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The web server for development takes the argument `--port`, such as
+  `cargo run -p my_app_web -- --port 8081`, so that two apps can run at the same time. It still uses
+  port 8080 without it. If the port is taken, it says so before the build, and how to choose another.
+  An argument that it doesn't know is now an error.
+
 ## 0.0.1 - 2026-12-25
 
 The first release. [RELEASE_NOTES.md](./RELEASE_NOTES.md) has the short version.

@@ -62,6 +62,12 @@ The app has the icon of Everyrust until you replace these files with your own:
 cargo run -p {{crate}}_web
 ```
 
+If another app already uses port 8080, choose another port:
+
+```sh
+cargo run -p {{crate}}_web -- --port 8081
+```
+
 **iOS** needs Xcode and `xcodegen`. Then press Run in Xcode:
 
 ```sh

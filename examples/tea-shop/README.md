@@ -22,6 +22,12 @@ in [`shared/src`](./shared/src):
 cargo run -p tea_shop_web
 ```
 
+If another app already uses port 8080, choose another port:
+
+```sh
+cargo run -p tea_shop_web -- --port 8081
+```
+
 **iOS** needs Xcode and `xcodegen`. Then press Run in Xcode:
 
 ```sh
@@ -63,10 +69,8 @@ important is first.
    too old for it, which then say so.
 8. **No format for money** of the user's country, no date inside a sentence, and no
    translations.
-9. **The web server for development always uses port 8080,** so two apps can't run at the
-   same time.
-10. **A field can't take the focus** from the app, and the return key doesn't go to the
-    next field. There is no field for passwords.
+9. **A field can't take the focus** from the app, and the return key doesn't go to the
+   next field. There is no field for passwords.
 
 Real orders also need payment, sign-in and secure storage.
 
