@@ -14,6 +14,7 @@ members = [
     "everyrust_photos",
     "everyrust_push",
     "everyrust_share",
+    "everyrust_sign_in",
     "everyrust_sync",
     "everyrust_time",
     "everyrust_ui",

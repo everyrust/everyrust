@@ -252,7 +252,8 @@ time.er-text {
   display: inline-flex;
 }
 
-[class^="er-"] svg {
+/* Only our own icons, and not those in the view of a plugin. */
+svg.er-symbol {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
