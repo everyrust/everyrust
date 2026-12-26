@@ -8,7 +8,7 @@
 use std::{
     env, fs,
     io::{BufRead, BufReader, ErrorKind, Write},
-    net::{Ipv4Addr, TcpListener, TcpStream},
+    net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Condvar, Mutex, PoisonError},
@@ -24,14 +24,14 @@ use wasm_bindgen_cli_support::Bindgen;
 const DEFAULT_PORT: u16 = 8080;
 const TARGET: &str = "wasm32-unknown-unknown";
 
-/// Build the app, and then serve it unless the program's first argument is `build`.
+/// Build the app, and then serve it unless the program has the argument `build`.
 ///
 /// While it serves the app, it builds it again after each change. The page then loads the new
 /// code, and the app is where it was.
 ///
 /// The server is at `http://localhost:8080`. With the argument `--port`, such as
 /// `cargo run -p my_app_web -- --port 8081`, it uses another port, so that two apps can run
-/// at the same time.
+/// at the same time. `--port` can't go with `build`, which serves nothing.
 ///
 /// The app can read the variable `APP_ENV` with `option_env!`. If it is not set, it is
 /// `production` with the argument `build`, and otherwise `debug`.
@@ -88,6 +88,7 @@ impl Options {
             only_build: false,
             port: DEFAULT_PORT,
         };
+        let mut has_port = false;
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             let port = match arg.as_str() {
@@ -103,6 +104,7 @@ impl Options {
                     None => bail!("`{arg}` is not an argument. Use `build` or `--port 8081`"),
                 },
             };
+            has_port = true;
             options.port = match port.parse() {
                 Ok(port) if port != 0 => port,
                 _ => bail!(
@@ -110,21 +112,18 @@ impl Options {
                 ),
             };
         }
+        ensure!(
+            !(options.only_build && has_port),
+            "`build` only builds the app, so it doesn't need `--port`"
+        );
         Ok(options)
     }
 }
 
 /// Listens on this computer only. If the port is taken, the error says how to choose another.
 fn listen(port: u16) -> Result<TcpListener> {
-    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
-        if error.kind() != ErrorKind::AddrInUse {
-            return anyhow!(error).context(format!("could not listen on port {port}"));
-        }
-        let other = if port == u16::MAX {
-            DEFAULT_PORT
-        } else {
-            port + 1
-        };
+    let taken = || {
+        let other = free_port_after(port);
         // Cargo says which package it runs.
         let command = env::var("CARGO_PKG_NAME").map_or_else(
             |_| format!("the argument `--port {other}`"),
@@ -134,7 +133,37 @@ fn listen(port: u16) -> Result<TcpListener> {
             "port {port} is taken, perhaps by another app that runs. Stop that app, or choose \
              another port with {command}"
         )
+    };
+    if answers(port) {
+        return Err(taken());
+    }
+    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
+        if error.kind() == ErrorKind::AddrInUse {
+            taken()
+        } else {
+            anyhow!(error).context(format!("could not listen on port {port}"))
+        }
     })
+}
+
+/// Whether another program answers at `localhost:port`. On macOS and Linux, the server can
+/// listen on a port that a program already uses for all addresses or for IPv6, and the
+/// browser would then find that program.
+fn answers(port: u16) -> bool {
+    [Ipv4Addr::LOCALHOST.into(), Ipv6Addr::LOCALHOST.into()]
+        .into_iter()
+        .any(|ip| {
+            let address = SocketAddr::new(ip, port);
+            TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_ok()
+        })
+}
+
+/// The first port after `port` that is free now, or 8081 if none of the next ones is.
+fn free_port_after(port: u16) -> u16 {
+    (port.saturating_add(1)..=port.saturating_add(100))
+        .filter(|&other| other != port)
+        .find(|&other| !answers(other) && TcpListener::bind((Ipv4Addr::LOCALHOST, other)).is_ok())
+        .unwrap_or(DEFAULT_PORT + 1)
 }
 
 /// How often the app was built again.
@@ -354,16 +383,12 @@ mod tests {
     }
 
     #[test]
-    fn build_with_and_without_port() {
+    fn build_without_port() {
         assert!(parse(&["build"]).unwrap().only_build);
-        let options = parse(&["build", "--port", "9000"]).unwrap();
-        assert_eq!(
-            options,
-            Options {
-                only_build: true,
-                port: 9000
-            }
-        );
+        for args in [&["build", "--port", "9000"][..], &["--port=8080", "build"]] {
+            let error = parse(args).unwrap_err().to_string();
+            assert!(error.contains("doesn't need `--port`"), "{args:?}: {error}");
+        }
     }
 
     #[test]
@@ -387,11 +412,9 @@ mod tests {
 
     #[test]
     fn listens_on_a_free_port() {
-        let taken = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-        let port = taken.local_addr().unwrap().port();
-        drop(taken);
-        let listener = listen(port).unwrap();
-        assert_eq!(listener.local_addr().unwrap().port(), port);
+        // The system chooses a free port for 0.
+        let listener = listen(0).unwrap();
+        assert_ne!(listener.local_addr().unwrap().port(), 0);
     }
 
     #[test]
@@ -400,6 +423,27 @@ mod tests {
         let port = taken.local_addr().unwrap().port();
         let error = listen(port).unwrap_err().to_string();
         assert!(error.contains(&format!("port {port} is taken")), "{error}");
-        assert!(error.contains(&format!("--port {}", port + 1)), "{error}");
+        let other = free_port_after(port);
+        assert_ne!(other, port);
+        assert!(error.contains(&format!("--port {other}")), "{error}");
+    }
+
+    #[test]
+    fn port_taken_for_ipv6_is_taken() {
+        // Without IPv6 on this computer, there is nothing to test.
+        let Ok(taken) = TcpListener::bind((Ipv6Addr::LOCALHOST, 0)) else {
+            return;
+        };
+        let port = taken.local_addr().unwrap().port();
+        let error = listen(port).unwrap_err().to_string();
+        assert!(error.contains(&format!("port {port} is taken")), "{error}");
+    }
+
+    #[test]
+    fn suggested_port_is_free() {
+        let first = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = first.local_addr().unwrap().port();
+        let other = free_port_after(port);
+        assert!(other != port && !answers(other), "{other}");
     }
 }

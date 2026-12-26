@@ -81,7 +81,7 @@ platform, all in one project. They are not secret.
 
 - **Web application:** always needed, and the one for `GoogleButton::new`. For a browser, add your
   website to the "Authorized JavaScript origins", and for tests `http://localhost` and
-  `http://localhost:8080`.
+  `http://localhost:8080`, or the port that you give with `--port`.
 - **Android:** with your `applicationId` and the SHA-1 of the key that signs the app. You don't write it
   in the app.
 - **iOS:** with your bundle id. Give it to `.ios_client_id(…)`, and add it to `apple/App/Info.plist`
