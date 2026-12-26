@@ -8,7 +8,7 @@
 use std::{
     env, fs,
     io::{BufRead, BufReader, Write},
-    net::{TcpListener, TcpStream},
+    net::{Ipv4Addr, TcpListener, TcpStream},
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Condvar, Mutex, PoisonError},
@@ -20,16 +20,18 @@ use anyhow::{Context, Result, ensure};
 use everyrust_dev::Watcher;
 use wasm_bindgen_cli_support::Bindgen;
 
-const ADDRESS: &str = "127.0.0.1:8080";
+/// If the variable `EVERYRUST_PORT` has no other one.
+const PORT: u16 = 8080;
 const TARGET: &str = "wasm32-unknown-unknown";
 
-/// Build the app, and then serve it unless the program's first argument is `build`.
+/// Build the app, and then serve it unless the program's first argument is `build`. With `serve`,
+/// it serves what users get.
 ///
 /// While it serves the app, it builds it again after each change. The page then loads the new
 /// code, and the app is where it was.
 ///
 /// The app can read the variable `APP_ENV` with `option_env!`. If it is not set, it is
-/// `production` with the argument `build`, and otherwise `debug`.
+/// `production` with one of these arguments, and otherwise `debug`.
 ///
 /// `here` is the folder of the program, `env!("CARGO_MANIFEST_DIR")`. Its folder `page`
 /// has the files to add to the site. The app is in `shared` next to it, or in the folder
@@ -39,16 +41,23 @@ const TARGET: &str = "wasm32-unknown-unknown";
 ///
 /// Fails if the app doesn't compile, or if the server can't start.
 pub fn run(here: &str, library: &str) -> Result<()> {
-    let only_build = env::args().nth(1).as_deref() == Some("build");
+    let argument = env::args().nth(1);
+    let only_build = argument.as_deref() == Some("build");
+    let for_users = only_build || argument.as_deref() == Some("serve");
     let here = Path::new(here);
     let mut watcher = Watcher::new(here.parent().unwrap_or(here));
-    let site = build(here, library, only_build)?;
+    let site = build(here, library, for_users)?;
     println!("Built {}", site.display());
     if only_build {
         return Ok(());
     }
     let version = Version::default();
-    serve(site, version.clone())?;
+    serve(site, (!for_users).then(|| version.clone()))?;
+    if for_users {
+        loop {
+            thread::park();
+        }
+    }
     loop {
         watcher.wait();
         let start = Instant::now();
@@ -176,17 +185,24 @@ fn build(here: &Path, library: &str, for_users: bool) -> Result<PathBuf> {
     Ok(site)
 }
 
-fn serve(site: PathBuf, version: Version) -> Result<()> {
-    let listener =
-        TcpListener::bind(ADDRESS).with_context(|| format!("could not listen on {ADDRESS}"))?;
-    println!("Open http://localhost:8080 (Ctrl+C stops the server)");
-    println!("Change the code and save, and the open page shows it");
+/// With `version`, the page loads again after a change.
+fn serve(site: PathBuf, version: Option<Version>) -> Result<()> {
+    let port = match env::var("EVERYRUST_PORT") {
+        Ok(port) => port.parse().context("EVERYRUST_PORT is not a number")?,
+        Err(_) => PORT,
+    };
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
+        .with_context(|| format!("could not listen on port {port}"))?;
+    println!("Open http://localhost:{port} (Ctrl+C stops the server)");
+    if version.is_some() {
+        println!("Change the code and save, and the open page shows it");
+    }
     thread::spawn(move || {
         for stream in listener.incoming() {
             let (site, version) = (site.clone(), version.clone());
             thread::spawn(move || {
                 let stream = stream.map_err(Into::into);
-                if let Err(error) = stream.and_then(|s| answer(s, &site, &version)) {
+                if let Err(error) = stream.and_then(|s| answer(s, &site, version.as_ref())) {
                     eprintln!("{error:#}");
                 }
             });
@@ -195,7 +211,7 @@ fn serve(site: PathBuf, version: Version) -> Result<()> {
     Ok(())
 }
 
-fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
+fn answer(mut stream: TcpStream, site: &Path, version: Option<&Version>) -> Result<()> {
     // Browsers also open connections that they don't use.
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut lines = BufReader::new(&stream).lines();
@@ -208,7 +224,7 @@ fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
         }
     }
     let path = request.split(' ').nth(1).unwrap_or_default();
-    if let Some(known) = path.strip_prefix("/everyrust-version?") {
+    if let (Some(version), Some(known)) = (version, path.strip_prefix("/everyrust-version?")) {
         let version = version.after(known.parse().ok()).to_string();
         // An error only says that the page was closed.
         let _ = respond(&mut stream, "200 OK", "text/plain", version.as_bytes());
@@ -237,7 +253,7 @@ fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
         Some("png") => "image/png",
         _ => "text/plain",
     };
-    if name == "index.html" {
+    if name == "index.html" && version.is_some() {
         body.extend_from_slice(RELOAD.as_bytes());
     }
     respond(&mut stream, status, kind, &body)

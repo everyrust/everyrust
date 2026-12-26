@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
+  a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
+- Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,
+  `analyze`, `format`, `pub`, `clean`, `doctor`, `precache`, `upgrade`, `downgrade` and `completion`.
+- Hot reload does nothing if a file changes that is not a part of the app.
+- `everyrust_web` serves what users get with the argument `serve`, and uses the port in
+  `EVERYRUST_PORT`.
+
 ## 0.0.1 - 2026-12-25
 
 The first release. [RELEASE_NOTES.md](./RELEASE_NOTES.md) has the short version.

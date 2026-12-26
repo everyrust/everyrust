@@ -650,6 +650,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "everyrust_dev",
+ "serde_json",
  "tempfile",
 ]
 
