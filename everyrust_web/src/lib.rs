@@ -24,7 +24,8 @@ use wasm_bindgen_cli_support::Bindgen;
 const DEFAULT_PORT: u16 = 8080;
 const TARGET: &str = "wasm32-unknown-unknown";
 
-/// Build the app, and then serve it unless the program has the argument `build`.
+/// Build the app, and then serve it unless the program has the argument `build`. With `serve`,
+/// it serves what users get.
 ///
 /// While it serves the app, it builds it again after each change. The page then loads the new
 /// code, and the app is where it was.
@@ -34,7 +35,7 @@ const TARGET: &str = "wasm32-unknown-unknown";
 /// at the same time. `--port` can't go with `build`, which serves nothing.
 ///
 /// The app can read the variable `APP_ENV` with `option_env!`. If it is not set, it is
-/// `production` with the argument `build`, and otherwise `debug`.
+/// `production` with `build` or `serve`, and otherwise `debug`.
 ///
 /// `here` is the folder of the program, `env!("CARGO_MANIFEST_DIR")`. Its folder `page`
 /// has the files to add to the site. The app is in `shared` next to it, or in the folder
@@ -45,22 +46,30 @@ const TARGET: &str = "wasm32-unknown-unknown";
 /// Fails if an argument is wrong, if the port is taken, if the app doesn't compile, or if the
 /// server can't start.
 pub fn run(here: &str, library: &str) -> Result<()> {
-    let Options { only_build, port } = Options::parse(env::args().skip(1))?;
-    // Before the build, which can take a while, so that a taken port is found at once.
-    let listener = if only_build {
-        None
-    } else {
-        Some(listen(port)?)
-    };
+    let Options {
+        only_build,
+        for_users,
+        port,
+    } = Options::parse(env::args().skip(1))?;
+    // Before the build, which can take a while, so that a taken port is found at once. It only
+    // listens after the build, so a browser doesn't wait for a page that isn't there yet.
+    if !only_build {
+        drop(listen(port)?);
+    }
     let here = Path::new(here);
     let mut watcher = Watcher::new(here.parent().unwrap_or(here));
-    let site = build(here, library, only_build)?;
+    let site = build(here, library, for_users)?;
     println!("Built {}", site.display());
-    let Some(listener) = listener else {
+    if only_build {
         return Ok(());
-    };
+    }
     let version = Version::default();
-    serve(listener, site, version.clone())?;
+    serve(listen(port)?, site, (!for_users).then(|| version.clone()))?;
+    if for_users {
+        loop {
+            thread::park();
+        }
+    }
     loop {
         watcher.wait();
         let start = Instant::now();
@@ -79,6 +88,8 @@ pub fn run(here: &str, library: &str) -> Result<()> {
 #[derive(Debug, PartialEq, Eq)]
 struct Options {
     only_build: bool,
+    /// What users get, without hot reload. Also with `build`.
+    for_users: bool,
     port: u16,
 }
 
@@ -86,6 +97,7 @@ impl Options {
     fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
         let mut options = Self {
             only_build: false,
+            for_users: false,
             port: DEFAULT_PORT,
         };
         let mut has_port = false;
@@ -94,6 +106,11 @@ impl Options {
             let port = match arg.as_str() {
                 "build" => {
                     options.only_build = true;
+                    options.for_users = true;
+                    continue;
+                }
+                "serve" => {
+                    options.for_users = true;
                     continue;
                 }
                 "--port" => args
@@ -101,7 +118,9 @@ impl Options {
                     .context("`--port` needs a number after it, such as `--port 8081`")?,
                 _ => match arg.strip_prefix("--port=") {
                     Some(port) => port.to_owned(),
-                    None => bail!("`{arg}` is not an argument. Use `build` or `--port 8081`"),
+                    None => {
+                        bail!("`{arg}` is not an argument. Use `build`, `serve` or `--port 8081`")
+                    }
                 },
             };
             has_port = true;
@@ -279,16 +298,19 @@ fn build(here: &Path, library: &str, for_users: bool) -> Result<PathBuf> {
     Ok(site)
 }
 
-fn serve(listener: TcpListener, site: PathBuf, version: Version) -> Result<()> {
+/// With `version`, the page loads again after a change.
+fn serve(listener: TcpListener, site: PathBuf, version: Option<Version>) -> Result<()> {
     let port = listener.local_addr()?.port();
     println!("Open http://localhost:{port} (Ctrl+C stops the server)");
-    println!("Change the code and save, and the open page shows it");
+    if version.is_some() {
+        println!("Change the code and save, and the open page shows it");
+    }
     thread::spawn(move || {
         for stream in listener.incoming() {
             let (site, version) = (site.clone(), version.clone());
             thread::spawn(move || {
                 let stream = stream.map_err(Into::into);
-                if let Err(error) = stream.and_then(|s| answer(s, &site, &version)) {
+                if let Err(error) = stream.and_then(|s| answer(s, &site, version.as_ref())) {
                     eprintln!("{error:#}");
                 }
             });
@@ -297,7 +319,7 @@ fn serve(listener: TcpListener, site: PathBuf, version: Version) -> Result<()> {
     Ok(())
 }
 
-fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
+fn answer(mut stream: TcpStream, site: &Path, version: Option<&Version>) -> Result<()> {
     // Browsers also open connections that they don't use.
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let mut lines = BufReader::new(&stream).lines();
@@ -310,7 +332,7 @@ fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
         }
     }
     let path = request.split(' ').nth(1).unwrap_or_default();
-    if let Some(known) = path.strip_prefix("/everyrust-version?") {
+    if let (Some(version), Some(known)) = (version, path.strip_prefix("/everyrust-version?")) {
         let version = version.after(known.parse().ok()).to_string();
         // An error only says that the page was closed.
         let _ = respond(&mut stream, "200 OK", "text/plain", version.as_bytes());
@@ -339,7 +361,7 @@ fn answer(mut stream: TcpStream, site: &Path, version: &Version) -> Result<()> {
         Some("png") => "image/png",
         _ => "text/plain",
     };
-    if name == "index.html" {
+    if name == "index.html" && version.is_some() {
         body.extend_from_slice(RELOAD.as_bytes());
     }
     respond(&mut stream, status, kind, &body)
@@ -371,6 +393,7 @@ mod tests {
             options,
             Options {
                 only_build: false,
+                for_users: false,
                 port: 8080
             }
         );
@@ -383,8 +406,16 @@ mod tests {
     }
 
     #[test]
+    fn build_and_serve_are_for_users() {
+        let build = parse(&["build"]).unwrap();
+        assert!(build.only_build && build.for_users);
+        let serve = parse(&["serve", "--port", "9000"]).unwrap();
+        assert!(!serve.only_build && serve.for_users);
+        assert_eq!(serve.port, 9000);
+    }
+
+    #[test]
     fn build_without_port() {
-        assert!(parse(&["build"]).unwrap().only_build);
         for args in [&["build", "--port", "9000"][..], &["--port=8080", "build"]] {
             let error = parse(args).unwrap_err().to_string();
             assert!(error.contains("doesn't need `--port`"), "{args:?}: {error}");

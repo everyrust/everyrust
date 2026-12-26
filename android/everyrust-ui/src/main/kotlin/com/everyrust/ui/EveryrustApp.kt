@@ -97,7 +97,7 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
 /** The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there. */
 private fun transport(context: Context, library: String): Transport {
     val isDebug = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    val dev = if (isDebug) DevTransport.connect(library, { RustTransport(library) }) else null
+    val dev = if (isDebug) DevTransport.connect(context, library) { RustTransport(library) } else null
     return dev ?: RustTransport(library)
 }
 
