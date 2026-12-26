@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 
 use crate::{
     app::{App, Ios},
-    arguments::{Build, Product},
+    arguments::{Build, Mode, Product},
     device::is_own_folder,
     run::SIGNING,
     tools,
@@ -51,6 +51,11 @@ pub fn build(here: &Path, options: &Build) -> Result<()> {
         }
         Product::Apk if file.to_string_lossy().ends_with("-unsigned.apk") => not_signed(),
         Product::AppBundle if !is_signed(&fs::read(&file)?) => not_signed(),
+        // Gradle signs the other builds with the debug key, so they can be installed.
+        Product::AppBundle if mode != Mode::Release => println!(
+            "It is signed with the debug key, so Google Play doesn't take it. For the store, use \
+             --release with your key: {SIGNING}"
+        ),
         _ => {}
     }
     Ok(())
