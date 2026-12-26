@@ -1464,5 +1464,7 @@ const fn icon(name: IconName) -> &'static str {
 }
 
 fn svg(path: &str) -> String {
-    format!(r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{path}"/></svg>"#)
+    format!(
+        r#"<svg class="er-symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="{path}"/></svg>"#
+    )
 }

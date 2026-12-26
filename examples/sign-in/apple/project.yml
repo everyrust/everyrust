@@ -1,0 +1,48 @@
+name: "SignInExample"
+packages:
+  EveryrustUI:
+    path: ../../../swift/EveryrustUI
+  EveryrustSignIn:
+    path: ../../../swift/EveryrustSignIn
+  EveryrustGoogleSignIn:
+    path: ../../../swift/EveryrustGoogleSignIn
+targets:
+  "SignInExample":
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [App]
+    dependencies:
+      - package: EveryrustUI
+        product: EveryrustHost
+      - package: EveryrustSignIn
+      - package: EveryrustGoogleSignIn
+    # Only a paid Apple account can have these.
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
+        # For passkeys. It needs a file on the website, which names the app.
+        com.apple.developer.associated-domains: ["webcredentials:example.com"]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.signin
+      # The version in the App Store, and the number of the build.
+      MARKETING_VERSION: "1.0"
+      CURRENT_PROJECT_VERSION: 1
+      # So that no app name is also the name of a Swift module.
+      PRODUCT_MODULE_NAME: AppShell
+      INFOPLIST_FILE: App/Info.plist
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_CFBundleDisplayName: "Sign In"
+      # The script below runs cargo, which reads files all over the repository.
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+      LIBRARY_SEARCH_PATHS: $(inherited) "$(BUILT_PRODUCTS_DIR)/rust"
+      OTHER_LDFLAGS: $(inherited) -lsign_in_example
+    preBuildScripts:
+      - name: Build Rust
+        basedOnDependencyAnalysis: false
+        script: bash "$SRCROOT/build-rust.sh"
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/rust/libsign_in_example.a

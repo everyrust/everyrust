@@ -33,7 +33,9 @@ browsers have no control, so we look at the options first.
    [`everyrust_files`](../everyrust_files)), notifications (done: those of the app
    itself, [`everyrust_notifications`](../everyrust_notifications), and those of a server,
    [`everyrust_push`](../everyrust_push), which nobody has tried yet with real accounts),
-   sign-in with Apple, Google and passkeys, and face or fingerprint.
+   sign-in with Apple, Google and passkeys (done, [`everyrust_sign_in`](../everyrust_sign_in);
+   passkeys are tried in a browser, and the rest not yet, because it needs accounts and a website),
+   and face or fingerprint.
 
 Everything under [Later](#later), and location with maps, comes after these. Animations don't
 depend on plugins, so they can come at any time.
