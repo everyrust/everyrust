@@ -1,5 +1,7 @@
 //! Reads what comes after `everyrust run` and `everyrust build`.
 
+use std::net::Ipv4Addr;
+
 use anyhow::{Context, Result, bail, ensure};
 
 /// Which build of the app. Each has its own file in the folder `env` of the app.
@@ -55,12 +57,16 @@ pub struct Run {
     pub hot_reload: bool,
     /// For the web.
     pub port: Option<u16>,
+    /// Show a code that a phone can scan.
+    pub wifi: bool,
+    /// The address of this computer in the network.
+    pub host: Option<Ipv4Addr>,
 }
 
 impl Run {
     pub fn read(arguments: &[&str]) -> Result<Self> {
         let (mut device, mut mode, mut port) = (None, None, None);
-        let mut hot_reload = true;
+        let (mut hot_reload, mut wifi, mut host) = (true, false, None);
         let mut arguments = arguments.iter().copied();
         while let Some(argument) = arguments.next() {
             match argument {
@@ -75,16 +81,25 @@ impl Run {
                     port = Some(value.context("--port needs a number, such as `--port 8081`")?);
                 }
                 "--no-hot-reload" => hot_reload = false,
+                "--wifi" => wifi = true,
+                "--host" => host = Some(read_host(arguments.next())?),
                 _ => set_mode(&mut mode, argument)?,
             }
         }
         let mode = mode.unwrap_or(Mode::Debug);
+        ensure!(
+            !wifi || (device.is_none() && port.is_none() && hot_reload && mode == Mode::Debug),
+            "--wifi is for hot reload on the phone that scans the code, so it has no device, port \
+             or other mode. For a phone without it, use `everyrust build apk --profile --qr`"
+        );
         Ok(Self {
             device,
             mode,
             // The other builds have nothing for development in them.
             hot_reload: hot_reload && mode == Mode::Debug,
             port,
+            wifi,
+            host,
         })
     }
 }
@@ -104,6 +119,9 @@ pub struct Build {
     pub mode: Mode,
     pub simulator: bool,
     pub sign: bool,
+    /// Show a code that a phone can scan to install the app.
+    pub qr: bool,
+    pub host: Option<Ipv4Addr>,
 }
 
 impl Build {
@@ -120,10 +138,14 @@ impl Build {
             other => bail!("can't build {other:?}. Use web, ios, ipa, apk or appbundle"),
         };
         let (mut mode, mut simulator, mut sign) = (None, false, true);
-        for option in options {
+        let (mut qr, mut host) = (false, None);
+        let mut options = options.iter();
+        while let Some(option) = options.next() {
             match (*option, product) {
                 ("--simulator", Product::Ios) => simulator = true,
                 ("--no-codesign", Product::Ios | Product::Ipa) => sign = false,
+                ("--qr", Product::Apk) => qr = true,
+                ("--host", Product::Apk) => host = Some(read_host(options.next().copied())?),
                 _ => set_mode(&mut mode, option)?,
             }
         }
@@ -137,6 +159,8 @@ impl Build {
             mode,
             simulator,
             sign,
+            qr,
+            host,
         })
     }
 }
@@ -152,6 +176,12 @@ pub fn screenshot<'a>(arguments: &[&'a str]) -> Result<(Option<&'a str>, Option<
         }
     }
     Ok((device, file))
+}
+
+fn read_host(value: Option<&str>) -> Result<Ipv4Addr> {
+    value
+        .and_then(|value| value.parse().ok())
+        .context("--host needs the address of this computer, such as `--host 192.168.1.5`")
 }
 
 fn set_mode(mode: &mut Option<Mode>, argument: &str) -> Result<()> {
@@ -191,6 +221,22 @@ mod tests {
         ] {
             assert!(Run::read(wrong).is_err(), "{wrong:?}");
         }
+    }
+
+    #[test]
+    fn a_code_is_for_a_phone() {
+        let run = Run::read(&["--wifi", "--host", "10.0.0.2"]).unwrap();
+        assert!(run.wifi && run.host == Some(Ipv4Addr::new(10, 0, 0, 2)));
+        assert!(Build::read(&["apk", "--profile", "--qr"]).unwrap().qr);
+        for wrong in [
+            &["--wifi", "-d", "ios"][..],
+            &["--wifi", "--profile"],
+            &["--wifi", "--no-hot-reload"],
+            &["--host", "home"],
+        ] {
+            assert!(Run::read(wrong).is_err(), "{wrong:?}");
+        }
+        assert!(Build::read(&["ipa", "--qr"]).is_err());
     }
 
     #[test]

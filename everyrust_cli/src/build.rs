@@ -1,6 +1,6 @@
 //! `everyrust build`, `everyrust test` and `everyrust clean`
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, thread};
 
 use anyhow::{Context, Result};
 
@@ -8,6 +8,7 @@ use crate::{
     app::{App, Ios},
     arguments::{Build, Mode, Product},
     device::is_own_folder,
+    network::{self, Network, Offer},
     run::SIGNING,
     tools,
 };
@@ -51,6 +52,17 @@ pub fn build(here: &Path, options: &Build) -> Result<()> {
         }
         Product::Apk if file.to_string_lossy().ends_with("-unsigned.apk") => not_signed(),
         Product::AppBundle if !is_signed(&fs::read(&file)?) => not_signed(),
+        Product::Apk if options.qr => {
+            network::share(
+                app.package()?,
+                &Network::new(options.host)?,
+                Offer::Apk(file),
+            )?;
+            println!("Ctrl+C stops this.");
+            loop {
+                thread::park();
+            }
+        }
         // Gradle signs the other builds with the debug key, so they can be installed.
         Product::AppBundle if mode != Mode::Release => println!(
             "It is signed with the debug key, so Google Play doesn't take it. For the store, use \

@@ -35,7 +35,13 @@ public struct EngineView: View {
                     }
                 }
                 // Those of a scheme of the app, and of its website.
-                .onOpenURL { engine.open($0) }
+                .onOpenURL { url in
+                    #if DEBUG
+                        // `DevConnect` is for these.
+                        if DevServer.isLink(url) { return }
+                    #endif
+                    engine.open(url)
+                }
         }
     }
 

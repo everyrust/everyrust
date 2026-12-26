@@ -14,6 +14,7 @@ use crate::{
     tools::{self, java_home},
 };
 
+#[derive(Clone)]
 pub struct App {
     pub folder: PathBuf,
 }

@@ -29,7 +29,7 @@ Ctrl+C stops this.
 ";
 
 /// The app looks for the server here.
-const PORT: u16 = 7878;
+pub const PORT: u16 = 7878;
 
 /// The first argument of the process that runs the app. See [`run_app`].
 pub const RUN_APP: &str = "__run-app";
@@ -42,15 +42,22 @@ pub const RUN_APP: &str = "__run-app";
 ///
 /// Fails if there is no app, or if the server can't start.
 pub fn run(here: &Path) -> Result<()> {
-    run_with(here, || println!("{HELP}"))
+    run_with(here, None, || println!("{HELP}"))
 }
 
 /// The same as [`run`]. When apps can connect, it calls `ready` once, on another thread.
 ///
+/// With `key`, other devices in the network can connect too, if they know it. Without, only apps
+/// on this computer and on Android devices with a cable can.
+///
 /// # Errors
 ///
 /// Fails if there is no app, or if the server can't start.
-pub fn run_with(here: &Path, ready: impl FnOnce() + Send + 'static) -> Result<()> {
+pub fn run_with(
+    here: &Path,
+    key: Option<&str>,
+    ready: impl FnOnce() + Send + 'static,
+) -> Result<()> {
     let mut ready = Some(ready);
     let app = Library::find(here)?;
     let mut watcher = Watcher::new(&app.folder);
@@ -69,7 +76,7 @@ pub fn run_with(here: &Path, ready: impl FnOnce() + Send + 'static) -> Result<()
                 println!("Built in {seconds:.1} s");
                 match &shared {
                     None => {
-                        shared = Some(server::start(&app.name, PORT, library)?);
+                        shared = Some(server::start(&app.name, PORT, key, library)?);
                         thread::spawn(connect_android);
                         if let Some(ready) = ready.take() {
                             thread::spawn(ready);
