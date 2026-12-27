@@ -18,6 +18,7 @@ members = [
     "everyrust_sync",
     "everyrust_time",
     "everyrust_ui",
+    "everyrust_unlock",
     "everyrust_web",
     "doctest_support",
     "examples_support/api_server",

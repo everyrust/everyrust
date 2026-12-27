@@ -12,6 +12,8 @@ packages:
     path: ../../../swift/EveryrustPhotos
   EveryrustShare:
     path: ../../../swift/EveryrustShare
+  EveryrustUnlock:
+    path: ../../../swift/EveryrustUnlock
 targets:
   "TeaShop":
     type: application
@@ -26,6 +28,7 @@ targets:
       - package: EveryrustNotifications
       - package: EveryrustPhotos
       - package: EveryrustShare
+      - package: EveryrustUnlock
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.teashop
       # The version in the App Store, and the number of the build.

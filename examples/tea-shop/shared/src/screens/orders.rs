@@ -1,5 +1,6 @@
 use everyrust_device::Device;
 use everyrust_ui::prelude::*;
+use everyrust_unlock::Lock;
 
 use crate::{
     Event, Model, Question,
@@ -8,6 +9,12 @@ use crate::{
 };
 
 pub fn orders(model: &Model) -> Screen<Event> {
+    if model.are_orders_hidden() {
+        let unlock = format!("Unlock with {}", name(model.lock));
+        let content =
+            app_empty("Your orders are locked").child(Button::new(unlock, Event::UnlockPressed));
+        return Screen::new("Orders", content);
+    }
     let orders = model.saved.as_ref().map_or(&[][..], |saved| &saved.orders);
     let Some(last) = orders.first() else {
         let content = app_empty("You have no orders yet")
@@ -27,6 +34,11 @@ pub fn orders(model: &Model) -> Screen<Event> {
                 .child(Button::new("Save a copy", Event::CopySaved))
                 .child(Button::new("Open a copy", Event::CopyOpened)),
         );
+    if model.lock.is_some() {
+        let is_locked = model.saved.as_ref().is_some_and(|saved| saved.is_locked);
+        let label = format!("Lock with {}", name(model.lock));
+        content = content.child(Toggle::new(label, is_locked, Event::LockChanged));
+    }
     if let Some(device) = &model.device {
         content = content.child(Text::new(about(device)).caption());
     }
@@ -37,6 +49,14 @@ pub fn orders(model: &Model) -> Screen<Event> {
                 .message("Please choose the teas in the shop."),
         ),
         _ => screen,
+    }
+}
+
+const fn name(lock: Option<Lock>) -> &'static str {
+    match lock {
+        Some(Lock::FaceId) => "Face ID",
+        Some(Lock::TouchId) => "Touch ID",
+        _ => "your screen lock",
     }
 }
 

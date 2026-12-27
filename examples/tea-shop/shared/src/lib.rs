@@ -15,6 +15,7 @@ use everyrust_notifications::{AllowNotifications, Reminder};
 use everyrust_photos::{Photo, PickPhotos, TakePhoto};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
+use everyrust_unlock::{Lock, ReadLock, Unlock};
 
 use shop::{Filter, Kind, Line, Problems, Saved, Sort};
 
@@ -53,6 +54,19 @@ pub struct Model {
     question: Option<Question>,
     /// `None` if it could not be read.
     device: Option<Device>,
+    /// `None` if the device has no screen lock.
+    lock: Option<Lock>,
+    /// The user has unlocked the orders. It ends when the app goes to the background.
+    is_unlocked: bool,
+}
+
+impl Model {
+    /// The orders have names and addresses in them.
+    fn are_orders_hidden(&self) -> bool {
+        // Without a screen lock, nobody could ever open them again.
+        let is_locked = self.saved.as_ref().is_some_and(|saved| saved.is_locked);
+        is_locked && self.lock.is_some() && !self.is_unlocked
+    }
 }
 
 pub struct Form {
@@ -104,6 +118,12 @@ pub const ORDERS: usize = 2;
 pub enum Event {
     Started,
     DeviceRead(Result<Device, PluginError>),
+    LockRead(Result<Lock, PluginError>),
+    LockChanged(bool),
+    /// Whether it was the user, who wanted to turn on the lock.
+    LockTried(Result<bool, PluginError>),
+    UnlockPressed,
+    Unlocked(Result<bool, PluginError>),
     WidthChanged(Width),
     PhaseChanged(Phase),
     LinkOpened(Link),
@@ -182,15 +202,40 @@ impl App for TeaShop {
             Event::Started => {
                 return Storage::get(STORAGE_KEY)
                     .then_send(Event::Loaded)
+                    .and(ReadLock {}.request().then_send(Event::LockRead))
                     .and(ReadDevice {}.request().then_send(Event::DeviceRead));
             }
             Event::DeviceRead(device) => model.device = device.ok(),
+            Event::LockRead(lock) => model.lock = lock.ok(),
+            // Try it first, so that the user knows that it works.
+            Event::LockChanged(true) => {
+                return Unlock::new("Lock your orders")
+                    .request()
+                    .then_send(Event::LockTried);
+            }
+            Event::LockChanged(false) => return change(model, |saved| saved.is_locked = false),
+            Event::LockTried(Ok(is_user)) => {
+                model.is_unlocked = is_user;
+                return change(model, |saved| saved.is_locked = is_user);
+            }
+            Event::UnlockPressed => {
+                return Unlock::new("Show your orders")
+                    .request()
+                    .then_send(Event::Unlocked);
+            }
+            Event::Unlocked(Ok(is_user)) => model.is_unlocked = is_user,
+            Event::LockTried(Err(error)) | Event::Unlocked(Err(error)) => {
+                let read = ReadLock {}.request().then_send(Event::LockRead);
+                return read.and(Command::event(Event::Done(None, Err(error))));
+            }
             Event::WidthChanged(width) => model.width = width,
-            Event::PhaseChanged(Phase::Background) => return Command::done(),
-            // It can be another day now, or another language.
+            // Hides the orders in the list of open apps, too.
+            Event::PhaseChanged(Phase::Background) => model.is_unlocked = false,
+            // It can be another day now, another language, or another lock.
             Event::PhaseChanged(Phase::Foreground) => {
                 return Clock::now()
                     .then_send(Event::ClockRead)
+                    .and(ReadLock {}.request().then_send(Event::LockRead))
                     .and(ReadDevice {}.request().then_send(Event::DeviceRead));
             }
             Event::LinkOpened(link) => return open(model, &link),
@@ -625,6 +670,29 @@ mod tests {
         let orders = model.saved.unwrap().orders;
         let packs: Vec<_> = orders.iter().map(|order| &order.packs[0][..]).collect();
         assert_eq!(packs, ["1 × Mountain black", "1 × Silver needle"]);
+    }
+
+    #[test]
+    fn locked_orders_are_hidden_until_the_user_unlocks_them() {
+        let mut model = shop([Event::LockRead(Ok(Lock::FaceId))]);
+        let mut command = TeaShop.update(Event::LockChanged(true), &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert!(request.operation.read::<Unlock>().is_some());
+        assert!(!model.saved.as_ref().unwrap().is_locked);
+
+        let _ = TeaShop.update(Event::LockTried(Ok(true)), &mut model);
+        assert!(!model.are_orders_hidden());
+        let _ = TeaShop.update(Event::PhaseChanged(Phase::Background), &mut model);
+        assert!(model.are_orders_hidden());
+        let _ = TeaShop.update(Event::Unlocked(Ok(false)), &mut model);
+        assert!(model.are_orders_hidden());
+        let _ = TeaShop.update(Event::Unlocked(Ok(true)), &mut model);
+        assert!(!model.are_orders_hidden());
+
+        // The user turned off the screen lock of the device.
+        let _ = TeaShop.update(Event::PhaseChanged(Phase::Background), &mut model);
+        let _ = TeaShop.update(Event::LockRead(Err(PluginError::Unavailable)), &mut model);
+        assert!(!model.are_orders_hidden());
     }
 
     #[test]

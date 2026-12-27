@@ -10,6 +10,7 @@ import com.everyrust.notifications.NotificationsPlugin
 import com.everyrust.photos.PhotosPlugin
 import com.everyrust.share.SharePlugin
 import com.everyrust.ui.EveryrustApp
+import com.everyrust.unlock.UnlockPlugin
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
                         DevicePlugin(),
                         FilesPlugin(),
                         NotificationsPlugin(),
+                        UnlockPlugin(),
                     ),
             )
         }
