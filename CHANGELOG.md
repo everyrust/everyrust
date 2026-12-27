@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
+  a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
+- Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,
+  `analyze`, `format`, `pub`, `clean`, `doctor`, `precache`, `upgrade`, `downgrade` and `completion`.
+- Added `everyrust run --wifi`, which shows a code to scan with a phone in the same Wi-Fi: it opens
+  the app with hot reload, or installs it on Android. `everyrust build apk --profile --qr` does the
+  same for a build that doesn't need the computer. For the iOS part, an app that you already have
+  needs `apple/debug-info.sh` and `postBuildScripts` in `apple/project.yml`, as in
+  `examples/notes-native`.
+- Hot reload works on an iPhone, through the Wi-Fi.
+- Hot reload does nothing if a file changes that is not a part of the app.
+- `everyrust_web` serves what users get with the argument `serve`.
+- The web server for development takes the argument `--port`, such as
+  `cargo run -p my_app_web -- --port 8081`, so that two apps can run at the same time, and
+  `everyrust run --port 8081` uses it. It still uses port 8080 without it. If the port is taken, it
+  says so before the build, and how to choose another. An argument that it doesn't know is now an
+  error.
+
 ## 0.0.1 - 2026-12-25
 
 The first release. [RELEASE_NOTES.md](./RELEASE_NOTES.md) has the short version.

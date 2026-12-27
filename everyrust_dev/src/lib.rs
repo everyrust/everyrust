@@ -29,7 +29,7 @@ Ctrl+C stops this.
 ";
 
 /// The app looks for the server here.
-const PORT: u16 = 7878;
+pub const PORT: u16 = 7878;
 
 /// The first argument of the process that runs the app. See [`run_app`].
 pub const RUN_APP: &str = "__run-app";
@@ -42,22 +42,45 @@ pub const RUN_APP: &str = "__run-app";
 ///
 /// Fails if there is no app, or if the server can't start.
 pub fn run(here: &Path) -> Result<()> {
+    run_with(here, None, || println!("{HELP}"))
+}
+
+/// The same as [`run`]. When apps can connect, it calls `ready` once, on another thread.
+///
+/// With `key`, other devices in the network can connect too, if they know it. Without, only apps
+/// on this computer and on Android devices with a cable can.
+///
+/// # Errors
+///
+/// Fails if there is no app, or if the server can't start.
+pub fn run_with(
+    here: &Path,
+    key: Option<&str>,
+    ready: impl FnOnce() + Send + 'static,
+) -> Result<()> {
+    let mut ready = Some(ready);
     let app = Library::find(here)?;
     let mut watcher = Watcher::new(&app.folder);
     // Only after the first build, so that no app waits for it.
     let mut shared = None;
+    let mut loaded: Option<PathBuf> = None;
     println!("Building {}", app.name);
     loop {
         let start = Instant::now();
-        match app.build() {
-            Ok(library) => {
+        match app.build(loaded.as_deref()) {
+            // Something that is not part of the app changed, such as a picture in its folder.
+            Ok(None) => {}
+            Ok(Some(library)) => {
+                loaded = Some(library.clone());
                 let seconds = start.elapsed().as_secs_f32();
                 println!("Built in {seconds:.1} s");
                 match &shared {
                     None => {
-                        shared = Some(server::start(&app.name, PORT, library)?);
+                        shared = Some(server::start(&app.name, PORT, key, library)?);
                         thread::spawn(connect_android);
-                        println!("{HELP}");
+                        if let Some(ready) = ready.take() {
+                            thread::spawn(ready);
+                        }
                     }
                     Some(shared) => server::Shared::publish(shared, library),
                 }
@@ -76,6 +99,15 @@ pub fn run(here: &Path) -> Result<()> {
 /// Fails if the library can't be loaded, or if the connection breaks.
 pub fn run_app(library: &str, port: &str) -> Result<()> {
     app::serve(Path::new(library), port.parse()?)
+}
+
+/// The name of the Rust library of the app around the folder `here`.
+///
+/// # Errors
+///
+/// Fails if there is no app.
+pub fn library_of(here: &Path) -> Result<String> {
+    Ok(Library::find(here)?.name)
 }
 
 /// The crate that calls `export_app!`.
@@ -122,7 +154,9 @@ impl Library {
 
     /// Build it, and return a copy. A library that is in use can't be loaded again from the
     /// same place.
-    fn build(&self) -> Result<PathBuf> {
+    ///
+    /// Gives nothing if it is the same as `loaded`, the copy from before.
+    fn build(&self, loaded: Option<&Path>) -> Result<Option<PathBuf>> {
         let target = self.folder.join("target").join("everyrust-dev");
         let status = cargo()
             .args(["rustc", "--lib", "--crate-type", "cdylib"])
@@ -150,6 +184,12 @@ impl Library {
             self.name,
             env::consts::DLL_SUFFIX
         );
+        let library = target.join("debug").join(&file);
+        if let Some(loaded) = loaded
+            && fs::read(loaded).ok() == Some(fs::read(&library)?)
+        {
+            return Ok(None);
+        }
         let copies = target.join("loaded");
         fs::create_dir_all(&copies)?;
         for old in fs::read_dir(&copies)?.filter_map(Result::ok) {
@@ -158,9 +198,8 @@ impl Library {
         }
         let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
         let copy = copies.join(format!("{}-{file}", time.as_millis()));
-        fs::copy(target.join("debug").join(&file), &copy)
-            .with_context(|| format!("cargo made no {file}"))?;
-        Ok(copy)
+        fs::copy(&library, &copy).with_context(|| format!("cargo made no {file}"))?;
+        Ok(Some(copy))
     }
 }
 
@@ -198,20 +237,35 @@ fn connect_android() {
             .map(Into::into)
             .collect();
         for device in devices.iter().filter(|device| !connected.contains(device)) {
-            let port = format!("tcp:{PORT}");
-            let status = Command::new(&adb)
-                .args(["-s", device, "reverse", &port, &port])
-                .output();
-            if status.is_ok_and(|output| output.status.success()) {
-                println!("Android device {device} can connect");
-            }
+            // The terminal says when an app connects, so an error here needs no words.
+            let _ = connect(device);
         }
         connected = devices;
         thread::sleep(Duration::from_secs(3));
     }
 }
 
-fn adb() -> Result<PathBuf> {
+/// Lets the Android device with the id `device` reach the server on this computer.
+///
+/// # Errors
+///
+/// Fails if there is no Android SDK, or if the device doesn't answer.
+pub fn connect(device: &str) -> Result<()> {
+    let port = format!("tcp:{PORT}");
+    let output = Command::new(adb()?)
+        .args(["-s", device, "reverse", &port, &port])
+        .output()?;
+    let error = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "{}", error.trim());
+    Ok(())
+}
+
+/// The program that talks to Android devices.
+///
+/// # Errors
+///
+/// Fails if there is no Android SDK.
+pub fn adb() -> Result<PathBuf> {
     let home = env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let folders = ["ANDROID_HOME", "ANDROID_SDK_ROOT"]
         .into_iter()
