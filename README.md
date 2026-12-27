@@ -199,6 +199,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_notifications`](./everyrust_notifications) | Reminders that the app plans (a plugin)            |
 | [`everyrust_push`](./everyrust_push)           | Push notifications (a plugin)                              |
 | [`everyrust_sign_in`](./everyrust_sign_in)     | Sign in with Apple, Google and passkeys (a plugin)         |
+| [`everyrust_unlock`](./everyrust_unlock)       | Unlock with a face, a finger or the screen lock (a plugin) |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |

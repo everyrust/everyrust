@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
+  In `tea-shop`, it can lock the past orders.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
   a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
 - Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,
