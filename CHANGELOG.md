@@ -10,6 +10,12 @@
   `PurchaseUpdates`, which the app asks again after each answer. Each purchase has what a server
   needs to check it: the signed transaction of Apple, or the purchase token of Google Play. A
   browser has no store, and answers `PluginError::Unavailable`.
+- Added the plugin `everyrust_camera`, a view with the live picture of the camera inside a screen:
+  `AVCaptureVideoPreviewLayer` on iOS, CameraX with `CameraXViewfinder` on Android, and a `<video>`
+  with `getUserMedia` in a browser. The app chooses the camera on the back or the front, and
+  `Capture` takes a photo from it, as a JPEG file. The view asks for the camera when it appears,
+  sends `Started`, `Denied` or `Unavailable`, and turns the camera off when it leaves the screen or
+  the app goes to the background. It draws no buttons of its own.
 - Added the plugin `everyrust_background`, for work while the app is not on screen: the app plans
   work with a name, an interval and conditions such as a network, and gets the event `background`
   of `export_app!` with `BackgroundTime::Started` when the system gives it time, with

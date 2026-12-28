@@ -101,8 +101,7 @@ with the link of a tea, such as `teashop://teas/mint`, and opens it.
 
 - Not tried yet on an iPhone, an Android phone or in a browser.
 - No live picture of the camera inside a screen of the app, such as a square to scan in a form.
-  That would be a view, with `AVCaptureVideoPreviewLayer` on iOS and CameraX on Android, and is a
-  separate feature.
+  [`everyrust_camera`](../everyrust_camera) shows one, but doesn't read codes in it yet.
 - One code for each scan. To scan many, such as in a shop, ask again after each one.
 - No text, such as a phone number on a card, even though VisionKit can read text.
 - The app can't say what the scanner shows, such as a title, or turn on the torch. Each platform
