@@ -16,6 +16,7 @@ members = [
     "everyrust_maps",
     "everyrust_photos",
     "everyrust_push",
+    "everyrust_scan",
     "everyrust_share",
     "everyrust_sign_in",
     "everyrust_sync",

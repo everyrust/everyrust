@@ -26,6 +26,7 @@ include(
     ":everyrust-files",
     ":everyrust-unlock",
     ":everyrust-maps",
+    ":everyrust-scan",
 )
 
 project(":everyrust-ui").projectDir = file("../../../android/everyrust-ui")
@@ -42,3 +43,5 @@ project(":everyrust-files").projectDir = file("../../../android/everyrust-files"
 project(":everyrust-unlock").projectDir = file("../../../android/everyrust-unlock")
 
 project(":everyrust-maps").projectDir = file("../../../android/everyrust-maps")
+
+project(":everyrust-scan").projectDir = file("../../../android/everyrust-scan")

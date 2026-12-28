@@ -7,7 +7,7 @@
 	<true/>
 	<!-- iOS shows this when it asks the user for the camera. -->
 	<key>NSCameraUsageDescription</key>
-	<string>To put your photo on the card of a gift.</string>
+	<string>To put your photo on the card of a gift, and to scan the code of a tea.</string>
 	<!-- iOS shows this when it asks the user for Face ID. -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>So that only you can see your orders.</string>

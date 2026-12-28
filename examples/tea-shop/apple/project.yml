@@ -12,6 +12,8 @@ packages:
     path: ../../../swift/EveryrustNotifications
   EveryrustPhotos:
     path: ../../../swift/EveryrustPhotos
+  EveryrustScan:
+    path: ../../../swift/EveryrustScan
   EveryrustShare:
     path: ../../../swift/EveryrustShare
   EveryrustUnlock:
@@ -30,6 +32,7 @@ targets:
       - package: EveryrustMaps
       - package: EveryrustNotifications
       - package: EveryrustPhotos
+      - package: EveryrustScan
       - package: EveryrustShare
       - package: EveryrustUnlock
     settings:

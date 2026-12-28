@@ -10,7 +10,14 @@
   `start` event first. It says `FinishTask` when it is done. A failed run planned once is tried
   again on Android, and not on iOS. A browser can't do it yet. For it,
   `EveryrustApp.prepare(plugins:)` on iOS and `prepareEveryrust` on Android let a plugin start the
-  Rust app without its UI, and `PluginRegistry.start` does it. In `offline-shop`, the bills are sent in the background.
+  Rust app without its UI, and `PluginRegistry.start` does it. In `offline-shop`, the bills are
+  sent in the background.
+- Added the plugin `everyrust_scan`, which scans a QR code or a barcode with the camera, in the
+  scanner of the platform: VisionKit's `DataScannerViewController` on iOS, and Google's code scanner
+  on Android, which needs no permission. A browser takes a photo with a file field and reads it
+  with `BarcodeDetector`, where there is one. The app can ask for only some formats, such as QR
+  codes. A code with only bytes in it, and no text, is an error on iOS and Android alike. In
+  `tea-shop`, "Scan" opens the tea of a QR code.
 - Added the plugin `everyrust_maps`, a map of a place with markers: MapKit on iOS, Google Maps on
   Android with a key of the app, and a link to Google Maps in a browser. In `tea-shop`, each tea
   shows where it grows.

@@ -42,7 +42,8 @@ Everything under [Later](#later) comes after these. Maps are done,
 [`everyrust_maps`](../everyrust_maps), and not tried yet on iOS and Android. The location of the
 device is done, [`everyrust_location`](../everyrust_location), and not tried yet on a device. Work
 in the background is done for iOS and Android, [`everyrust_background`](../everyrust_background),
-and not tried yet on a device.
+and not tried yet on a device. Scanning a QR code or a barcode is done,
+[`everyrust_scan`](../everyrust_scan), and not tried yet on a device.
 Animations don't depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -53,8 +54,9 @@ real iPhone, and a change of a large app.
 ## Camera and photos
 
 Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo or a video
-and gets the file, or nothing if the user closes the picker or the camera. A live camera picture inside a
-screen, such as for scanning a code, is a separate feature.
+and gets the file, or nothing if the user closes the picker or the camera. Scanning a code is done
+too, as the plugin [`everyrust_scan`](../everyrust_scan), with the scanner of each platform. A live
+camera picture inside a screen is a separate feature.
 
 ## Animations
 
@@ -107,6 +109,7 @@ privacy forms short.
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 | Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to Google Maps |
+| Scan a QR code or a barcode (plugin) | VisionKit, `DataScannerViewController` | Google's code scanner, needs Google Play services | File field and `BarcodeDetector`, only in Chromium |
 | Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
 | Work in the background (plugin) | BackgroundTasks | WorkManager | None yet, needs the app in a service worker |
 | Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
@@ -127,7 +130,7 @@ privacy forms short.
 | Selling digital goods | StoreKit | Play Billing | A payment service |
 | Paying for real goods | Apple Pay | Google Pay | Payment Request |
 | Ads | Google Mobile Ads | Google Mobile Ads | AdSense |
-| Live camera and scanning codes | AVFoundation, VisionKit | CameraX, ML Kit | `getUserMedia` |
+| Live camera inside a screen | AVFoundation | CameraX | `getUserMedia` |
 | Play and record sound | AVFoundation | Media3, AudioRecord | Web Audio |
 | Widgets on the home screen | WidgetKit | Glance | None |
 | Contacts and calendar | Contacts, EventKit | Contacts and Calendar Provider | None that works everywhere |

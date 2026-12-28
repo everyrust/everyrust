@@ -50,6 +50,8 @@ cd android && ./gradlew -PMAPS_API_KEY=your-key :app:installDebug
 
 Links such as `teashop://teas/mint`, `teashop://cart` and `teashop://orders` open a screen, and in
 a browser `http://localhost:8080/teas/mint`. [How this works](../../docs/links.md).
+"Scan" on the list of teas reads a QR code with such a link, with
+[`everyrust_scan`](../../everyrust_scan).
 
 ## Test
 
