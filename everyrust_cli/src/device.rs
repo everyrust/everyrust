@@ -168,11 +168,9 @@ fn read_iphones(list: &Value) -> Found {
         } else if connection["tunnelState"] == "unavailable" {
             let note = format!("{name}: not connected. Use a cable, and unlock it");
             found.notes.push(note);
-        } else if device["deviceProperties"]["developerModeStatus"] == "disabled" {
-            found.notes.push(format!(
-                "{name}: turn on Developer Mode, in Settings, Privacy & Security"
-            ));
         } else {
+            // `developerModeStatus` can stay "disabled" after the user turned it on, so it doesn't
+            // stop the phone here. If it is really off, the install says so.
             found.devices.push(Device {
                 kind: Kind::Iphone,
                 id: id.into(),
@@ -403,10 +401,17 @@ pub fn is_web(wanted: Option<&str>) -> bool {
 /// `wanted` is a platform, an id, or a name or its beginning.
 fn matching<'a>(devices: &'a [Device], wanted: &str) -> Result<&'a Device> {
     let lower = wanted.to_lowercase();
-    // One that is running comes first, and then a phone before a tablet.
+    // One that is running comes first, then a real iPhone before a simulator, and then a phone
+    // before a tablet.
     let best = |is_right: &dyn Fn(&Device) -> bool| {
         let devices = devices.iter().filter(|device| is_right(device));
-        devices.min_by_key(|device| (!device.is_running, !device.name.starts_with("iPhone")))
+        devices.min_by_key(|device| {
+            (
+                !device.is_running,
+                device.kind != Kind::Iphone,
+                !device.name.starts_with("iPhone"),
+            )
+        })
     };
     let platform = match &*lower {
         "ios" => Some(best(&|device| device.kind.is_ios())),
@@ -563,14 +568,17 @@ mod tests {
             simulator,
         ] } });
         let found = read_iphones(&list);
+        // A phone that says Developer Mode is off is still used, as that can be out of date.
         assert_eq!(
             found.devices,
-            [device(Kind::Iphone, "Ready", "Ready", true)]
+            [
+                device(Kind::Iphone, "Ready", "Ready", true),
+                device(Kind::Iphone, "Locked", "Locked", true),
+            ]
         );
         let notes = found.notes.join("\n");
-        assert_eq!(found.notes.len(), 3, "{notes}");
+        assert_eq!(found.notes.len(), 2, "{notes}");
         assert!(notes.contains("Away: not connected") && notes.contains("New: unlock"));
-        assert!(notes.contains("Locked: turn on Developer Mode"));
     }
 
     #[test]
@@ -601,6 +609,15 @@ mod tests {
         let id = |wanted: &str| matching(&devices, wanted).map(|device| &*device.id).ok();
         // Nothing for iOS is running, and a phone comes before a tablet.
         assert_eq!(id("ios"), Some("S2"));
+        // A real iPhone comes before a simulator that runs too.
+        let with_phone = [
+            device(Kind::Simulator, "S4", "iPhone 18 Pro", true),
+            device(Kind::Iphone, "P1", "iPhone", true),
+        ];
+        assert_eq!(
+            matching(&with_phone, "ios").map(|device| &*device.id).ok(),
+            Some("P1")
+        );
         assert_eq!(id("android"), Some("emulator-5554"));
         assert_eq!(id("chrome"), Some("web"));
         assert!(is_web(Some("Browser")) && is_web(Some("web")));

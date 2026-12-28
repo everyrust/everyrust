@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `everyrust run` now uses an iPhone that is paired and connected, also if Xcode's list says
+  Developer Mode is off, because that can be out of date. If it is really off, the install says
+  how to turn it on. A real iPhone also comes before a simulator for `-d ios`.
 - `everyrust run` now says why a phone is not ready also with `-d`, and whether it runs on a
   simulator, an emulator or a device. Before, `-d ios` took a simulator without a word when the
   iPhone was not ready.
