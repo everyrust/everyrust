@@ -3,7 +3,9 @@ import EveryrustUI
 
 /// The iOS part of the crate `everyrust_location`: `EveryrustApp(plugins: [LocationPlugin()])`.
 ///
-/// It needs `NSLocationWhenInUseUsageDescription` in `Info.plist`.
+/// It needs `NSLocationWhenInUseUsageDescription` in `Info.plist`. To ask again for a precise
+/// location after the user allowed only an approximate one, it also needs
+/// `NSLocationTemporaryUsageDescriptionDictionary` with the key `PreciseLocation`.
 public struct LocationPlugin: Plugin {
     public init() {}
 
@@ -46,6 +48,14 @@ private final class Locating: NSObject {
         let status = manager.authorizationStatus
         guard status == .authorizedWhenInUse || status == .authorizedAlways else {
             throw PluginDenied()
+        }
+        if precise, manager.accuracyAuthorization == .reducedAccuracy, hasPurpose() {
+            // iOS asks whether to allow a precise location once. A no is still the approximate one.
+            await withCheckedContinuation { (asked: CheckedContinuation<Void, Never>) in
+                manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: purposeKey) {
+                    @Sendable _ in asked.resume()
+                }
+            }
         }
         return try await withCheckedThrowingContinuation { found in
             self.found = found
@@ -98,6 +108,17 @@ extension Locating: CLLocationManagerDelegate {
         let failure = problem(error)
         MainActor.assumeIsolated { finish(.failure(failure)) }
     }
+}
+
+/// The key in `NSLocationTemporaryUsageDescriptionDictionary` of `Info.plist`, for the text that the
+/// question for a precise location shows.
+private let purposeKey = "PreciseLocation"
+
+/// Without the text, iOS does not ask.
+private func hasPurpose() -> Bool {
+    let texts = Bundle.main.object(
+        forInfoDictionaryKey: "NSLocationTemporaryUsageDescriptionDictionary") as? [String: Any]
+    return texts?[purposeKey] != nil
 }
 
 private func problem(_ error: any Error) -> any Error {

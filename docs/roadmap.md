@@ -92,7 +92,7 @@ privacy forms short.
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
-| Where the device is (plugin) | Core Location | Fused Location, needs Google Play services | Geolocation |
+| Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
 
 ### Must have
 

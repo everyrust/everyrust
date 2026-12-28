@@ -43,14 +43,15 @@ use serde::{Deserialize, Serialize};
 ///
 /// - [`PluginError::Denied`] if the user did not allow it, now or before, and
 /// - [`PluginError::Unavailable`] if the device has no location services, or the user turned them
-///   off for all apps.
+///   off for all apps. On Android, the plugin first asks the user to turn them on.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct CurrentLocation {
     precise: bool,
 }
 
 impl CurrentLocation {
-    /// As precise as the device can. The user can still allow only an approximate location, which
+    /// As precise as the device can. If the user allowed only an approximate location, iOS and
+    /// Android ask once more for a precise one. After a no, the answer is approximate, which
     /// [`Location::is_precise`] says.
     #[must_use]
     #[allow(clippy::new_without_default)] // One way to write it is enough.
@@ -149,7 +150,8 @@ impl Location {
     /// `false` if it is only approximate, off by up to a few kilometres on purpose: because the
     /// app asked with [`CurrentLocation::approximate`], or because the user allowed only that. On
     /// iOS that is "Precise Location" turned off, and on Android "Approximate". The user can change
-    /// it in the settings of the app. A browser does not let the user choose.
+    /// it in the settings of the app. A browser does not let the user choose, so there it is what
+    /// the app asked for, and the browser promises nothing: check [`Location::accuracy`].
     #[must_use]
     pub const fn is_precise(&self) -> bool {
         self.precise

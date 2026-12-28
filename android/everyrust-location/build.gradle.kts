@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":everyrust-ui"))
     implementation("androidx.activity:activity-ktx:1.12.3")
     implementation("androidx.core:core:1.17.0")
-    // Fused Location, which needs Google Play services on the device.
+    // Fused Location and the dialog to turn location on. Without Google Play services on the
+    // device, the plugin uses the LocationManager of Android.
     implementation("com.google.android.gms:play-services-location:21.4.0")
 }
