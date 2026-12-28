@@ -213,6 +213,7 @@ fn a_refused_job_stays_and_does_not_stop_the_others() {
         sent: 1,
         refused: 1,
         stopped: None,
+        ..Report::default()
     };
     assert_eq!(report, expected);
     let jobs = phone.jobs();

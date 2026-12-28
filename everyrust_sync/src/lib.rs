@@ -1,7 +1,11 @@
 #![doc = include_str!("../README.md")]
 
 mod job;
+mod receive;
 mod server;
+mod table;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use std::{
     fmt,
@@ -18,6 +22,7 @@ use serde::{Deserialize, de::DeserializeOwned};
 
 pub use job::{Job, Waiting};
 pub use server::Server;
+pub use table::{Change, Synced};
 
 /// The migration that makes the table of the outbox. Add it to those of your [`Database`].
 ///
@@ -41,6 +46,16 @@ pub const TABLE: &str = "CREATE TABLE everyrust_outbox (
     error TEXT
 )";
 
+/// The migration that makes the table of what the device knows about the changes of the others.
+///
+/// Add it to those of your [`Database`] if it has a [`Synced`] table. It keeps how far the device
+/// got with the changes, and the time of its newest change.
+pub const REPLICA: &str = "CREATE TABLE everyrust_replica (
+    account TEXT PRIMARY KEY,
+    cursor TEXT,
+    clock INTEGER NOT NULL DEFAULT 0
+)";
+
 /// Most of what a server says about a mistake is short. A page in HTML is not.
 const LONGEST_ERROR: usize = 2000;
 
@@ -49,6 +64,7 @@ const LONGEST_ERROR: usize = 2000;
 pub struct Outbox {
     database: Database,
     on_sent: fn(&Sent) -> Vec<Statement>,
+    receive: &'static [Synced],
 }
 
 impl Outbox {
@@ -58,7 +74,16 @@ impl Outbox {
         Self {
             database,
             on_sent: |_| Vec::new(),
+            receive: &[],
         }
+    }
+
+    /// Also brings what the others changed in these tables, after the jobs reached the server.
+    /// `database` has [`REPLICA`] in its migrations then.
+    #[must_use]
+    pub const fn receive(mut self, tables: &'static [Synced]) -> Self {
+        self.receive = tables;
+        self
     }
 
     /// Changes the database when the server has a job, for example to keep the number that the
@@ -144,6 +169,8 @@ pub struct Report {
     pub sent: u32,
     /// So many were refused. They stay in the outbox until you [`retry`] or [`discard`] them.
     pub refused: u32,
+    /// So many rows came from the server, new, changed or removed.
+    pub received: u32,
     /// Why the rest still waits, or `None` if there is no rest.
     pub stopped: Option<Stopped>,
 }
@@ -156,7 +183,8 @@ pub enum Stopped {
     Offline,
     /// The server wants the user to sign in again (401).
     SignedOut,
-    /// The server has a problem of its own, or too much to do. This is its status.
+    /// The server has a problem of its own, or too much to do. This is its status. A server
+    /// that answers with something that is not a list of changes has status 200 here.
     ServerProblem(u16),
     /// The address of the [`Server`] and the path of the job are not a URL together. Encode text
     /// that you put into a path.
@@ -208,7 +236,7 @@ impl Sender {
             let mut report = Report::default();
             let mut next = Some((outbox, server));
             while let Some((outbox, server)) = next {
-                report.stopped = outbox.send_all(&server, &mut report, &ctx).await.err();
+                report.stopped = outbox.sync(&server, &mut report, &ctx).await.err();
                 next = lock(&run.0).next.take();
             }
             drop(run);
@@ -241,6 +269,70 @@ pub(crate) struct Next {
 }
 
 impl Outbox {
+    /// Sends the jobs, and then brings the changes of the others until there are no more.
+    async fn sync<Effect, Event>(
+        self,
+        server: &Server,
+        report: &mut Report,
+        ctx: &CommandContext<Effect, Event>,
+    ) -> Result<(), Stopped>
+    where
+        Effect: Send + From<Request<DatabaseOperation>> + From<Request<HttpRequest>> + 'static,
+        Event: Send + 'static,
+    {
+        loop {
+            self.send_all(server, report, ctx).await?;
+            if self.receive.is_empty() || self.receive_all(server, report, ctx).await? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Gives `false` if the user changed something in the meantime, which the server has to get
+    /// first.
+    async fn receive_all<Effect, Event>(
+        self,
+        server: &Server,
+        report: &mut Report,
+        ctx: &CommandContext<Effect, Event>,
+    ) -> Result<bool, Stopped>
+    where
+        Effect: Send + From<Request<DatabaseOperation>> + From<Request<HttpRequest>> + 'static,
+        Event: Send + 'static,
+    {
+        let account = server.account.clone();
+        loop {
+            let known = self
+                .database
+                .first::<receive::Known, _, _>(receive::KNOWN, params![account.clone()]);
+            let known = known.into_future(ctx.clone()).await;
+            let known = known.map_err(Stopped::Database)?;
+            let Some(known) = known.filter(|known| known.waiting == 0) else {
+                return Ok(false);
+            };
+            let result = Command::request_from_shell(server.changes(known.cursor.as_deref()))
+                .into_future(ctx.clone())
+                .await;
+            let feed = match Verdict::of(result)? {
+                Verdict::Sent(body) => serde_json::from_slice::<receive::Feed>(&body)
+                    .map_err(|_| Stopped::ServerProblem(200))?,
+                Verdict::Refused { status, .. } => return Err(Stopped::ServerProblem(status)),
+            };
+            let (statements, count) =
+                receive::statements(&feed, self.receive, account.as_deref(), &known);
+            let done = self.database.transaction(statements);
+            let done = done.into_future(ctx.clone()).await;
+            let changed = done.map_err(Stopped::Database)?;
+            if changed.last() == Some(&0) {
+                return Ok(false);
+            }
+            report.received += count;
+            if !feed.more {
+                return Ok(true);
+            }
+        }
+    }
+
     async fn send_all<Effect, Event>(
         self,
         server: &Server,

@@ -193,7 +193,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`swift/EveryrustUI`](./swift/EveryrustUI)     | The SwiftUI renderer                                       |
 | [`android/everyrust-ui`](./android/everyrust-ui) | The Jetpack Compose renderer                             |
 | [`everyrust_share`](./everyrust_share)         | Share, copy, paste and open links ([a plugin](./docs/plugins.md)) |
-| [`everyrust_photos`](./everyrust_photos)       | Pick and take photos (a plugin)                            |
+| [`everyrust_photos`](./everyrust_photos)       | Pick photos and videos, and take photos (a plugin)         |
 | [`everyrust_device`](./everyrust_device)       | Version, device, languages and haptics (a plugin)          |
 | [`everyrust_files`](./everyrust_files)         | Open and save files (a plugin)                             |
 | [`everyrust_notifications`](./everyrust_notifications) | Reminders that the app plans (a plugin)            |
@@ -206,7 +206,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
 | [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
 | [`everyrust_db`](./everyrust_db)               | SQLite database capability                                 |
-| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection                   |
+| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection, and gets what others changed |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
 | [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add`, `dev` and `update` |

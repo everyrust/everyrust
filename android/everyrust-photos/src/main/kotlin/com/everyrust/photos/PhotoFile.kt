@@ -8,9 +8,11 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
@@ -49,6 +51,40 @@ internal fun copyPhoto(context: Context, photo: Uri, side: Int): Photo {
     val copy = Photo(Uri.fromFile(file).toString(), opaque.width, opaque.height)
     opaque.recycle()
     return copy
+}
+
+/** Copies the video as it is, because the picker lets the app read it only for a while. */
+internal fun copyVideo(context: Context, video: Uri): VideoFile {
+    val type = context.contentResolver.getType(video)
+    val ending = MimeTypeMap.getSingleton().getExtensionFromMimeType(type) ?: "mp4"
+    val file = File(folder(context), "${UUID.randomUUID()}.$ending")
+    try {
+        requireNotNull(context.contentResolver.openInputStream(video)) {
+                "this video can't be read"
+            }
+            .use { input -> file.outputStream().use { input.copyTo(it) } }
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            fun number(key: Int) = retriever.extractMetadata(key)?.toLongOrNull() ?: 0L
+            val width = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH).toInt()
+            val height = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT).toInt()
+            // A video that was taken upright is often stored on its side, with a turn.
+            val isTurned = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 == 90L
+            return VideoFile(
+                Uri.fromFile(file).toString(),
+                if (isTurned) height else width,
+                if (isTurned) width else height,
+                number(MediaMetadataRetriever.METADATA_KEY_DURATION),
+                file.length(),
+            )
+        } finally {
+            retriever.release()
+        }
+    } catch (error: Exception) {
+        file.delete()
+        throw error
+    }
 }
 
 /** Reads one of the copies, and no other file. */

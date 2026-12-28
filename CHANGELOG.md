@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `everyrust_sync` brings what the other devices changed. A `Synced` table is on the server and on
+  each device, and `Outbox::receive` gets its new, changed and removed rows. If two devices changed
+  the same row, the newest change of each field wins, by the time on the device, and a removed row
+  stays removed, also after a later edit. The server sends whole rows, and only it merges. `Report`
+  has the new field `received`. The feature `testing` has `TestServer`, a server in memory, which
+  also takes a merge of the app for a kind of rows.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
 - Added the plugin `everyrust_web_view`: a web page inside a screen, with `WKWebView` on iOS,
@@ -9,6 +15,10 @@
   in the browser of the platform: `ASWebAuthenticationSession` on iOS, and an Auth Tab or a Custom
   Tab on Android. The answer must have the `state` of the link. In a browser, a page of the app's
   own origin runs in the frame without that origin. It is not tried yet on a phone.
+- Added `PickVideos` and `PickMedia` to the plugin `everyrust_photos`, which pick videos, or photos
+  and videos together, with the picker of each platform. A video is a file, which `Video` plays.
+  Its `size` and, on iOS and Android, its `path` help to send a large one a part at a time.
+  In `tea-shop`, the card of a gift can have a video.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
   a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
 - Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,

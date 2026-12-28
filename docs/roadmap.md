@@ -48,8 +48,8 @@ real iPhone, and a change of a large app.
 
 ## Camera and photos
 
-Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo and gets the
-file, or nothing if the user closes the picker or the camera. A live camera picture inside a
+Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo or a video
+and gets the file, or nothing if the user closes the picker or the camera. A live camera picture inside a
 screen, such as for scanning a code, is a separate feature.
 
 ## Animations
@@ -85,6 +85,7 @@ privacy forms short.
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
 | Online or not | NWPathMonitor | ConnectivityManager | `navigator.onLine` |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
+| Pick videos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Take a photo (plugin) | UIImagePickerController | Camera app | File field |
 | Reminders that the app plans (plugin) | UserNotifications | AlarmManager, NotificationManager | None |
 | Open and save files (plugin) | UIDocumentPickerViewController | Storage Access Framework | File field, download |
@@ -97,7 +98,6 @@ privacy forms short.
 
 | | iOS | Android | Browser | Where |
 | --- | --- | --- | --- | --- |
-| Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |

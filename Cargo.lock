@@ -868,6 +868,7 @@ dependencies = [
  "everyrust_core",
  "everyrust_db",
  "everyrust_http",
+ "everyrust_sync",
  "everyrust_ui",
  "serde",
  "serde_json",
