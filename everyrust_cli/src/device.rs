@@ -24,7 +24,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    const fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Simulator => "iOS simulator",
             Self::Iphone => "iOS device",
@@ -342,18 +342,14 @@ pub fn launch(wanted: &str) -> Result<()> {
 /// The device for `everyrust run`. It is running when this returns.
 pub fn choose(wanted: Option<&str>) -> Result<Device> {
     let found = find();
+    // A phone that is not ready is said also with `-d`, as otherwise `-d ios` would quietly take
+    // a simulator instead of it.
+    for note in &found.notes {
+        println!("Not ready: {note}");
+    }
     let device = if let Some(wanted) = wanted {
-        matching(&found.devices, wanted).map_err(|error| {
-            let notes = found
-                .notes
-                .iter()
-                .map(|note| format!("\nNot ready: {note}"));
-            anyhow::anyhow!("{error:#}{}", notes.collect::<String>())
-        })?
+        matching(&found.devices, wanted)?
     } else {
-        for note in &found.notes {
-            println!("Not ready: {note}");
-        }
         let running: Vec<_> = found.running().collect();
         match running[..] {
             // The browser is always there, so it is last.
@@ -450,7 +446,7 @@ fn matching<'a>(devices: &'a [Device], wanted: &str) -> Result<&'a Device> {
 }
 
 fn start(device: &Device) -> Result<Device> {
-    println!("Starting {}", device.name);
+    println!("Starting the {} {}", device.kind.label(), device.name);
     match device.kind {
         Kind::Simulator => {
             tools::text(&mut xcrun(["simctl", "boot", &device.id]))?;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `everyrust run` now says why a phone is not ready also with `-d`, and whether it runs on a
+  simulator, an emulator or a device. Before, `-d ios` took a simulator without a word when the
+  iPhone was not ready.
 - Added the plugin `everyrust_sound`, which plays and records sound. `SoundPlayer` is the player of
   the platform in a screen: AVKit's `AVPlayerViewController` on iOS, Media3's Material 3
   `MiniController` on Android, and `<audio controls>` in a browser. `PlaySound` plays a short
