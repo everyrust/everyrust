@@ -661,7 +661,7 @@ mod tests {
         assert_eq!(request.operation.read(), Some(PickVideos::one()));
 
         let length = std::time::Duration::from_secs(4);
-        let video = VideoFile::new("file:///video.mov", 1080, 1920, length);
+        let video = VideoFile::new("file:///video.mov", 1080, 1920, length, 9_000_000);
         let _ = TeaShop.update(Event::VideoPicked(Ok(vec![video.clone()])), &mut model);
         let _ = TeaShop.update(Event::VideoPicked(Ok(vec![])), &mut model);
         assert_eq!(model.form.as_ref().unwrap().video, Some(video));

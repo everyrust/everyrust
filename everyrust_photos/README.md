@@ -53,13 +53,40 @@ video.player("Your video for the card")
 - **The whole video:** it is not made smaller. On iOS and Android, the app gets a copy of the file,
   which is gone when the app starts again, as with photos. A browser gives the file of the user
   itself.
-- **Its size and length:** `width`, `height` and `duration`, as it is shown, so a video that was
+- **Its shape and length:** `width`, `height` and `duration`, as it is shown, so a video that was
   taken upright is higher than wide.
 - **The format is the one of the camera,** such as HEVC in a `.mov` file from an iPhone. Each phone
-  plays its own videos, but a browser can't play all of them. Then it knows neither the size nor the
-  length, and they are 0.
-- **To send it,** `video.read()` gives the bytes, all at once in the memory. Look at the
-  `duration` first.
+  plays its own videos, but a browser can't play all of them. Then it knows neither the shape nor
+  the length, and they are 0.
+- **To send it,** `video.read()` gives the bytes, all at once in the memory. Look at its `size` in
+  bytes first.
+
+### A large video
+
+[`everyrust_http`](../everyrust_http) sends a body that is all in the memory, and can't send one
+from a file. So, for a large video, don't read all of it. On iOS and Android, `path()` says where
+the copy is, and the Rust part of the app can read it a part at a time, and send each part, if the
+server takes a video in parts:
+
+```rust,ignore
+use std::io::{self, Read, Seek, SeekFrom};
+
+/// The part `n` of the copy. It needs memory only for itself.
+fn part(video: &VideoFile, n: u64) -> io::Result<Vec<u8>> {
+    const PART: u64 = 8 * 1024 * 1024;
+    let mut file = std::fs::File::open(video.path().ok_or(io::ErrorKind::Unsupported)?)?;
+    file.seek(SeekFrom::Start(n * PART))?;
+    let mut bytes = Vec::new();
+    file.take(PART).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+// In `update`, with the way of the server to say which part it is:
+return Http::put(part_url).body_bytes(bytes).build().then_send(Event::PartSent);
+```
+
+A browser has no path, so there `path()` is `None`. Look at the `size` or the `duration` there,
+and say to the user if a video is too long.
 
 ## The camera
 
@@ -113,7 +140,12 @@ gift.
   photo.
 - A video is not made smaller or put into another format.
 - The app is not told while a photo or video comes from iCloud or Google Photos, or while a long
-  video is copied, which can take a while.
+  video is copied, which can take a while. Only what the platform shows itself is there. The plugin
+  adds nothing, because it would be a control of its own ([native first](../CLAUDE.md)).
+- A large video can't be sent from its file with `everyrust_http`, and a browser can only read all
+  of it at once. See [a large video](#a-large-video).
+- In a browser, the URL of a video works until the page closes, also when the app no longer shows
+  it. It is not a copy, so it needs little memory.
 - A browser reads only the kinds that it can show. Chromium can't read HEIC files.
 - A browser can't stop the user from choosing too many. Only the first ones are taken.
 - After a [hot reload](../everyrust_cli/README.md#hot-reload) in a browser, the copies are gone.

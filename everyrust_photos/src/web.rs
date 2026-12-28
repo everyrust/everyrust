@@ -32,7 +32,16 @@ pub async fn pick(pick: PickPhotos) -> Result<Vec<Photo>, PluginError> {
 pub async fn pick_videos(pick: PickVideos) -> Result<Vec<VideoFile>, PluginError> {
     let mut videos = Vec::new();
     for file in choose("video/*", pick.max, false).await? {
-        videos.push(video(&file).await?);
+        match video(&file).await {
+            Ok(video) => videos.push(video),
+            Err(error) => {
+                // The app gets none of them, so nothing else frees them.
+                for video in &videos {
+                    free(&video.url);
+                }
+                return Err(error);
+            }
+        }
     }
     Ok(videos)
 }
@@ -40,13 +49,29 @@ pub async fn pick_videos(pick: PickVideos) -> Result<Vec<VideoFile>, PluginError
 pub async fn pick_media(pick: PickMedia) -> Result<Vec<Media>, PluginError> {
     let mut media = Vec::new();
     for file in choose("image/*,video/*", pick.max, false).await? {
-        media.push(if file.type_().starts_with("video/") {
-            Media::Video(video(&file).await?)
+        let one = if file.type_().starts_with("video/") {
+            video(&file).await.map(Media::Video)
         } else {
-            Media::Photo(copy(&file, pick.side).await?)
-        });
+            copy(&file, pick.side).await.map(Media::Photo)
+        };
+        match one {
+            Ok(one) => media.push(one),
+            Err(error) => {
+                for one in &media {
+                    free(match one {
+                        Media::Photo(photo) => &photo.url,
+                        Media::Video(video) => &video.url,
+                    });
+                }
+                return Err(error);
+            }
+        }
     }
     Ok(media)
+}
+
+fn free(url: &str) {
+    let _ = Url::revoke_object_url(url);
 }
 
 pub async fn take(take: TakePhoto) -> Result<Option<Photo>, PluginError> {
@@ -81,30 +106,57 @@ async fn choose(accept: &str, max: u16, camera: bool) -> Result<Vec<File>, JsVal
 }
 
 /// The file itself, which the browser keeps as it is now, so it needs no copy.
+///
+/// Its URL lives as long as the page, because the app decides how long it shows the video.
 async fn video(file: &File) -> Result<VideoFile, PluginError> {
-    let url = Url::create_object_url_with_blob(file)?;
     let player: HtmlVideoElement = document().create_element("video")?.unchecked_into();
     player.set_preload("metadata");
+    // Its own URL, which is freed right after, whatever happens.
+    let probe = Probe(Url::create_object_url_with_blob(file)?);
+    let mut handlers = None;
     let read = Promise::new(&mut |done, _| {
-        let done = Closure::once_into_js(move || done.call0(&JsValue::NULL));
-        for event in ["loadedmetadata", "error"] {
-            let _ = player.add_event_listener_with_callback(event, done.unchecked_ref());
-        }
+        // One for each, because both can come. A second answer does nothing.
+        let answer = move || {
+            let _ = done.call0(&JsValue::NULL);
+        };
+        let loaded = Closure::<dyn FnMut()>::new(answer.clone());
+        let failed = Closure::<dyn FnMut()>::new(answer);
+        player.set_onloadedmetadata(Some(loaded.as_ref().unchecked_ref()));
+        player.set_onerror(Some(failed.as_ref().unchecked_ref()));
+        handlers = Some((loaded, failed));
     });
-    player.set_src(&url);
+    player.set_src(&probe.0);
     JsFuture::from(read).await?;
+    player.set_onloadedmetadata(None);
+    player.set_onerror(None);
+    drop(handlers);
     // All are 0 if the browser can't play it, such as HEVC in Firefox.
-    let side = |pixels: u32| u16::try_from(pixels).unwrap_or(u16::MAX);
+    let length = |pixels: u32| u16::try_from(pixels).unwrap_or(u16::MAX);
     let seconds = Some(player.duration()).filter(|seconds| seconds.is_finite() && *seconds > 0.0);
     let duration = seconds.map_or(Duration::ZERO, Duration::from_secs_f64);
+    let (width, height) = (length(player.video_width()), length(player.video_height()));
     player.remove_attribute("src")?;
     player.load();
+    drop(probe);
+    // The size of a `File` is a whole number, kept in a JavaScript number.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let bytes = file.size() as u64;
     Ok(VideoFile::new(
-        url,
-        side(player.video_width()),
-        side(player.video_height()),
+        Url::create_object_url_with_blob(file)?,
+        width,
+        height,
         duration,
+        bytes,
     ))
+}
+
+/// A URL that is freed when it is dropped.
+struct Probe(String);
+
+impl Drop for Probe {
+    fn drop(&mut self) {
+        free(&self.0);
+    }
 }
 
 /// An upright and smaller copy as a JPEG file.

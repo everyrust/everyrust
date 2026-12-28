@@ -27,7 +27,7 @@
 #[cfg(target_arch = "wasm32")]
 mod web;
 
-use std::{future::Future, time::Duration};
+use std::{future::Future, path::PathBuf, time::Duration};
 
 use everyrust_core::{Request, command::RequestBuilder};
 use everyrust_ui::{
@@ -330,7 +330,7 @@ impl Photo {
 /// a browser the file of the user.
 ///
 /// **The copy is gone when the app starts again.** To keep the video or to send it to a server,
-/// [`read`](Self::read) it.
+/// [`read`](Self::read) it, or, if it is large, read it from its [`path`](Self::path).
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct VideoFile {
     url: String,
@@ -338,23 +338,68 @@ pub struct VideoFile {
     height: u16,
     /// In milliseconds.
     duration: u64,
+    /// In bytes.
+    size: u64,
 }
 
 impl VideoFile {
     /// For the tests of an app. In the app, a video comes from [`PickVideos`] or [`PickMedia`].
-    pub fn new(url: impl Into<String>, width: u16, height: u16, duration: Duration) -> Self {
+    /// `size` is in bytes.
+    pub fn new(
+        url: impl Into<String>,
+        width: u16,
+        height: u16,
+        duration: Duration,
+        size: u64,
+    ) -> Self {
         Self {
             url: url.into(),
             width,
             height,
             duration: u64::try_from(duration.as_millis()).unwrap_or(u64::MAX),
+            size,
         }
     }
 
     /// For [`Video::new`]. It works only in this app, and until the app starts again.
+    ///
+    /// It is a `file:` URL on iOS and Android, and a `blob:` URL in a browser.
     #[must_use]
     pub fn url(&self) -> &str {
         &self.url
+    }
+
+    /// Where the copy is on iOS and Android, to read it a part at a time with [`std::fs::File`],
+    /// such as to send it to a server in parts. It is `None` in a browser, which has no paths.
+    #[must_use]
+    pub fn path(&self) -> Option<PathBuf> {
+        let path = self.url.strip_prefix("file://")?;
+        let mut bytes = Vec::with_capacity(path.len());
+        let mut rest = path.as_bytes();
+        // The URL encodes some characters, such as a space as `%20`.
+        while let Some((&byte, after)) = rest.split_first() {
+            let hex = after
+                .get(..2)
+                .filter(|hex| hex.iter().all(u8::is_ascii_hexdigit));
+            let hex = hex.and_then(|hex| std::str::from_utf8(hex).ok());
+            match hex.map(|hex| u8::from_str_radix(hex, 16)) {
+                Some(Ok(decoded)) if byte == b'%' => {
+                    bytes.push(decoded);
+                    rest = &after[2..];
+                }
+                _ => {
+                    bytes.push(byte);
+                    rest = after;
+                }
+            }
+        }
+        String::from_utf8(bytes).ok().map(PathBuf::from)
+    }
+
+    /// In bytes, to decide whether to [`read`](Self::read) it.
+    #[must_use]
+    pub const fn size(&self) -> u64 {
+        self.size
     }
 
     /// In pixels, as it is shown: a video that was taken upright is higher than wide. It is 0 if
@@ -391,7 +436,7 @@ impl VideoFile {
     /// Reads the whole file: `video.read().then_send(Event::VideoRead)`.
     ///
     /// All its bytes are in the memory at once, and a minute of video can have 100 MB, so look at
-    /// the [`duration`](Self::duration) first.
+    /// the [`size`](Self::size) first. For a larger one, use the [`path`](Self::path).
     #[must_use]
     pub fn read<Effect, Event>(
         &self,
@@ -448,10 +493,17 @@ mod tests {
         assert_eq!(pick, r#"{"max":5,"side":800}"#);
         let media: Vec<Media> = serde_json::from_str(
             r#"[{"photo":{"url":"file:///a.jpg","width":4,"height":3}},
-                {"video":{"url":"file:///b.mov","width":1080,"height":1920,"duration":2500}}]"#,
+                {"video":{"url":"file:///b.mov","width":1080,"height":1920,"duration":2500,
+                 "size":9000}}]"#,
         )
         .unwrap();
-        let video = VideoFile::new("file:///b.mov", 1080, 1920, Duration::from_millis(2500));
+        let video = VideoFile::new(
+            "file:///b.mov",
+            1080,
+            1920,
+            Duration::from_millis(2500),
+            9000,
+        );
         let photo = Photo::new("file:///a.jpg", 4, 3);
         assert_eq!(media, [Media::Photo(photo), Media::Video(video)]);
     }
@@ -459,14 +511,14 @@ mod tests {
     #[test]
     fn a_video_plays_with_its_shape() {
         let widget = |video: Video| Node::<()>::from(video).widget().clone();
-        let video = VideoFile::new("file:///b.mov", 1080, 1920, Duration::from_secs(3));
+        let video = VideoFile::new("file:///b.mov", 1080, 1920, Duration::from_secs(3), 0);
         assert_eq!(video.duration(), Duration::from_secs(3));
         assert_eq!(
             widget(video.player("Card")),
             widget(Video::new("file:///b.mov", "Card").ratio(1080, 1920))
         );
         // A browser that can't play it doesn't know its shape.
-        let unknown = VideoFile::new("blob:1", 0, 0, Duration::ZERO);
+        let unknown = VideoFile::new("blob:1", 0, 0, Duration::ZERO, 0);
         assert_eq!(
             widget(unknown.player("Card")),
             widget(Video::new("blob:1", "Card"))
@@ -475,7 +527,7 @@ mod tests {
 
     #[test]
     fn a_video_is_read_like_a_photo() {
-        let video = VideoFile::new("file:///b.mov", 4, 3, Duration::ZERO);
+        let video = VideoFile::new("file:///b.mov", 4, 3, Duration::ZERO, 0);
         let mut command: Command<UiEffect, Result<Vec<u8>, PluginError>> =
             video.read().then_send(|bytes| bytes);
         let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
@@ -483,5 +535,17 @@ mod tests {
             url: "file:///b.mov".into(),
         };
         assert_eq!(request.operation.read(), Some(read));
+    }
+
+    #[test]
+    fn a_large_video_is_read_from_its_path() {
+        let video = |url| VideoFile::new(url, 4, 3, Duration::ZERO, 0);
+        let copy = video("file:///var/My%20App/Caches/b.mov");
+        assert_eq!(copy.path(), Some(PathBuf::from("/var/My App/Caches/b.mov")));
+        assert_eq!(
+            video("file:///a/100%").path(),
+            Some(PathBuf::from("/a/100%"))
+        );
+        assert_eq!(video("blob:https://shop.example/1").path(), None);
     }
 }

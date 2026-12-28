@@ -245,9 +245,10 @@ private enum PhotoFile {
             height = Int(abs(shown.height).rounded())
         }
         let seconds = duration.isNumeric ? duration.seconds : 0
+        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         return VideoFile(
             url: file.absoluteString, width: width, height: height,
-            duration: Int((seconds * 1000).rounded()))
+            duration: Int((seconds * 1000).rounded()), size: size)
     }
 
     /// Reads one of the copies, and no other file.
@@ -298,6 +299,8 @@ private struct VideoFile: Encodable, Sendable {
     let height: Int
     /// In milliseconds.
     let duration: Int
+    /// In bytes.
+    let size: Int
 }
 
 /// One of the two. Rust reads `{"photo": ...}` or `{"video": ...}`.

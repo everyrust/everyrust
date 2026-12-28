@@ -117,9 +117,15 @@ private class Pick(max: Int) : ActivityResultContract<PickVisualMediaRequest, Li
 
 @Serializable internal class Photo(val url: String, val width: Int, val height: Int)
 
-/** [duration] is in milliseconds. */
+/** [duration] is in milliseconds, and [size] in bytes. */
 @Serializable
-internal class VideoFile(val url: String, val width: Int, val height: Int, val duration: Long)
+internal class VideoFile(
+    val url: String,
+    val width: Int,
+    val height: Int,
+    val duration: Long,
+    val size: Long,
+)
 
 /** One of the two. Rust reads `{"photo": ...}` or `{"video": ...}`, without the other one. */
 @Serializable internal class Media(val photo: Photo? = null, val video: VideoFile? = null)

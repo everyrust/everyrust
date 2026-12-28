@@ -76,6 +76,7 @@ internal fun copyVideo(context: Context, video: Uri): VideoFile {
                 if (isTurned) height else width,
                 if (isTurned) width else height,
                 number(MediaMetadataRetriever.METADATA_KEY_DURATION),
+                file.length(),
             )
         } finally {
             retriever.release()
