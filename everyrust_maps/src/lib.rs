@@ -1,5 +1,5 @@
 //! A map with markers, as a plugin of Everyrust: `MapKit` on iOS, Google Maps on Android, and a link
-//! to a maps website in a browser.
+//! to Google Maps in a browser.
 //!
 //! The [README](https://github.com/everyrust/everyrust/tree/main/everyrust_maps) says how to add it
 //! to an app, and what Android needs from Google.
@@ -95,8 +95,8 @@ impl Marker {
 ///
 /// | | iOS | Android | Browser |
 /// | --- | --- | --- | --- |
-/// | Shows | The `Map` of `MapKit` | Google Maps, with `maps-compose` | A link for each marker, to a maps website |
-/// | A tap on a marker | Selects it | Shows its title | Opens the website |
+/// | Shows | The `Map` of `MapKit` | Google Maps, with `maps-compose` | A link for each marker, to Google Maps |
+/// | A tap on a marker | Selects it | Shows its title | Opens Google Maps |
 ///
 /// The user can move and zoom the map. When the center or the distance changes, the map goes
 /// there again. Put it in a [`Node`] with `.into()`, or with [`on_tap`](Self::on_tap).
@@ -155,8 +155,9 @@ impl Map {
         self
     }
 
-    /// The map, which sends the id of a [`Marker`] when the user taps it. **A browser sends
-    /// nothing,** because its link opens the website.
+    /// The map, which sends the id of a [`Marker`] when the user taps it. In a browser, a click on
+    /// the link of a marker sends it, and opens Google Maps too. The link to the center, when
+    /// there is no marker, sends nothing.
     pub fn on_tap<Event>(
         mut self,
         on_tap: impl Fn(String) -> Event + Send + Sync + 'static,
@@ -165,16 +166,13 @@ impl Map {
         plugin::node(&self, on_tap)
     }
 
-    /// A link to the place on a maps website, as a browser shows it.
+    /// A link to the place in Google Maps, as a browser shows it. It is the format of Google for
+    /// every platform, and it opens the Google Maps app where there is one.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    fn link(&self, place: Coordinate) -> String {
-        // About 1000 pixels of a screen, with 256 for the whole Earth at zoom 0.
-        let earth = 40_075_016.7 * place.latitude.to_radians().cos();
-        let zoom = (4.0 * earth / self.metres).log2().round().clamp(1.0, 19.0);
+    fn link(place: Coordinate) -> String {
         let (latitude, longitude) = (place.latitude, place.longitude);
-        format!(
-            "https://www.openstreetmap.org/?mlat={latitude:.5}&mlon={longitude:.5}#map={zoom}/{latitude:.5}/{longitude:.5}"
-        )
+        // `%2C` is the comma between the two.
+        format!("https://www.google.com/maps/search/?api=1&query={latitude:.5}%2C{longitude:.5}")
     }
 }
 
@@ -267,13 +265,14 @@ mod tests {
 
     #[test]
     fn the_link_shows_the_place() {
-        let map = paro();
         assert_eq!(
-            map.link(map.center),
-            "https://www.openstreetmap.org/?mlat=27.43000&mlon=89.41000#map=11/27.43000/89.41000"
+            Map::link(paro().center),
+            "https://www.google.com/maps/search/?api=1&query=27.43000%2C89.41000"
         );
-        let near = Map::new("Shop", Coordinate::new(0.0, 0.0), 500.0);
-        assert!(near.link(near.center).ends_with("#map=18/0.00000/0.00000"));
+        assert_eq!(
+            Map::link(Coordinate::new(-33.8568, 151.2153)),
+            "https://www.google.com/maps/search/?api=1&query=-33.85680%2C151.21530"
+        );
     }
 
     #[test]

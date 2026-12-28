@@ -1,7 +1,7 @@
 # Everyrust Maps
 
 A plugin that shows a place on a map, with markers. Each platform shows its own map, and a browser
-shows a link to the place on a maps website.
+shows a link to the place in Google Maps.
 
 ```rust,ignore
 use everyrust_maps::{Coordinate, Map, Marker};
@@ -19,9 +19,9 @@ column.child(map.on_tap(Event::MarkerTapped))
 
 | | iOS | Android | Browser |
 | --- | --- | --- | --- |
-| Shows | MapKit's `Map` | Google Maps, with `maps-compose` | A link to OpenStreetMap, for each marker |
+| Shows | MapKit's `Map` | Google Maps, with `maps-compose` | A link to Google Maps, for each marker |
 | A marker | MapKit's `Marker`, with its title | Google's `Marker`, with its title above it after a tap | The text of the link |
-| A tap on a marker | Selects it, and sends the event | Shows the title, and sends the event | Opens the website in a new tab, and sends nothing |
+| A tap on a marker | Selects it, and sends the event | Shows the title, and sends the event | Opens Google Maps in a new tab, and sends the event |
 | Screen reader | VoiceOver reads the markers | TalkBack reads the markers | A link, or a list of links |
 | Light and dark | The system's | The system's | The browser's |
 
@@ -31,9 +31,26 @@ column.child(map.on_tap(Event::MarkerTapped))
 - **The label** says what the map shows, for VoiceOver and TalkBack. In a browser, it is the text of
   the link if there is no marker, and the name of the list if there are several.
 - **The event** comes when the user taps a marker on Android, and when a marker gets selected on
-  iOS. So on iOS, a tap on the marker that is already selected sends nothing.
+  iOS. So on iOS, a tap on the marker that is already selected sends nothing. This is how MapKit
+  works, and the platforms may differ here. In a browser, a click on the link of a marker sends
+  the event, and the link opens too.
 - **A browser** has no map control, and Everyrust does not draw one. One marker is one link, and
-  several are a list of links. Without a marker, the link goes to the center.
+  several are a list of links. Without a marker, the link goes to the center, and a click on it
+  sends nothing. The links are
+  [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started), the
+  format of Google for every platform. On a phone with the Google Maps app, the app opens. They
+  have no zoom, so Google Maps picks it, and not `metres`.
+
+## Not yet
+
+These are not in this version:
+
+- The position of the user on the map.
+- Routes.
+- Groups of many markers, as one marker.
+- Other styles and types of map, such as satellite.
+- A camera that shows all the markers.
+- An event when the user moves the map.
 
 ## Add it to an app
 

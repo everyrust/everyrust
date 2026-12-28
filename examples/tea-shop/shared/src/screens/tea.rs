@@ -62,7 +62,7 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
         )
 }
 
-/// A map of the place in a phone app, and a link to a maps website in a browser.
+/// A map of the place in a phone app, and a link to Google Maps in a browser.
 fn origin(tea: &Tea) -> Map {
     let place = Coordinate::new(tea.place.0, tea.place.1);
     Map::new(tea.origin, place, 200_000.0).marker(Marker::new(tea.id, tea.origin, place))

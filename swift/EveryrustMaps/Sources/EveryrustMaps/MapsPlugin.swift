@@ -37,6 +37,8 @@ private struct PlaceMapView: View {
         }
         // The user moved the map, and the app wants another place.
         .onChange(of: map.place) { position = map.camera }
+        // Only a change of the selection sends, as MapKit tells it. A tap on the marker that is
+        // already selected sends nothing.
         .onChange(of: selected) { _, id in
             if map.taps, let id { send(id) }
         }

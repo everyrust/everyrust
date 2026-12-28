@@ -11,7 +11,7 @@ are below.
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
 | 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Done: [`everyrust_photos`](../everyrust_photos) |
 | 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
-| 5. Maps | MapKit | Google Maps, with a key of the app | A link to a maps website | Done: [`everyrust_maps`](../everyrust_maps) |
+| 5. Maps | MapKit | Google Maps, with a key of the app | A link to Google Maps | Done: [`everyrust_maps`](../everyrust_maps) |
 
 A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
 browsers have no control, so we look at the options first.
@@ -66,11 +66,12 @@ the user taps one.
 - **iOS:** MapKit's `Map`, which needs no key.
 - **Android:** Google Maps, with `maps-compose`. Each app brings its own key from Google, and the
   phone needs Google Play services.
-- **Browser:** there is no map control, and we don't draw one. A link opens the place on a maps
-  website, so there is no map library and no server for maps.
+- **Browser:** there is no map control, and we don't draw one. A link opens the place in Google
+  Maps, so there is no map library and no server for maps.
 
-Not there yet: the position of the user on the map, routes, groups of many markers, and other
-looks of the map.
+Not there yet: the position of the user on the map, routes, groups of many markers, other
+looks of the map, a camera that shows all the markers, and an event when the user moves the map.
+The [README](../everyrust_maps/README.md#not-yet) lists them.
 
 ## Every native library that apps need
 
@@ -100,7 +101,7 @@ privacy forms short.
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
-| Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to a maps website |
+| Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to Google Maps |
 
 ### Must have
 

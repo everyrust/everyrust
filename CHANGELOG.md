@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Added the plugin `everyrust_maps`, a map of a place with markers: MapKit on iOS, Google Maps on
-  Android with a key of the app, and a link to a maps website in a browser. In `tea-shop`, each tea
+  Android with a key of the app, and a link to Google Maps in a browser. In `tea-shop`, each tea
   shows where it grows.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
