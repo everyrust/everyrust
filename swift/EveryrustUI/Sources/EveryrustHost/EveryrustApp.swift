@@ -35,20 +35,17 @@ public struct EveryrustApp: View {
         #endif
     }
 
-    /// Starts the Rust app as soon as iOS has launched the process, also when it gets no window,
-    /// such as for work in the background. Call it in the `init` of your `App`, with the same
-    /// plugins as `EveryrustApp(plugins:)`, which then shows this app.
-    public static func start(plugins: [any Plugin] = []) {
-        early = plugins
-        // Right after the launch, which some plugins want to see first.
-        Task { if let early { _ = startEngine(early) } }
+    /// Lets a plugin start the Rust app without a window, such as for work in the background. Call
+    /// it in the `init` of your `App`, with the same plugins as `EveryrustApp(plugins:)`.
+    ///
+    /// Nothing starts yet. The Rust app starts when its UI opens, or when the system gives a
+    /// plugin time without a window. Both use the same app, whichever comes first.
+    public static func prepare(plugins: [any Plugin] = []) {
+        PluginRegistry.starter = { startEngine(plugins).plugins }
     }
 
     private func start() -> Engine { startEngine(plugins) }
 }
-
-/// The plugins of `EveryrustApp.start`.
-@MainActor private var early: [any Plugin]?
 
 @MainActor private func startEngine(_ plugins: [any Plugin]) -> Engine {
     if let engine { return engine }

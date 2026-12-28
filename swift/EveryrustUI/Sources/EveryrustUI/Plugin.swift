@@ -33,6 +33,9 @@ public final class PluginRegistry {
     var onOpen: (URL) -> Void = { _ in }
     /// And of the work in the background.
     var onBackground: (String) -> Bool = { _ in false }
+    var onBackgroundEnded: (String) -> Void = { _ in }
+    /// `EveryrustApp.prepare(plugins:)` in `EveryrustHost` sets it.
+    package static var starter: (@MainActor () -> PluginRegistry)?
 
     init(_ plugins: [any Plugin]) {
         for plugin in plugins { plugin.register(in: self) }
@@ -83,6 +86,15 @@ public final class PluginRegistry {
     /// name. The app gets the `background` event of `export_app!`. Gives false if the app can't
     /// take it, for example because it has no such event.
     public func background(_ name: String) -> Bool { onBackground(name) }
+
+    /// Tells the app that the time for its work in the background with this name is over. The app
+    /// gets the `background` event of `export_app!` again, so that it can stop the work.
+    public func backgroundEnded(_ name: String) { onBackgroundEnded(name) }
+
+    /// Starts the Rust app without its UI if it is not running yet, and gives its plugins. This is
+    /// for a plugin that the system wakes, such as for work in the background. Gives nil if the app
+    /// did not call `EveryrustApp.prepare(plugins:)`.
+    public static func start() -> PluginRegistry? { starter?() }
 
     func run(_ name: String, _ input: String) async -> EffectResult {
         guard let call = calls[name] else {

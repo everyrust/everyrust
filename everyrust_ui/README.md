@@ -495,7 +495,7 @@ Event::PhaseChanged(Phase::Foreground) => load_again(),
 - Turning an Android phone is not a change.
 - For work while the app is not on screen, such as sending what waits, the plugin
   [`everyrust_background`](../everyrust_background) asks the system for time, and the app gets the
-  event `background`.
+  event `background` with a `BackgroundTime`. For it, the Rust code can start without a window.
 
 ## With and without a network
 

@@ -18,6 +18,7 @@ import com.everyrust.ui.Plugin
 import com.everyrust.ui.PluginRegistry
 import java.lang.ref.WeakReference
 import java.time.Duration
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,8 +27,9 @@ import kotlinx.serialization.Serializable
 /**
  * The Android part of the crate `everyrust_background`, with WorkManager.
  *
- * Android starts the process without the activity for the work, so start the Rust app in
- * `Application.onCreate`: `startEveryrust(this, "my_app", listOf(BackgroundPlugin()))`.
+ * Android starts the process without the activity for the work, so say in `Application.onCreate`
+ * which Rust app the worker starts: `prepareEveryrust("my_app", listOf(BackgroundPlugin()))`. It
+ * starts only when the work runs, or when the UI opens.
  */
 class BackgroundPlugin : Plugin {
     override fun register(registry: PluginRegistry) {
@@ -54,7 +56,7 @@ private suspend fun schedule(work: WorkManager, task: ScheduleTask) {
             .setRequiredNetworkType(network)
             .setRequiresCharging(task.charging)
             .build()
-    val input = workDataOf(NAME to task.name)
+    val input = workDataOf(NAME to task.name, REPEATS to task.repeats)
     val delay = Duration.ofSeconds(task.seconds)
     if (task.repeats) {
         work.cancelUniqueWork(once(task.name))
@@ -86,6 +88,7 @@ private fun every(name: String) = "everyrust_background.every.$name"
 private fun once(name: String) = "everyrust_background.once.$name"
 
 private const val NAME = "everyrust_background.name"
+private const val REPEATS = "everyrust_background.repeats"
 private const val TAG = "Everyrust"
 
 /** WorkManager starts it, also when the app is closed. */
@@ -93,9 +96,22 @@ internal class BackgroundWorker(context: Context, parameters: WorkerParameters) 
     CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val name = inputData.getString(NAME) ?: return Result.failure()
-        val success = withContext(Dispatchers.Main) { Tasks.run(name) }
-        return if (success) Result.success() else Result.failure()
+        val repeats = inputData.getBoolean(REPEATS, false)
+        return when (withContext(Dispatchers.Main) { Tasks.run(applicationContext, name) }) {
+            Outcome.Done -> Result.success()
+            // Work that repeats runs again in its next interval anyway.
+            Outcome.Failed -> if (repeats) Result.failure() else Result.retry()
+            Outcome.NotTaken -> Result.failure()
+        }
     }
+}
+
+private enum class Outcome {
+    Done,
+    /** The app said `FinishTask::failed`. */
+    Failed,
+    /** There is no app for the work, so trying again would not help. */
+    NotTaken,
 }
 
 /** The work that runs now. Only for the main thread. */
@@ -105,23 +121,27 @@ private object Tasks {
     private val running = HashMap<String, CompletableDeferred<Boolean>>()
 
     /**
-     * Waits until the app says that it is done. WorkManager cancels it when the time is over, after
-     * 10 minutes, or when the conditions are gone.
+     * Starts the Rust app if it is not running yet, and waits until it says that it is done.
+     * WorkManager cancels it when the time is over, after 10 minutes, or when the conditions are
+     * gone, and the app then hears that the time is over.
      */
-    suspend fun run(name: String): Boolean {
-        val registry = registry.get()
+    suspend fun run(context: Context, name: String): Outcome {
+        val registry = registry.get() ?: PluginRegistry.start(context)
         if (registry == null) {
-            Log.e(TAG, "No app took the work $name. Call startEveryrust in Application.onCreate")
-            return false
+            Log.e(TAG, "No app for the work $name. Call prepareEveryrust in Application.onCreate")
+            return Outcome.NotTaken
         }
         val done = CompletableDeferred<Boolean>()
         running.put(name, done)?.complete(false)
         try {
             if (!registry.background(name)) {
                 Log.e(TAG, "The app did not take the work $name. Its export_app! needs a background")
-                return false
+                return Outcome.NotTaken
             }
-            return done.await()
+            return if (done.await()) Outcome.Done else Outcome.Failed
+        } catch (e: CancellationException) {
+            if (running[name] === done) registry.backgroundEnded(name)
+            throw e
         } finally {
             if (running[name] === done) running.remove(name)
         }

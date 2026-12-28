@@ -11,3 +11,18 @@ pub enum Phase {
     /// save now what has to stay, and don't start long work.
     Background,
 }
+
+/// Time that the platform gives the app for its work in the background, with the name of that
+/// work. The plugin `everyrust_background` plans such work.
+///
+/// Give [`export_app!`](crate::export_app) an event for it as `background`. The platform can start
+/// the app for it without a window, and then the app gets its `start` event first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BackgroundTime {
+    /// The work with this name can run now. Say `FinishTask` of `everyrust_background` when it is
+    /// done.
+    Started(String),
+    /// The time for the work with this name is over, before the app said that it is done. The
+    /// platform ends the run as failed and can stop the app soon, so stop the work now.
+    Ended(String),
+}

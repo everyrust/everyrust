@@ -51,6 +51,7 @@ internal constructor(
 
     /** The engine hears of the work in the background here. */
     internal var onBackground: (String) -> Boolean = { false }
+    internal var onBackgroundEnded: (String) -> Unit = {}
 
     init {
         plugins.forEach { it.register(this) }
@@ -110,6 +111,24 @@ internal constructor(
      */
     fun background(name: String): Boolean = onBackground(name)
 
+    /**
+     * Tells the app that the time for its work in the background with this name is over. The app
+     * gets the `background` event of `export_app!` again, so that it can stop the work. Call it on
+     * the main thread.
+     */
+    fun backgroundEnded(name: String) = onBackgroundEnded(name)
+
+    companion object {
+        /**
+         * Starts the Rust app without its UI if it is not running yet, and gives its plugins. This
+         * is for a plugin that the system wakes, such as for work in the background. Gives null if
+         * the app did not call [prepareEveryrust]. Call it on the main thread.
+         */
+        fun start(context: Context): PluginRegistry? = startPrepared(context)?.plugins
+
+        private const val TAG = "Everyrust"
+    }
+
     internal fun run(name: String, input: String, done: (EffectResult) -> Unit) {
         val call = calls[name]
         val context = activity.get() ?: app
@@ -143,9 +162,5 @@ internal constructor(
         } else {
             view(input, send, modifier)
         }
-    }
-
-    private companion object {
-        const val TAG = "Everyrust"
     }
 }

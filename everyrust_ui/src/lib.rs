@@ -85,7 +85,7 @@ pub use node::{
     MultiSelect, Navigation, Node, Row, RowAction, Screen, Select, Stepper, Tabs, Text, TextField,
     TextStyle, TimePicker, Toggle, Transition, Video, View, Widget,
 };
-pub use phase::Phase;
+pub use phase::{BackgroundTime, Phase};
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
 pub use secure::{SecureStorage, SecureStorageError, SecureStorageOperation};
 pub use theme::{Color, Corners, Theme};
@@ -108,10 +108,10 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 /// and short messages.
 pub mod prelude {
     pub use crate::{
-        Accordion, Alert, Align, Animated, Button, Card, Checkbox, Clock, Color, Column, Corners,
-        Database, Date, DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName,
-        Image, Link, List, Message, MultiSelect, Navigation, Node, Phase, Row, Screen,
-        SecureStorage, Select, Statement, Stepper, Storage, Tabs, Text, TextField, Theme, Time,
-        TimePicker, Toggle, Transition, UiEffect, UiRuntime, Video, View, Width, params,
+        Accordion, Alert, Align, Animated, BackgroundTime, Button, Card, Checkbox, Clock, Color,
+        Column, Corners, Database, Date, DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http,
+        Icon, IconName, Image, Link, List, Message, MultiSelect, Navigation, Node, Phase, Row,
+        Screen, SecureStorage, Select, Statement, Stepper, Storage, Tabs, Text, TextField, Theme,
+        Time, TimePicker, Toggle, Transition, UiEffect, UiRuntime, Video, View, Width, params,
     };
 }

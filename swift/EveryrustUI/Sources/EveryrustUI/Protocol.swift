@@ -493,6 +493,7 @@ struct UIEvent: Encodable {
         case online(Bool)
         case link(url: String)
         case background(name: String)
+        case backgroundEnded(name: String)
         case plugin(output: String)
 
         private enum Keys: String, CodingKey {
@@ -553,6 +554,9 @@ struct UIEvent: Encodable {
                 try c.encode(url, forKey: .url)
             case .background(let name):
                 try c.encode("background", forKey: .type)
+                try c.encode(name, forKey: .name)
+            case .backgroundEnded(let name):
+                try c.encode("backgroundEnded", forKey: .type)
                 try c.encode(name, forKey: .name)
             case .plugin(let output):
                 try c.encode("plugin", forKey: .type)

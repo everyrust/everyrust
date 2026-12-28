@@ -78,6 +78,9 @@ pub enum Action {
     /// The platform gives the app time for its work in the background with this name, such as
     /// with `everyrust_background`. It goes the same way as [`Resize`](Self::Resize).
     Background { name: String },
+    /// The time for the work with this name is over. It goes the same way as
+    /// [`Resize`](Self::Resize).
+    BackgroundEnded { name: String },
     /// The view of a plugin says what the user did, in JSON.
     Plugin { output: String },
 }

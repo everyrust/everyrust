@@ -7,9 +7,10 @@ import SwiftUI
 struct AppMain: App {
     private let plugins: [any Plugin] = [BackgroundPlugin()]
 
-    /// iOS can start the app only to send the bills, without a window.
+    /// iOS can start the app only to send the bills, without a window. The Rust app then starts
+    /// when the work runs.
     init() {
-        EveryrustApp.start(plugins: plugins)
+        EveryrustApp.prepare(plugins: plugins)
     }
 
     var body: some Scene {

@@ -59,8 +59,9 @@ pub enum Event {
     Sold(Result<Vec<u64>, DatabaseError>),
     BillsLoaded(Result<Vec<Bill>, DatabaseError>),
     TotalsLoaded(Result<Option<Totals>, DatabaseError>),
-    /// The platform gives the app time while it is not on screen.
-    Background(String),
+    /// The platform gives the app time while it is not on screen, or that time is over. It can
+    /// come after a `Started` without a window.
+    Background(BackgroundTime),
     /// About the work in the background. It is not available in a browser, which is fine.
     BackgroundAnswered(Result<(), PluginError>),
 }
@@ -75,10 +76,12 @@ impl App for Shop {
         match event {
             Event::Started => return load(model).and(send(model)).and(plan_sending()),
             Event::Sold(Ok(_)) => return load(model).and(send(model)),
-            Event::Background(name) => {
+            Event::Background(BackgroundTime::Started(name)) => {
                 model.background = Some(name);
                 return send(model);
             }
+            // The bills that were not sent yet stay in the outbox for the next time.
+            Event::Background(BackgroundTime::Ended(_)) => model.background = None,
             Event::BackgroundAnswered(_) => return Command::done(),
             Event::PhaseChanged(Phase::Foreground)
             | Event::OnlineChanged(true)

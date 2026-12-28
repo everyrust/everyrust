@@ -3,8 +3,9 @@
 //!
 //! The app gives the work a name and asks the platform to plan it with [`ScheduleTask`]. When the
 //! system gives the app time, it starts the app without a window if it has to, and the app gets
-//! the `background` event of `export_app!` with that name. The app does the work, and then says
-//! [`FinishTask`]. The
+//! the `background` event of `export_app!` with `BackgroundTime::Started` and that name. The app
+//! does the work, and then says [`FinishTask`]. If the time is over first, the app gets
+//! `BackgroundTime::Ended`. The
 //! [README](https://github.com/everyrust/everyrust/tree/main/everyrust_background) says how to add
 //! it to an app. In tests of your app, [`PluginOperation::read`] gives you what it asked for:
 //!
@@ -73,8 +74,8 @@ impl ScheduleTask {
         }
     }
 
-    /// Once, not before `after` from now. It is not planned again after it ran, also not if it
-    /// failed.
+    /// Once, not before `after` from now. If it failed, Android tries again later, and iOS does
+    /// not.
     #[must_use]
     pub fn once(name: impl Into<String>, after: Duration) -> Self {
         Self {
@@ -164,10 +165,10 @@ impl Call for CancelTask {
 /// time the next time if it waits for nothing. After this, the platform can stop the app at any
 /// moment.
 ///
-/// The time is short: about 30 seconds on iOS, and 10 minutes on Android. When it is over, the
-/// platform ends the work as failed, and stops the app soon after. A `FinishTask` after that does
-/// nothing. So keep the work safe to stop at any point and to do again, as the outbox of
-/// `everyrust_sync` is.
+/// The time is short: about 30 seconds on iOS, and 10 minutes on Android. When it is over, the app
+/// gets `BackgroundTime::Ended`, and the platform ends the work as failed and stops the app soon
+/// after. A `FinishTask` after that does nothing. So keep the work safe to stop at any point and to
+/// do again, as the outbox of `everyrust_sync` is.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct FinishTask {
     name: String,
@@ -183,8 +184,9 @@ impl FinishTask {
         }
     }
 
-    /// The work did not succeed. On iOS, the system can then give the app less time. On Android,
-    /// work that is planned [`once`](ScheduleTask::once) is not tried again.
+    /// The work did not succeed. On Android, work that is planned [`once`](ScheduleTask::once) is
+    /// then tried again later, with the backoff of `WorkManager`, and work that repeats waits for
+    /// its next interval. iOS does not try again, and can give the app less time.
     #[must_use]
     pub const fn failed(mut self) -> Self {
         self.success = false;

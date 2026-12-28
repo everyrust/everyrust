@@ -14,6 +14,7 @@ starts it without a window if it has to. Nothing is drawn.
 use std::time::Duration;
 
 use everyrust_background::{FinishTask, ScheduleTask};
+use everyrust_ui::BackgroundTime::{Ended, Started};
 
 everyrust_ui::export_app!(Shop, start = Event::Started, background = Event::Background);
 
@@ -24,19 +25,23 @@ Event::Started => ScheduleTask::every("refresh", Duration::from_secs(60 * 60))
     .then_send(Event::Scheduled),
 
 // When the system gives the app time:
-Event::Background(name) if name == "refresh" => load_news().then_send(Event::NewsLoaded),
+Event::Background(Started(name)) if name == "refresh" => load_news().then_send(Event::NewsLoaded),
 Event::NewsLoaded(_) => FinishTask::new("refresh").request().then_send(Event::Finished),
+// When the time is over before that:
+Event::Background(Ended(_)) => model.loading = false,
 ```
 
 1. **Give the work a name** and plan it with `ScheduleTask`: `every` an interval, or `once` after a
    time. Add `needs_network()` or `needs_charging()`. Asking again replaces what was planned for
    the name, so ask at each start of the app.
 2. **When the system gives the app time,** the app gets the `background` event of `export_app!`,
-   with the name. If the app was closed, it starts first, without a window, and gets its `start`
-   event before that.
+   with `BackgroundTime::Started` and the name. If the Rust code is not running yet, it starts
+   first, without a window, and the app gets its `start` event before that.
 3. **Do the work, and say `FinishTask`** with the name as soon as it is done, also if it failed
    (`FinishTask::new(name).failed()`). The platform waits for it, and stops the app soon after.
-4. **`CancelTask`** removes a name, for example when the user signs out.
+4. **If the time is over first,** the app gets `BackgroundTime::Ended` with the name. Stop the
+   work then. The run has failed, and a `FinishTask` after that does nothing.
+5. **`CancelTask`** removes a name, for example when the user signs out.
 
 ## What to know
 
@@ -46,21 +51,30 @@ Event::NewsLoaded(_) => FinishTask::new("refresh").request().then_send(Event::Fi
   Android waits for a good moment for the battery, and runs nothing after "Force stop" until the
   user opens the app again. So never use it for something that must happen at a time, such as a
   reminder: that is [`everyrust_notifications`](../everyrust_notifications).
-- **The time is short.** When it is over, the platform ends the run as failed, and a `FinishTask`
-  after that does nothing. The app does not get an event for it. So keep the work safe to stop at
-  any point and to do again, as the outbox of `everyrust_sync` is, and do the important part
-  first.
+- **The time is short.** When it is over, the app gets `BackgroundTime::Ended`, and the platform
+  ends the run as failed right away, without waiting for the app. iOS also ends the app soon
+  after. So keep the work safe to stop at any point and to do again, as the outbox of
+  `everyrust_sync` is, and do the important part first.
 - **It is the same app.** If the app is open, or still in memory, the event goes to it, with its
-  model. Otherwise the process starts anew, and the model is empty: load what the work needs from
-  storage or the database.
+  model. Otherwise the Rust code starts now, without a window, and the model is empty: load what
+  the work needs from storage or the database.
+- **The Rust code starts only when it is needed:** when the UI opens, or when the system gives
+  the app time for this work. A process that the system started for something else, such as a
+  notification, does not start it. If the UI opens while the work runs, it shows the same app.
+- **`start` comes once, also without a window.** The app gets its `start` event whenever the
+  Rust code starts, also for a run in the background, so that it can load its state. Nothing
+  is on screen then, so don't ask the user anything in `start`.
 - **A name is one work.** Two runs of the same name never overlap.
 - **`needs_network()` on iOS** counts only together with `needs_charging()`. A short refresh has no
   such condition there, so a request can fail without a network, and the work then waits for the
   next time.
 - **`needs_charging()`** is for long work, such as cleaning up a database. iOS then gives several
   minutes instead of about 30 seconds, but mostly at night.
-- **`FinishTask::new(name).failed()`** can make iOS give the app less time. On Android, work that
-  is planned `once` is then not tried again.
+- **`FinishTask::new(name).failed()`** differs on the platforms. Android tries work that is
+  planned `once` again later, with the backoff of WorkManager, at first after 30 seconds and then
+  twice as long each time. Work that repeats waits for its next interval. iOS never tries again,
+  because the system decides when the app gets time, and it can give the app less time after
+  that. Plan it again yourself if it has to happen.
 - **The iOS simulator** has no background work, so `ScheduleTask` answers
   `PluginError::Unavailable` there. Try it on a device, with the debugger:
   `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.example.app.refresh"]`
@@ -76,7 +90,7 @@ Browsers can run work in the background only in a service worker, with Periodic 
 Only Chromium has it, only for an installed app, and only after the user used the site for some
 time. The Rust code of an Everyrust app runs in the page, together with its renderer, so a service
 worker can't run it. That needs a second build of the app without the page, with its own effects,
-and with another model than the page has. It is one of the [open questions](#not-yet).
+and with another model than the page has. It comes [later](#not-yet).
 
 ## With `everyrust_sync`
 
@@ -97,10 +111,12 @@ Event::Started => return load(model)
             .request()
             .then_send(Event::BackgroundAnswered),
     ),
-Event::Background(name) => {
+Event::Background(BackgroundTime::Started(name)) => {
     model.background = Some(name);
     return send(model);
 }
+// The bills that were not sent yet stay in the outbox for the next time.
+Event::Background(BackgroundTime::Ended(_)) => model.background = None,
 Event::Synced(report) => {
     let done = model.background.take().map(|name| finish(name, &report));
     model.stopped = report.stopped;
@@ -141,7 +157,8 @@ everyrust_ui::export_app!(Shop, start = Event::Started, background = Event::Back
 ```
 
 **iOS** wants to know before the app has launched what it can do in the background. Make the
-plugins in a property of your `App`, and start the Rust app in its `init`:
+plugins in a property of your `App`, and give them to `EveryrustApp.prepare` in its `init`, so
+that the plugin can start the Rust app without a window. Nothing starts there yet:
 
 ```swift
 import EveryrustBackground
@@ -153,7 +170,7 @@ struct AppMain: App {
     private let plugins: [any Plugin] = [BackgroundPlugin()]
 
     init() {
-        EveryrustApp.start(plugins: plugins)
+        EveryrustApp.prepare(plugins: plugins)
     }
 
     var body: some Scene {
@@ -180,18 +197,18 @@ them as the capability "Background Modes", with "Background fetch" for a short r
 
 A name that is not in the list answers `PluginError::Unavailable`, and the log says what to add.
 
-**Android** starts the app without its activity, so start the Rust app in an `Application`, with
-the same library and plugins as `EveryrustApp`:
+**Android** starts the app without its activity, so say in an `Application` which Rust app the
+worker starts, with the same library and plugins as `EveryrustApp`. Nothing starts there yet:
 
 ```kotlin
 import android.app.Application
 import com.everyrust.background.BackgroundPlugin
-import com.everyrust.ui.startEveryrust
+import com.everyrust.ui.prepareEveryrust
 
 class MyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        startEveryrust(this, "my_app", listOf(BackgroundPlugin()))
+        prepareEveryrust("my_app", listOf(BackgroundPlugin()))
     }
 }
 ```
@@ -202,12 +219,12 @@ and name it in `AndroidManifest.xml`:
 <application android:name=".MyApplication" …>
 ```
 
-Then the Rust app starts each time Android starts the process, also for a notification or a
-message from a server.
+The Rust app then starts when the worker runs, or when the activity opens, and both use the same
+one.
 
 ## Not yet
 
-These are bigger, and are not decided yet:
+Each of these is a feature of its own, for later:
 
 - **Exact times.** Neither platform promises a time for this kind of work. For a reminder,
   there is `everyrust_notifications`. Work at an exact time needs alarms, which Android allows only
@@ -218,8 +235,6 @@ These are bigger, and are not decided yet:
 - **Work that a push message starts,** such as fetching new messages when the server says so: a
   silent notification on iOS, and a data message of Firebase on Android, with
   [`everyrust_push`](../everyrust_push).
-- **An event when the time is over,** so that the app can stop cleanly, and whether a failed run
-  should be tried again on Android, with WorkManager's backoff.
 - **Browsers:** a service worker with Periodic Background Sync, which needs a second build of the
   app without the page.
 - **The state of a run,** such as when it ran last, for a screen that shows it.

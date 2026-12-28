@@ -76,8 +76,11 @@ class BatteryPlugin : Plugin {
 - **Something outside the app that the user tapped,** such as a notification: give the app a
   link, with `registry.open` in Swift, and with an `Intent` to its activity in Kotlin.
 - **Time that the system gives the app,** such as for work in the background: `registry.background`
-  with a name gives the app the `background` event of `export_app!`, also without a window, if the
-  app started the Rust code early. [`everyrust_background`](../everyrust_background) does it.
+  with a name gives the app the `background` event of `export_app!`, and `registry.backgroundEnded`
+  says that the time is over. Without a window, `PluginRegistry.start()` in Swift and
+  `PluginRegistry.start(context)` in Kotlin start the Rust code first, if the app prepared it with
+  `EveryrustApp.prepare(plugins:)` or `prepareEveryrust`.
+  [`everyrust_background`](../everyrust_background) does it.
 - **Files:** use `plugin::Bytes` in Rust, `Data` in Swift, and a `String` with `Base64` in Kotlin.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.
 

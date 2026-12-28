@@ -6,14 +6,16 @@ import OSLog
 /// The iOS part of the crate `everyrust_background`: `EveryrustApp(plugins: [BackgroundPlugin()])`.
 ///
 /// iOS has to know what the app does in the background before it has launched, also when it
-/// launches only for that, without a window. So make it in a property of your `App`, and start the
-/// Rust app in its `init`:
+/// launches only for that, without a window. So make it in a property of your `App`, and give the
+/// plugins to `EveryrustApp.prepare` in its `init`, so that it can start the Rust app:
 ///
 /// ```swift
 /// private let plugins: [any Plugin] = [BackgroundPlugin()]
 ///
-/// init() { EveryrustApp.start(plugins: plugins) }
+/// init() { EveryrustApp.prepare(plugins: plugins) }
 /// ```
+///
+/// The Rust app starts only when iOS gives the work time, or when the UI opens.
 ///
 /// The work with the name `refresh` needs `$(PRODUCT_BUNDLE_IDENTIFIER).refresh` in
 /// `BGTaskSchedulerPermittedIdentifiers` of the `Info.plist`.
@@ -47,7 +49,7 @@ private final class Tasks {
     private let log = Logger(subsystem: "everyrust", category: "background")
     private var isPrepared = false
     private weak var registry: PluginRegistry?
-    /// Started by iOS before the Rust app was there.
+    /// Started by iOS before the Rust app was there. It gets them when it is connected.
     private var waiting: [String] = []
     private var running: [String: Running] = [:]
 
@@ -110,6 +112,10 @@ private final class Tasks {
         }
         if registry == nil {
             waiting.append(name)
+            // Its plugins connect, and this one then tells it.
+            if PluginRegistry.start() == nil {
+                log.error("No app for \(name). Call EveryrustApp.prepare in the init of App")
+            }
         } else {
             tell(name)
         }
@@ -125,9 +131,11 @@ private final class Tasks {
     private func expire(_ name: String, _ id: ObjectIdentifier) {
         guard running[name]?.id == id else { return }
         if waiting.contains(name) {
-            log.error("No app took the work \(name). Call EveryrustApp.start in the init of App")
+            log.error("No app took the work \(name). Call EveryrustApp.prepare in the init of App")
         } else {
             log.warning("The time for the work \(name) is over")
+            // So that the app stops. iOS wants the run to end now, so it does not wait for it.
+            registry?.backgroundEnded(name)
         }
         finish(name, success: false)
     }

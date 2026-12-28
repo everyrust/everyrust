@@ -45,6 +45,7 @@ internal class Engine(
     init {
         receive(transport.start())
         plugins.onBackground = ::background
+        plugins.onBackgroundEnded = { tell(Action.BackgroundEnded(it)) }
         transport.onReload {
             failure = null
             receive(it)
@@ -80,9 +81,12 @@ internal class Engine(
      * The system gives the app time for its work with this name. Gives false if the app can't take
      * it, for example because its `export_app!` has no `background`.
      */
-    fun background(name: String): Boolean {
+    fun background(name: String): Boolean = tell(Action.Background(name))
+
+    /** Sends an event that the user did not cause. Gives false if the app rejected it. */
+    private fun tell(action: Action): Boolean {
         val root = root ?: return false
-        val event = json.encodeToString(UiEvent(root.id, Action.Background(name)))
+        val event = json.encodeToString(UiEvent(root.id, action))
         return receive(transport.dispatch(event.encodeToByteArray()))
     }
 

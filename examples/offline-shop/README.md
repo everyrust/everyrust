@@ -18,7 +18,8 @@ table refuses it, and there is no bill either.
 The bills go to the server when the app starts or comes back, when there is a network again, and
 after each sale. While the app is closed, [`everyrust_background`](../../everyrust_background)
 sends them about once an hour, when the system gives it time and there is a network. For this,
-`AppMain.swift` and `ShopApplication.kt` start the Rust app also without a window. Then they show the number of the receipt. The server doesn't sell
+`AppMain.swift` and `ShopApplication.kt` let the plugin start the Rust app without a window, only
+when that work runs. Then they show the number of the receipt. The server doesn't sell
 "Himalaya red rice 1" any more, so it refuses that bill, and you can undo it.
 
 A browser has no SQLite yet, so the web version only says that it can't keep the shop.

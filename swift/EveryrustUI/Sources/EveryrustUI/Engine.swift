@@ -58,7 +58,7 @@ public final class Engine {
     @ObservationIgnored private var nodes: [NodeID: UINode] = [:]
     @ObservationIgnored private let transport: any Transport
     @ObservationIgnored private let effects: any EffectRunner
-    @ObservationIgnored let plugins: PluginRegistry
+    @ObservationIgnored package let plugins: PluginRegistry
     @ObservationIgnored private let log = Logger(subsystem: "everyrust", category: "ui")
 
     public init(
@@ -71,6 +71,7 @@ public final class Engine {
         receive(transport.start())
         self.plugins.onOpen = { [weak self] in self?.open($0) }
         self.plugins.onBackground = { [weak self] in self?.background($0) ?? false }
+        self.plugins.onBackgroundEnded = { [weak self] in self?.backgroundEnded($0) }
         transport.onReload { [weak self] reply in
             self?.failure = nil
             self?.receive(reply)
@@ -117,9 +118,20 @@ public final class Engine {
     /// The system gives the app time for its work with this name. Gives false if the app can't
     /// take it, for example because its `export_app!` has no `background`.
     func background(_ name: String) -> Bool {
+        tell(.background(name: name))
+    }
+
+    /// The time for the work with this name is over.
+    func backgroundEnded(_ name: String) {
+        tell(.backgroundEnded(name: name))
+    }
+
+    /// Sends an event that the user did not cause. Gives false if the app rejected it.
+    @discardableResult
+    private func tell(_ action: UIEvent.Action) -> Bool {
         guard let root else { return false }
         do {
-            let event = UIEvent(node: root.id, action: .background(name: name))
+            let event = UIEvent(node: root.id, action: action)
             return receive(transport.dispatch(try JSONEncoder().encode(event)))
         } catch {
             fail(error)

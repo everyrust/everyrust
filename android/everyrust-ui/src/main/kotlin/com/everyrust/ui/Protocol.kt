@@ -588,5 +588,9 @@ internal sealed interface Action {
 
     @Serializable @SerialName("background") data class Background(val name: String) : Action
 
+    @Serializable
+    @SerialName("backgroundEnded")
+    data class BackgroundEnded(val name: String) : Action
+
     @Serializable @SerialName("plugin") data class Plugin(val output: String) : Action
 }

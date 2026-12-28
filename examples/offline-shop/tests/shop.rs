@@ -7,6 +7,7 @@ use std::time::Duration;
 use everyrust_background::{FinishTask, ScheduleTask};
 use everyrust_core::{App, Command};
 use everyrust_db::testing::TestDatabase;
+use everyrust_ui::BackgroundTime::{Ended, Started};
 use everyrust_ui::UiEffect;
 use everyrust_ui::http::HttpError;
 use everyrust_ui::http::protocol::{HttpRequest, HttpResponse, HttpResult};
@@ -211,14 +212,22 @@ fn the_bills_are_sent_in_the_background() {
     phone.model = Model::default();
     phone.send(Event::Started);
     phone.plugins.clear();
-    phone.send(Event::Background(SEND_BILLS.into()));
+    phone.send(Event::Background(Started(SEND_BILLS.into())));
     let finished = phone.asked::<FinishTask>();
     assert_eq!(finished, Some(FinishTask::new(SEND_BILLS).failed()));
 
     phone.is_online = true;
     phone.plugins.clear();
-    phone.send(Event::Background(SEND_BILLS.into()));
+    phone.send(Event::Background(Started(SEND_BILLS.into())));
     let finished = phone.asked::<FinishTask>();
     assert_eq!(finished, Some(FinishTask::new(SEND_BILLS)));
     assert_eq!(phone.server.len(), 1);
+}
+
+#[test]
+fn the_app_stops_when_the_time_in_the_background_is_over() {
+    let mut phone = opened();
+    phone.plugins.clear();
+    phone.send(Event::Background(Ended(SEND_BILLS.into())));
+    assert_eq!(phone.asked::<FinishTask>(), None);
 }

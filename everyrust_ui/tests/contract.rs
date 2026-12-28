@@ -281,6 +281,9 @@ fn events_from_the_renderer_can_be_read() {
             Action::Background {
                 name: "refresh".into()
             },
+            Action::BackgroundEnded {
+                name: "refresh".into()
+            },
         ]
     );
 }
@@ -349,7 +352,7 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
         .on_phase(|phase| format!("{phase:?}"))
         .on_online(|online| format!("online {online}"))
         .on_link(|link| link.path().join("+"))
-        .on_background(|name| format!("background {name}"));
+        .on_background(|time| format!("{time:?}"));
     host.start();
     let mut send = |action: &str| -> Value {
         let event = format!(r#"{{"node":1,"action":{{{action}}}}}"#);
@@ -368,12 +371,13 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     );
     let reply = send(r#""type":"link","url":"teas""#);
     assert!(reply["error"].as_str().unwrap().contains("not a link"));
-    let reply = send(r#""type":"background","name":"refresh""#);
+    send(r#""type":"background","name":"refresh""#);
+    let reply = send(r#""type":"backgroundEnded","name":"refresh""#);
     assert!(
         reply["patches"][0]["widget"]["value"]
             .as_str()
             .unwrap()
-            .ends_with("teas+mint, background refresh")
+            .ends_with(r#"teas+mint, Started("refresh"), Ended("refresh")"#)
     );
 }
 
@@ -381,9 +385,11 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
 fn an_app_without_work_in_the_background_says_so() {
     let mut host = Host::<Told>::default();
     host.start();
-    let event = br#"{"node":1,"action":{"type":"background","name":"refresh"}}"#;
-    let reply: Value = serde_json::from_slice(&host.dispatch(event)).unwrap();
-    assert!(reply["error"].as_str().unwrap().contains("no `background`"));
+    for kind in ["background", "backgroundEnded"] {
+        let event = format!(r#"{{"node":1,"action":{{"type":"{kind}","name":"refresh"}}}}"#);
+        let reply: Value = serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap();
+        assert!(reply["error"].as_str().unwrap().contains("no `background`"));
+    }
 }
 
 const SHOP: Database = Database::new("shop", &["CREATE TABLE tea (id INTEGER PRIMARY KEY)"]);

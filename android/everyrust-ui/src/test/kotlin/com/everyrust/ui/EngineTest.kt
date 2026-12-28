@@ -190,6 +190,7 @@ class EngineTest {
                 Action.Online(false),
                 Action.Link("https://example.com/a?b=c"),
                 Action.Background("refresh"),
+                Action.BackgroundEnded("refresh"),
             )
         val actual = json.encodeToString(actions.map { UiEvent(7, it) })
         assertEquals(

@@ -86,13 +86,22 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
     }
 }
 
+/** The Rust app of [prepareEveryrust]. */
+private var prepared: Pair<String, List<Plugin>>? = null
+
 /**
- * Starts the Rust app without its UI, such as for work in the background. Call it in
- * `Application.onCreate`, with the same parameters as [EveryrustApp], which then shows this app.
+ * Lets a plugin start the Rust app without its UI, such as for work in the background. Call it in
+ * `Application.onCreate`, with the same parameters as [EveryrustApp].
+ *
+ * Nothing starts yet. The Rust app starts when its UI opens, or when the system gives a plugin
+ * time without the activity. Both use the same app, whichever comes first.
  */
-fun startEveryrust(context: Context, library: String, plugins: List<Plugin> = emptyList()) {
-    startEngine(context, library, plugins)
+fun prepareEveryrust(library: String, plugins: List<Plugin> = emptyList()) {
+    prepared = library to plugins
 }
+
+internal fun startPrepared(context: Context): Engine? =
+    engine ?: prepared?.let { (library, plugins) -> startEngine(context, library, plugins) }
 
 private fun startEngine(context: Context, library: String, plugins: List<Plugin>): Engine {
     val app = context.applicationContext
