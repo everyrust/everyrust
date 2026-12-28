@@ -72,10 +72,14 @@ private final class Scanning: NSObject, DataScannerViewControllerDelegate {
         allItems: [RecognizedItem]
     ) {
         for item in addedItems {
-            // A code with only bytes, and no text, is not an answer.
-            guard case .barcode(let barcode) = item, let text = barcode.payloadStringValue,
+            guard case .barcode(let barcode) = item,
                 let format = formatName(of: barcode.observation.symbology)
             else { continue }
+            // A code with only bytes, and no text. As on Android, whose scanner has closed by then.
+            guard let text = barcode.payloadStringValue else {
+                finish(.failure(NoText()))
+                return
+            }
             finish(.success(Code(text: text, format: format)))
             return
         }
@@ -142,6 +146,10 @@ private struct NoReason: LocalizedError {
     var errorDescription: String? {
         "Info.plist needs NSCameraUsageDescription, which says what the camera is for"
     }
+}
+
+private struct NoText: LocalizedError {
+    var errorDescription: String? { "this code has no text" }
 }
 
 // The same fields as in Rust.

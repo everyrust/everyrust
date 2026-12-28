@@ -32,8 +32,8 @@ Event::Scanned(Err(PluginError::Unavailable)) => { /* Let the user type the code
   `ScanCode::only`, it finds only those, and doesn't see the others.
 - **UPC-A is EAN-13:** iOS reads a UPC-A code as an EAN-13 code with a 0 first, so Android and
   browsers give it so too. The text has 13 digits on every platform.
-- **Text:** `code.text()` is what the code says. A code with only bytes in it, and no text, is not
-  found on iOS, and is `PluginError::Failed` on Android.
+- **Text:** `code.text()` is what the code says. If the scanner finds a code with only bytes in it,
+  and no text, the answer is `PluginError::Failed`, which says so.
 - **Anybody can print a code,** so treat its text like text that the user typed. If it is a link
   of your app, `code.text().parse::<Link>()` gives the screen, as for
   [links](../docs/links.md) that open the app.
@@ -46,9 +46,11 @@ Browsers have no scanner with a live camera, and Everyrust doesn't draw one
 On a computer, the user chooses a file, such as a screenshot of a code.
 
 - If the photo has no code that the browser can read, the answer is `PluginError::Failed`.
-- `BarcodeDetector` is only in Chromium on Android, macOS and ChromeOS. Elsewhere, the answer is
-  `PluginError::Unavailable` before anything opens, so say what to do instead, such as to type the
-  code.
+- It works in Chrome, Edge, Samsung Internet and the other browsers of Chromium on Android, macOS
+  and ChromeOS, because they have `BarcodeDetector`.
+- It doesn't work in Safari (also every browser on an iPhone), in Firefox, or in Chromium on Windows
+  and Linux. There the answer is `PluginError::Unavailable` before anything opens, so say what to do
+  instead, such as to type the code.
 - If the browser can't read any of the formats of `ScanCode::only`, it is `Unavailable` too.
 
 ## Add it to an app
@@ -89,7 +91,8 @@ with the link of a tea, such as `teashop://teas/mint`, and opens it.
 ## Native first
 
 - **iOS:** `DataScannerViewController` is the scanner of VisionKit. It is only the camera, with what
-  it finds, so the plugin shows it in a navigation bar with the system's Cancel button.
+  it finds, so the plugin shows it full screen, in a navigation bar with the system's Cancel button.
+  It answers with the first code, as Google's scanner does, so the user doesn't tap the code.
 - **Android:** Google's code scanner is not a part of Material 3, but it is the scanner of the
   platform, as the photo picker is. It looks the same in each app, and the plugin doesn't change it.
 - **Browser:** there is no scanner, see [in a browser](#in-a-browser).
@@ -104,6 +107,8 @@ with the link of a tea, such as `teashop://teas/mint`, and opens it.
 - No text, such as a phone number on a card, even though VisionKit can read text.
 - The app can't say what the scanner shows, such as a title, or turn on the torch. Each platform
   shows what it has.
-- On Android without Google Play services, there is no scanner, even though the phone has a camera.
+- On Android without Google Play services, there is no scanner, even though the phone has a camera,
+  and the answer is `PluginError::Unavailable`. Another scanner would be a screen that Everyrust
+  draws, against [native first](../CLAUDE.md).
 
 To write a plugin of your own, see [Plugins](../docs/plugins.md).

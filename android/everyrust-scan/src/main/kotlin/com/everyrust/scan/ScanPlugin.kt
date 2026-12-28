@@ -55,7 +55,8 @@ private suspend fun Context.scan(formats: List<String>): Code? {
             if (problem.errorCode == MlKitException.UNAVAILABLE) throw PluginUnavailable()
             throw problem
         } ?: return null
-    // A code with only bytes, and no text.
+    // A code with only bytes, and no text. The scanner has closed, and opening it again would find
+    // the same code, so it is an error, as on iOS.
     val text = barcode.rawValue ?: throw NoText()
     // As on iOS, which reads it as EAN-13.
     if (barcode.format == Barcode.FORMAT_UPC_A) return Code(text = "0$text", format = "ean13")

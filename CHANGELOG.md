@@ -6,7 +6,8 @@
   scanner of the platform: VisionKit's `DataScannerViewController` on iOS, and Google's code scanner
   on Android, which needs no permission. A browser takes a photo with a file field and reads it
   with `BarcodeDetector`, where there is one. The app can ask for only some formats, such as QR
-  codes. In `tea-shop`, "Scan" opens the tea of a QR code.
+  codes. A code with only bytes in it, and no text, is an error on iOS and Android alike. In
+  `tea-shop`, "Scan" opens the tea of a QR code.
 - Added the plugin `everyrust_maps`, a map of a place with markers: MapKit on iOS, Google Maps on
   Android with a key of the app, and a link to Google Maps in a browser. In `tea-shop`, each tea
   shows where it grows.
