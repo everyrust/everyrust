@@ -38,7 +38,8 @@ browsers have no control, so we look at the options first.
    and face or fingerprint (done, [`everyrust_unlock`](../everyrust_unlock); tried on a simulator, an
    emulator and in a browser, and not yet on a phone).
 
-Everything under [Later](#later), and location with maps, comes after these. Animations don't
+Everything under [Later](#later), and maps, comes after these. The location of the device is
+done, [`everyrust_location`](../everyrust_location), and not tried yet on a device. Animations don't
 depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -93,6 +94,7 @@ privacy forms short.
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
+| Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
 | Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
 
 ### Must have
@@ -100,7 +102,6 @@ privacy forms short.
 | | iOS | Android | Browser | Where |
 | --- | --- | --- | --- | --- |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
-| Location | Core Location | Fused Location | Geolocation | Add-on |
 | Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |

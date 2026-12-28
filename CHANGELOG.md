@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_location`, which says where the device is, once for each time the
+  app asks. The user can allow only an approximate location, and the app knows it. For a precise
+  one, iOS and Android ask the user once more. Android asks to turn location on, and works without
+  Google Play services.
 - `everyrust_sync` brings what the other devices changed. A `Synced` table is on the server and on
   each device, and `Outbox::receive` gets its new, changed and removed rows. If two devices changed
   the same row, the newest change of each field wins, by the time on the device, and a removed row
