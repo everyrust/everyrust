@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "everyrust_background",
+    "everyrust_camera",
     "everyrust_cli",
     "everyrust_core",
     "everyrust_db",
@@ -15,6 +16,7 @@ members = [
     "everyrust_macros",
     "everyrust_maps",
     "everyrust_photos",
+    "everyrust_purchases",
     "everyrust_push",
     "everyrust_scan",
     "everyrust_share",

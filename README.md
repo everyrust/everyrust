@@ -205,6 +205,8 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_background`](./everyrust_background) | Work while the app is not on screen (a plugin)           |
 | [`everyrust_scan`](./everyrust_scan)           | Scan a QR code or a barcode with the camera (a plugin)     |
 | [`everyrust_sound`](./everyrust_sound)         | Play and record sound (a plugin)                           |
+| [`everyrust_purchases`](./everyrust_purchases) | Sell digital goods with the App Store and Google Play (a plugin) |
+| [`everyrust_camera`](./everyrust_camera)       | The live camera inside a screen, and a photo from it (a plugin) |
 | [`everyrust_web_view`](./everyrust_web_view)   | A web page in the app, and sign-in with a browser (a plugin) |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |

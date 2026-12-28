@@ -9,6 +9,20 @@
   `RecordSound` and `StopRecording` record from the microphone into an M4A file with AAC, and in a
   browser into what it records, M4A or Opus in WebM or Ogg. The user is asked for the microphone
   the first time. In `tea-shop`, a gift card can have a recorded message.
+- Added the plugin `everyrust_purchases`, to sell digital goods with the store of the platform:
+  StoreKit 2 on iOS and Google Play Billing 9 on Android, with the system's sheet to pay. The app
+  loads products with the price as the store writes it, buys one (purchased, pending or
+  cancelled), finishes or consumes it, and reads what the user owns, also after "Restore
+  purchases". Purchases that complete outside of the app, such as after Ask to Buy, come from
+  `PurchaseUpdates`, which the app asks again after each answer. Each purchase has what a server
+  needs to check it: the signed transaction of Apple, or the purchase token of Google Play. A
+  browser has no store, and answers `PluginError::Unavailable`.
+- Added the plugin `everyrust_camera`, a view with the live picture of the camera inside a screen:
+  `AVCaptureVideoPreviewLayer` on iOS, CameraX with `CameraXViewfinder` on Android, and a `<video>`
+  with `getUserMedia` in a browser. The app chooses the camera on the back or the front, and
+  `Capture` takes a photo from it, as a JPEG file. The view asks for the camera when it appears,
+  sends `Started`, `Denied` or `Unavailable`, and turns the camera off when it leaves the screen or
+  the app goes to the background. It draws no buttons of its own.
 - Added the plugin `everyrust_background`, for work while the app is not on screen: the app plans
   work with a name, an interval and conditions such as a network, and gets the event `background`
   of `export_app!` with `BackgroundTime::Started` when the system gives it time, with
