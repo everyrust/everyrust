@@ -1,3 +1,4 @@
+use everyrust_maps::{Coordinate, Map, Marker};
 use everyrust_ui::prelude::*;
 
 use crate::{
@@ -59,11 +60,18 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
                     Text::new(
                         "Two or three days in Bhutan, and about two weeks to other countries.",
                     ),
-                ),
+                )
+                .section("Where it grows", origin(tea)),
         )
         .child(
             Row::new()
                 .child(Button::new("Share", Event::SharePressed(tea.id.into())))
                 .child(Button::new("About tea", Event::MorePressed)),
         )
+}
+
+/// A map of the place in a phone app, and a link to Google Maps in a browser.
+fn origin(tea: &Tea) -> Map {
+    let place = Coordinate::new(tea.place.0, tea.place.1);
+    Map::new(tea.origin, place, 200_000.0).marker(Marker::new(tea.id, tea.origin, place))
 }

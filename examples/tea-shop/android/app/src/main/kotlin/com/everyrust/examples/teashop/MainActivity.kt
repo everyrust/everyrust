@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.everyrust.device.DevicePlugin
 import com.everyrust.files.FilesPlugin
+import com.everyrust.maps.MapsPlugin
 import com.everyrust.notifications.NotificationsPlugin
 import com.everyrust.photos.PhotosPlugin
 import com.everyrust.share.SharePlugin
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
                         FilesPlugin(),
                         NotificationsPlugin(),
                         UnlockPlugin(),
+                        MapsPlugin(),
                     ),
             )
         }

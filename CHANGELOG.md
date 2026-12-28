@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_maps`, a map of a place with markers: MapKit on iOS, Google Maps on
+  Android with a key of the app, and a link to Google Maps in a browser. In `tea-shop`, each tea
+  shows where it grows.
 - Added the plugin `everyrust_location`, which says where the device is, once for each time the
   app asks. The user can allow only an approximate location, and the app knows it. For a precise
   one, iOS and Android ask the user once more. Android asks to turn location on, and works without

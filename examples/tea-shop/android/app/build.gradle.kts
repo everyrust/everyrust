@@ -18,6 +18,9 @@ android {
         versionName = "1.0"
         // Add other ABIs here and in BuildRust.
         ndk { abiFilters += "arm64-v8a" }
+        // Your key for Google Maps, from `-PMAPS_API_KEY=...` or `~/.gradle/gradle.properties`.
+        // Without one, the map stays empty and the log says why.
+        manifestPlaceholders["mapsApiKey"] = providers.gradleProperty("MAPS_API_KEY").getOrElse("")
     }
     buildFeatures { compose = true }
 }
@@ -32,6 +35,7 @@ dependencies {
     implementation(project(":everyrust-unlock"))
     implementation(project(":everyrust-notifications"))
     implementation(project(":everyrust-files"))
+    implementation(project(":everyrust-maps"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 

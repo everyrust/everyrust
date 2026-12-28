@@ -41,6 +41,13 @@ connect a phone, and then:
 cd android && ./gradlew :app:installDebug
 ```
 
+The map of where a tea grows needs a key for Google Maps. Without one, the map stays empty.
+[How to get it](../../everyrust_maps/README.md#add-it-to-an-app), and then:
+
+```sh
+cd android && ./gradlew -PMAPS_API_KEY=your-key :app:installDebug
+```
+
 Links such as `teashop://teas/mint`, `teashop://cart` and `teashop://orders` open a screen, and in
 a browser `http://localhost:8080/teas/mint`. [How this works](../../docs/links.md).
 
