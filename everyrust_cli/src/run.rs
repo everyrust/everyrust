@@ -38,7 +38,7 @@ pub fn run(here: &Path, options: &Run) -> Result<()> {
         ensure!(device::is_web(wanted), "--port is only for the web");
     }
     let device = device::choose(wanted)?;
-    println!("Running on {}", device.name);
+    println!("Running on {}, the {}", device.name, device.kind.label());
     if device.kind == Kind::Web {
         ensure!(
             options.hot_reload || options.mode != Mode::Debug,
