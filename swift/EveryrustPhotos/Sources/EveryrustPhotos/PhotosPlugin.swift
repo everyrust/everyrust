@@ -12,6 +12,8 @@ public struct PhotosPlugin: Plugin {
         // Those of the last time.
         try? FileManager.default.removeItem(at: PhotoFile.folder)
         registry.call("everyrust_photos.pick", pick)
+        registry.call("everyrust_photos.pick_videos", pickVideos)
+        registry.call("everyrust_photos.pick_media", pickMedia)
         registry.call("everyrust_photos.take", take)
         registry.call("everyrust_photos.read") { (photo: ReadPhoto) -> Data in
             try await PhotoFile.read(photo.url)
@@ -19,19 +21,45 @@ public struct PhotosPlugin: Plugin {
     }
 
     private func pick(_ wanted: PickPhotos) async throws -> [Photo] {
-        guard let screen = PluginRegistry.screen else { throw PluginUnavailable() }
-        // It runs outside of the app, so the app needs no permission.
-        var configuration = PHPickerConfiguration()
-        configuration.filter = .images
-        configuration.selection = .ordered
-        configuration.selectionLimit = wanted.max
-        configuration.preferredAssetRepresentationMode = .current
         var photos: [Photo] = []
         // One after the other, because a photo needs a lot of memory.
-        for provider in await Picking().run(configuration, on: screen) {
+        for provider in try await picked(.images, max: wanted.max) {
             photos.append(try await PhotoFile.copy(provider, side: wanted.side))
         }
         return photos
+    }
+
+    private func pickVideos(_ wanted: PickVideos) async throws -> [VideoFile] {
+        var videos: [VideoFile] = []
+        for provider in try await picked(.videos, max: wanted.max) {
+            videos.append(try await PhotoFile.copyVideo(provider))
+        }
+        return videos
+    }
+
+    private func pickMedia(_ wanted: PickMedia) async throws -> [Media] {
+        var media: [Media] = []
+        for provider in try await picked(.any(of: [.images, .videos]), max: wanted.max) {
+            // A Live Photo is a photo, even though it moves.
+            if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
+                media.append(Media(video: try await PhotoFile.copyVideo(provider)))
+            } else {
+                media.append(Media(photo: try await PhotoFile.copy(provider, side: wanted.side)))
+            }
+        }
+        return media
+    }
+
+    /// Opens the picker. It runs outside of the app, so the app needs no permission.
+    private func picked(_ filter: PHPickerFilter, max: Int) async throws -> [NSItemProvider] {
+        guard let screen = PluginRegistry.screen else { throw PluginUnavailable() }
+        var configuration = PHPickerConfiguration()
+        configuration.filter = filter
+        configuration.selection = .ordered
+        configuration.selectionLimit = max
+        // A video stays as it is, and is not made into another format first, which takes long.
+        configuration.preferredAssetRepresentationMode = .current
+        return await Picking().run(configuration, on: screen)
     }
 
     private func take(_ wanted: TakePhoto) async throws -> Photo? {
@@ -182,6 +210,46 @@ private enum PhotoFile {
         return Photo(url: copy.absoluteString, width: width, height: height)
     }
 
+    /// Copies the video as it is. It can come from iCloud first.
+    @MainActor
+    static func copyVideo(_ provider: NSItemProvider) async throws -> VideoFile {
+        let copy: URL = try await withCheckedThrowingContinuation { continuation in
+            // The file is there only until this function ends.
+            _ = provider.loadFileRepresentation(for: .movie) { file, _, error in
+                continuation.resume(
+                    with: Result {
+                        guard let file else { throw error ?? NotReadable() }
+                        try FileManager.default.createDirectory(
+                            at: folder, withIntermediateDirectories: true)
+                        let copy = folder.appending(path: UUID().uuidString)
+                            .appendingPathExtension(file.pathExtension)
+                        try FileManager.default.copyItem(at: file, to: copy)
+                        return copy
+                    })
+            }
+        }
+        return try await video(copy)
+    }
+
+    /// The size of the video as it is shown, and how long it plays.
+    @concurrent
+    private static func video(_ file: URL) async throws -> VideoFile {
+        let asset = AVURLAsset(url: file)
+        let duration = try await asset.load(.duration)
+        var (width, height) = (0, 0)
+        if let track = try await asset.loadTracks(withMediaType: .video).first {
+            let (size, turn) = try await track.load(.naturalSize, .preferredTransform)
+            // A video that was taken upright is often stored on its side, with a turn.
+            let shown = size.applying(turn)
+            width = Int(abs(shown.width).rounded())
+            height = Int(abs(shown.height).rounded())
+        }
+        let seconds = duration.isNumeric ? duration.seconds : 0
+        return VideoFile(
+            url: file.absoluteString, width: width, height: height,
+            duration: Int((seconds * 1000).rounded()))
+    }
+
     /// Reads one of the copies, and no other file.
     @concurrent
     static func read(_ url: String) async throws -> Data {
@@ -207,6 +275,13 @@ private struct PickPhotos: Decodable {
     let side: Int
 }
 
+private struct PickVideos: Decodable { let max: Int }
+
+private struct PickMedia: Decodable {
+    let max: Int
+    let side: Int
+}
+
 private struct TakePhoto: Decodable { let side: Int }
 
 private struct ReadPhoto: Decodable { let url: String }
@@ -215,4 +290,18 @@ private struct Photo: Encodable, Sendable {
     let url: String
     let width: Int
     let height: Int
+}
+
+private struct VideoFile: Encodable, Sendable {
+    let url: String
+    let width: Int
+    let height: Int
+    /// In milliseconds.
+    let duration: Int
+}
+
+/// One of the two. Rust reads `{"photo": ...}` or `{"video": ...}`.
+private struct Media: Encodable, Sendable {
+    var photo: Photo? = nil
+    var video: VideoFile? = nil
 }

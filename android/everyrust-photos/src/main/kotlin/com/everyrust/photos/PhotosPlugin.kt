@@ -35,6 +35,24 @@ class PhotosPlugin : Plugin {
             // One after the other, because a photo needs a lot of memory.
             withContext(Dispatchers.IO) { picked.map { copyPhoto(context, it, wanted.side) } }
         }
+        registry.call("everyrust_photos.pick_videos") { context, wanted: PickVideos ->
+            val request = PickVisualMediaRequest(PickVisualMedia.VideoOnly)
+            val picked = context.askActivity(Pick(wanted.max), request).take(wanted.max)
+            withContext(Dispatchers.IO) { picked.map { copyVideo(context, it) } }
+        }
+        registry.call("everyrust_photos.pick_media") { context, wanted: PickMedia ->
+            val request = PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)
+            val picked = context.askActivity(Pick(wanted.max), request).take(wanted.max)
+            withContext(Dispatchers.IO) {
+                picked.map {
+                    if (context.contentResolver.getType(it)?.startsWith("video/") == true) {
+                        Media(video = copyVideo(context, it))
+                    } else {
+                        Media(photo = copyPhoto(context, it, wanted.side))
+                    }
+                }
+            }
+        }
         registry.call("everyrust_photos.take") { context, wanted: TakePhoto ->
             context.take(wanted.side)
         }
@@ -89,8 +107,19 @@ private class Pick(max: Int) : ActivityResultContract<PickVisualMediaRequest, Li
 
 @Serializable internal class PickPhotos(val max: Int, val side: Int)
 
+@Serializable internal class PickVideos(val max: Int)
+
+@Serializable internal class PickMedia(val max: Int, val side: Int)
+
 @Serializable internal class TakePhoto(val side: Int)
 
 @Serializable internal class ReadPhoto(val url: String)
 
 @Serializable internal class Photo(val url: String, val width: Int, val height: Int)
+
+/** [duration] is in milliseconds. */
+@Serializable
+internal class VideoFile(val url: String, val width: Int, val height: Int, val duration: Long)
+
+/** One of the two. Rust reads `{"photo": ...}` or `{"video": ...}`, without the other one. */
+@Serializable internal class Media(val photo: Photo? = null, val video: VideoFile? = null)

@@ -12,7 +12,7 @@ use everyrust_core::{App, Command, render::render};
 use everyrust_device::{Device, Haptic, ReadDevice};
 use everyrust_files::{PickFiles, PickedFile, SaveFile};
 use everyrust_notifications::{AllowNotifications, Reminder};
-use everyrust_photos::{Photo, PickPhotos, TakePhoto};
+use everyrust_photos::{Photo, PickPhotos, PickVideos, TakePhoto, VideoFile};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 use everyrust_unlock::{Lock, ReadLock, Unlock};
@@ -81,6 +81,9 @@ pub struct Form {
     photo: Option<Photo>,
     /// Why there is no new photo. It is in the form, because the sheet would hide a message.
     photo_problem: Option<PluginError>,
+    /// Also for the card, which plays it when it is opened.
+    video: Option<VideoFile>,
+    video_problem: Option<PluginError>,
     /// Remember the name and address for the next order.
     is_kept: bool,
     /// Show what is missing, after the first try.
@@ -97,6 +100,8 @@ impl Default for Form {
             message: String::new(),
             photo: None,
             photo_problem: None,
+            video: None,
+            video_problem: None,
             is_kept: true,
             is_checked: false,
         }
@@ -172,6 +177,9 @@ pub enum Event {
     SettingsPressed,
     PhotoPicked(Result<Vec<Photo>, PluginError>),
     PhotoRemoved,
+    VideoPressed,
+    VideoPicked(Result<Vec<VideoFile>, PluginError>),
+    VideoRemoved,
     KeepChanged(bool),
     OrderSent,
     /// Has the number of the order.
@@ -402,6 +410,22 @@ impl App for TeaShop {
                     form.photo = None;
                 }
             }
+            Event::VideoPressed => {
+                return PickVideos::one().request().then_send(Event::VideoPicked);
+            }
+            Event::VideoPicked(result) => {
+                if let Some(form) = &mut model.form {
+                    form.video_problem = result.as_ref().err().cloned();
+                    if let Some(video) = result.into_iter().flatten().next() {
+                        form.video = Some(video);
+                    }
+                }
+            }
+            Event::VideoRemoved => {
+                if let Some(form) = &mut model.form {
+                    form.video = None;
+                }
+            }
             Event::TownChanged(town) => {
                 return change(model, |saved| saved.customer.town = town);
             }
@@ -627,6 +651,22 @@ mod tests {
         assert!(form.photo_problem.is_some());
         let _ = TeaShop.update(Event::PhotoRemoved, &mut model);
         assert_eq!(model.form.unwrap().photo, None);
+    }
+
+    #[test]
+    fn the_card_can_have_a_video() {
+        let mut model = shop([Event::OrderPressed, Event::GiftChanged(true)]);
+        let mut command = TeaShop.update(Event::VideoPressed, &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(request.operation.read(), Some(PickVideos::one()));
+
+        let length = std::time::Duration::from_secs(4);
+        let video = VideoFile::new("file:///video.mov", 1080, 1920, length);
+        let _ = TeaShop.update(Event::VideoPicked(Ok(vec![video.clone()])), &mut model);
+        let _ = TeaShop.update(Event::VideoPicked(Ok(vec![])), &mut model);
+        assert_eq!(model.form.as_ref().unwrap().video, Some(video));
+        let _ = TeaShop.update(Event::VideoRemoved, &mut model);
+        assert_eq!(model.form.unwrap().video, None);
     }
 
     #[test]

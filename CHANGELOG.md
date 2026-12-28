@@ -4,6 +4,9 @@
 
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
+- Added `PickVideos` and `PickMedia` to the plugin `everyrust_photos`, which pick videos, or photos
+  and videos together, with the picker of each platform. A video is a file, which `Video` plays.
+  In `tea-shop`, the card of a gift can have a video.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
   a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
 - Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,

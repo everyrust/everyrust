@@ -1,15 +1,17 @@
 //! What the plugin does in a browser.
 
+use std::time::Duration;
+
 use everyrust_ui::plugin::{Bytes, PluginError};
 use js_sys::{Array, Promise, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    Blob, CanvasRenderingContext2d, Document, HtmlCanvasElement, HtmlInputElement, ImageBitmap,
-    Response, Url, Window,
+    Blob, CanvasRenderingContext2d, Document, File, HtmlCanvasElement, HtmlInputElement,
+    HtmlVideoElement, ImageBitmap, Response, Url, Window,
 };
 
-use crate::{Photo, PickPhotos, ReadPhoto, TakePhoto};
+use crate::{Media, Photo, PickMedia, PickPhotos, PickVideos, ReadPhoto, TakePhoto, VideoFile};
 
 fn window() -> Window {
     web_sys::window().expect("the UI runs in a page")
@@ -21,30 +23,45 @@ fn document() -> Document {
 
 pub async fn pick(pick: PickPhotos) -> Result<Vec<Photo>, PluginError> {
     let mut photos = Vec::new();
-    // The browser can't stop the user from choosing more.
-    for file in choose(pick.max > 1, false)
-        .await?
-        .iter()
-        .take(pick.max.into())
-    {
-        photos.push(copy(&file.unchecked_into(), pick.side).await?);
+    for file in choose("image/*", pick.max, false).await? {
+        photos.push(copy(&file, pick.side).await?);
     }
     Ok(photos)
 }
 
+pub async fn pick_videos(pick: PickVideos) -> Result<Vec<VideoFile>, PluginError> {
+    let mut videos = Vec::new();
+    for file in choose("video/*", pick.max, false).await? {
+        videos.push(video(&file).await?);
+    }
+    Ok(videos)
+}
+
+pub async fn pick_media(pick: PickMedia) -> Result<Vec<Media>, PluginError> {
+    let mut media = Vec::new();
+    for file in choose("image/*,video/*", pick.max, false).await? {
+        media.push(if file.type_().starts_with("video/") {
+            Media::Video(video(&file).await?)
+        } else {
+            Media::Photo(copy(&file, pick.side).await?)
+        });
+    }
+    Ok(media)
+}
+
 pub async fn take(take: TakePhoto) -> Result<Option<Photo>, PluginError> {
-    match choose(false, true).await?.iter().next() {
-        Some(file) => copy(&file.unchecked_into(), take.side).await.map(Some),
+    match choose("image/*", 1, true).await?.first() {
+        Some(file) => copy(file, take.side).await.map(Some),
         None => Ok(None),
     }
 }
 
 /// The files that the user chooses. A phone shows its photos for this, or opens its camera.
-async fn choose(several: bool, camera: bool) -> Result<Array, JsValue> {
+async fn choose(accept: &str, max: u16, camera: bool) -> Result<Vec<File>, JsValue> {
     let input: HtmlInputElement = document().create_element("input")?.unchecked_into();
     input.set_type("file");
-    input.set_accept("image/*");
-    input.set_multiple(several);
+    input.set_accept(accept);
+    input.set_multiple(max > 1);
     if camera {
         // The one on the back. The user can turn it. A browser on a computer ignores this.
         input.set_attribute("capture", "environment")?;
@@ -57,7 +74,37 @@ async fn choose(several: bool, camera: bool) -> Result<Array, JsValue> {
     });
     input.click();
     JsFuture::from(closed).await?;
-    Ok(input.files().map_or_else(Array::new, |f| Array::from(&f)))
+    let files = input.files().map_or_else(Array::new, |f| Array::from(&f));
+    // The browser can't stop the user from choosing more.
+    let files = files.iter().take(max.into()).map(JsCast::unchecked_into);
+    Ok(files.collect())
+}
+
+/// The file itself, which the browser keeps as it is now, so it needs no copy.
+async fn video(file: &File) -> Result<VideoFile, PluginError> {
+    let url = Url::create_object_url_with_blob(file)?;
+    let player: HtmlVideoElement = document().create_element("video")?.unchecked_into();
+    player.set_preload("metadata");
+    let read = Promise::new(&mut |done, _| {
+        let done = Closure::once_into_js(move || done.call0(&JsValue::NULL));
+        for event in ["loadedmetadata", "error"] {
+            let _ = player.add_event_listener_with_callback(event, done.unchecked_ref());
+        }
+    });
+    player.set_src(&url);
+    JsFuture::from(read).await?;
+    // All are 0 if the browser can't play it, such as HEVC in Firefox.
+    let side = |pixels: u32| u16::try_from(pixels).unwrap_or(u16::MAX);
+    let seconds = Some(player.duration()).filter(|seconds| seconds.is_finite() && *seconds > 0.0);
+    let duration = seconds.map_or(Duration::ZERO, Duration::from_secs_f64);
+    player.remove_attribute("src")?;
+    player.load();
+    Ok(VideoFile::new(
+        url,
+        side(player.video_width()),
+        side(player.video_height()),
+        duration,
+    ))
 }
 
 /// An upright and smaller copy as a JPEG file.
