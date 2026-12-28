@@ -208,6 +208,8 @@ struct NodeView: View {
                 }
             }
             .environment(\.isInGrid, true)
+        case .animated(let transition):
+            AnimatedNodeView(node: node, transition: transition)
         case .cell, .tab, .toolbar, .search, .sheet, .alert:
             // Their parents draw these.
             ChildrenView(node: node)
@@ -876,6 +878,33 @@ private struct StepperNodeView: View {
     }
 }
 
+/// The engine applies new and removed nodes with an animation, so SwiftUI draws the child that
+/// leaves while the new one comes.
+private struct AnimatedNodeView: View {
+    let node: UINode
+    let transition: Widget.Transition
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // The new child and the old one are in the same place while they change.
+        ZStack {
+            ForEach(node.children) { NodeView(node: $0).transition(swiftUITransition) }
+        }
+    }
+
+    private var swiftUITransition: AnyTransition {
+        // Less movement for those who asked for it.
+        if reduceMotion { return .opacity }
+        switch transition {
+        case .fade: return .opacity
+        case .slide:
+            return .asymmetric(insertion: .move(edge: .bottom), removal: .move(edge: .top))
+                .combined(with: .opacity)
+        case .scale: return .scale(scale: 0.8).combined(with: .opacity)
+        }
+    }
+}
+
 /// The sections are in one group, like rows in the Settings app.
 private struct AccordionNodeView: View {
     let node: UINode
@@ -1363,7 +1392,7 @@ extension UINode {
     fileprivate var hasCards: Bool {
         switch widget {
         case .card, .accordion: true
-        case .column, .row, .grid, .cell: children.contains(where: \.hasCards)
+        case .column, .row, .grid, .cell, .animated: children.contains(where: \.hasCards)
         default: false
         }
     }
@@ -1376,7 +1405,7 @@ extension UINode {
     fileprivate var scrollsItself: Bool {
         switch widget {
         case .list, .tabs, .navigation: true
-        case .column, .row: children.contains(where: \.scrollsItself)
+        case .column, .row, .animated: children.contains(where: \.scrollsItself)
         default: false
         }
     }

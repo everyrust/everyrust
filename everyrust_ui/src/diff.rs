@@ -279,7 +279,7 @@ fn longest_increasing(matches: &[Option<usize>]) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Button, Column, Row, Text, View};
+    use crate::{Animated, Button, Column, Row, Text, Transition, View};
 
     fn column(keys: &[u32]) -> Node<()> {
         Column::new()
@@ -401,6 +401,50 @@ mod tests {
             patches[..],
             [Patch::Remove { id: 2, .. }, Patch::Insert { .. }]
         ));
+    }
+
+    #[test]
+    fn an_animated_change_is_a_new_node_and_the_same_value_is_an_update() {
+        let view = |count: u32, style: bool| -> Node<()> {
+            let text = Text::new(count.to_string());
+            let text = if style { text.caption() } else { text };
+            Animated::changing(count.to_string(), Transition::Slide, text).into()
+        };
+        let mut tree = Tree::default();
+        tree.replace(view(1, false));
+        assert!(matches!(
+            tree.replace(view(1, true))[..],
+            [Patch::Update { id: 2, .. }]
+        ));
+        assert!(matches!(
+            tree.replace(view(2, true))[..],
+            [
+                Patch::Remove { parent: 1, id: 2 },
+                Patch::Insert { parent: 1, .. }
+            ]
+        ));
+    }
+
+    #[test]
+    fn hidden_content_is_removed_and_comes_back() {
+        let view = |visible: bool| -> Node<()> {
+            Animated::visible(visible, Transition::Fade, Text::new("Saved").fill()).into()
+        };
+        let mut tree = Tree::default();
+        let Patch::Root { node } = &tree.replace(view(false))[0] else {
+            panic!("the first tree is whole");
+        };
+        assert_eq!((node.children.len(), node.fill), (0, false));
+        let patches = tree.replace(view(true));
+        assert!(matches!(
+            patches[..],
+            [Patch::Update { fill: true, .. }, Patch::Insert { .. }]
+        ));
+        let json = serde_json::to_value(&patches[0]).unwrap();
+        assert_eq!(
+            json["widget"],
+            serde_json::json!({ "type": "animated", "transition": "fade" })
+        );
     }
 
     #[test]

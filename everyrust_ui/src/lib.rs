@@ -80,10 +80,10 @@ pub use ffi::Host;
 pub use link::{Link, ParseLinkError};
 pub use message::{Message, MessageOperation};
 pub use node::{
-    Accordion, Alert, Align, Button, ButtonStyle, Card, Checkbox, Column, DatePicker,
+    Accordion, Alert, Align, Animated, Button, ButtonStyle, Card, Checkbox, Column, DatePicker,
     DateRangePicker, FieldKind, Gap, Grid, Icon, IconName, Image, ImageSize, ImageSource, List,
     MultiSelect, Navigation, Node, Row, RowAction, Screen, Select, Stepper, Tabs, Text, TextField,
-    TextStyle, TimePicker, Toggle, Video, View, Widget,
+    TextStyle, TimePicker, Toggle, Transition, Video, View, Widget,
 };
 pub use phase::Phase;
 pub use runtime::{Action, UiEffect, UiError, UiEvent, UiRuntime, Update};
@@ -108,10 +108,10 @@ pub type Storage<Event> = everyrust_kv::KeyValue<UiEffect, Event>;
 /// and short messages.
 pub mod prelude {
     pub use crate::{
-        Accordion, Alert, Align, Button, Card, Checkbox, Clock, Color, Column, Corners, Database,
-        Date, DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName, Image, Link,
-        List, Message, MultiSelect, Navigation, Node, Phase, Row, Screen, SecureStorage, Select,
-        Statement, Stepper, Storage, Tabs, Text, TextField, Theme, Time, TimePicker, Toggle,
-        UiEffect, UiRuntime, Video, View, Width, params,
+        Accordion, Alert, Align, Animated, Button, Card, Checkbox, Clock, Color, Column, Corners,
+        Database, Date, DatePicker, DateRangePicker, FieldKind, Gap, Grid, Http, Icon, IconName,
+        Image, Link, List, Message, MultiSelect, Navigation, Node, Phase, Row, Screen,
+        SecureStorage, Select, Statement, Stepper, Storage, Tabs, Text, TextField, Theme, Time,
+        TimePicker, Toggle, Transition, UiEffect, UiRuntime, Video, View, Width, params,
     };
 }

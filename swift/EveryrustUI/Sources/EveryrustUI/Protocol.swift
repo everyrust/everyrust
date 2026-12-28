@@ -36,6 +36,8 @@ enum Widget: Equatable {
     case section(title: String, open: Bool)
     case grid(columns: Int, gap: Gap)
     case cell(columns: Int)
+    /// Its child comes, goes and changes with an animation. It has none while nothing is shown.
+    case animated(transition: Transition)
     case sheet
     case alert(title: String, message: String, close: String)
     /// The input is JSON for the ``Plugin`` that draws it.
@@ -115,6 +117,7 @@ enum Widget: Equatable {
     enum FieldKind: String, Decodable { case text, name, email, phone, address, number }
     enum TextStyle: String, Decodable { case title, headline, body, caption }
     enum ButtonStyle: String, Decodable { case standard, primary, destructive }
+    enum Transition: String, Decodable { case fade, slide, scale }
     enum Gap: String, Decodable { case none, small, standard, large }
     enum Align: String, Decodable { case start, center, end }
     enum ImageSize: Equatable { case small, medium, wide(width: Int, height: Int) }
@@ -127,7 +130,7 @@ extension Widget: Decodable {
     private enum Keys: String, CodingKey {
         case type, value, style, label, icon, disabled, name, deletable, selected, title
         case gap, align, source, size, on, message, close, press, columns, actions, open, badge
-        case url, width, height, input
+        case url, width, height, input, transition
     }
 
     init(from decoder: any Decoder) throws {
@@ -223,6 +226,8 @@ extension Widget: Decodable {
                 columns: c.decode(Int.self, forKey: .columns),
                 gap: c.decode(Gap.self, forKey: .gap))
         case "cell": self = try .cell(columns: c.decode(Int.self, forKey: .columns))
+        case "animated":
+            self = try .animated(transition: c.decode(Transition.self, forKey: .transition))
         case "sheet": self = .sheet
         case "alert":
             self = try .alert(

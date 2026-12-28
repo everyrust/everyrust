@@ -21,6 +21,9 @@
   `everyrust run --port 8081` uses it. It still uses port 8080 without it. If the port is taken, it
   says so before the build, and how to choose another. An argument that it doesn't know is now an
   error.
+- Added `Animated` to `everyrust_ui`: content that comes, goes or changes with a `Transition`, which
+  the platform draws. In `tea-shop`, the filter that is chosen fades in, and the stepper of the cart
+  takes the place of "Add to cart".
 
 ## 0.0.1 - 2026-12-25
 

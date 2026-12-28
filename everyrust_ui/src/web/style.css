@@ -739,6 +739,49 @@ summary.er-input::-webkit-details-marker {
   background: var(--er-hover);
 }
 
+/* Animations: the new content and the old one are in the same place while they change. */
+
+.er-animated {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.er-animated > * {
+  grid-area: 1 / 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .er-animated > :is([data-enter], [data-leave]) {
+    transition: opacity 0.2s ease-out, translate 0.25s ease-out, scale 0.25s ease-out;
+  }
+
+  .er-animated > [data-leave] {
+    opacity: 0;
+  }
+
+  .er-animated[data-transition="slide"] > [data-leave] {
+    translate: 0 -100%;
+  }
+
+  .er-animated[data-transition="scale"] > [data-leave] {
+    scale: 0.8;
+  }
+
+  @starting-style {
+    .er-animated > [data-enter] {
+      opacity: 0;
+    }
+
+    .er-animated[data-transition="slide"] > [data-enter] {
+      translate: 0 100%;
+    }
+
+    .er-animated[data-transition="scale"] > [data-enter] {
+      scale: 0.8;
+    }
+  }
+}
+
 /* Accordions */
 
 .er-accordion {

@@ -11,7 +11,8 @@ update() → effects → HTTP, storage and clock of the platform
 
 - **Widgets:** `Text`, `Button`, `TextField`, `Icon`, `Row`, `Column`, `List`,
   `Tabs`, `Navigation`, `Screen`, `Image`, `Video`, `Toggle`, `Checkbox`, `Stepper`,
-  `DatePicker`, `DateRangePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`.
+  `DatePicker`, `DateRangePicker`, `TimePicker`, `Select`, `MultiSelect`, `Card`, `Accordion`, `Grid`, `Alert`,
+  `Animated`.
 - **Always native:** a widget is the platform's own control, or is made of its own parts
   if it has none. Nothing is drawn to look like another platform.
 - **Meaning, not looks:** a button is `primary()`, not blue. The renderer picks
@@ -134,6 +135,26 @@ Grid::new(if model.width.is_wide() { 4 } else { 2 }).children(cards)
   its children at once, so use a `List` for hundreds of things.
 - **A wide cell** takes several columns: `.wide(2, card)`. If it does not fit in the row, it
   starts the next one.
+
+## Animations
+
+The app says what comes, goes or changes, and how. The platform draws each frame, and Rust sends
+nothing while it moves:
+
+```rust
+Animated::visible(model.is_saved, Transition::Fade, Text::new("Saved"))
+Animated::changing(count.to_string(), Transition::Slide, Text::new(format!("{count} packs")))
+```
+
+- **`visible`** shows the content while it is true. It comes and goes with the transition.
+- **`changing`** replaces the content with an animation each time the value is another one.
+  The old content leaves while the new one comes. A change with the same value is at once.
+- **The transition** is `Fade`, `Slide` (in from below, out at the top) or `Scale`. The platform
+  decides how long it takes and how it moves: SwiftUI transitions on iOS, `AnimatedContent` on
+  Android, and CSS transitions in a browser.
+- If the user asked for less movement, it only fades on iOS and changes at once in a browser.
+  On Android, it follows the setting for the speed of animations.
+- Screens, sheets, alerts, sections and the rows of a list already move as the platform has it.
 
 ## Accordions
 
@@ -506,7 +527,7 @@ says how to write one.
   Storage is for small values, and each value is written whole. Use a database for more.
 - A database does not send anything to a server by itself.
 - There is no secure storage in a browser, and none that asks for a fingerprint or a face.
-- There is no custom drawing, and there are no animations that you control.
+- There is no custom drawing, and an animation can't be timed or stopped by the app.
 - `view` builds the whole tree after each event.
 - The [frame rate](../docs/frame-rate.md) was measured on one Android phone only.
 

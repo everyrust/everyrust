@@ -313,6 +313,24 @@
           same(number.value, "11");
         });
 
+        await test("content comes, goes and changes with an animation", async () => {
+          const shown = () => texts(".er-animated > :not([data-leave])");
+          const inside = () => all(".er-animated > *");
+          same(shown(), ["So do we", "Chairs for 11"]);
+          await until(() => inside().length === 2);
+          await click("More");
+          same(shown(), ["So do we", "Chairs for 12"]);
+          // The old one leaves, and is gone a moment later.
+          const moves = !frame.contentWindow.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          same(inside().filter((e) => e.inert).length, moves ? 1 : 0);
+          await until(() => inside().length === 2);
+          all(".er-checkbox")[0].labels[0].click();
+          same(shown(), ["Chairs for 12"]);
+          await until(() => inside().length === 1);
+          all(".er-checkbox")[0].labels[0].click();
+          same(shown(), ["So do we", "Chairs for 12"]);
+        });
+
         await test("a day and a time can be chosen, if they are possible", async () => {
           const day = page().querySelector("input[type=date]");
           const time = page().querySelector("input[type=time]");
