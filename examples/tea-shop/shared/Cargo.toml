@@ -13,6 +13,7 @@ everyrust_files.workspace = true
 everyrust_maps.workspace = true
 everyrust_notifications.workspace = true
 everyrust_photos.workspace = true
+everyrust_scan.workspace = true
 everyrust_share.workspace = true
 everyrust_ui.workspace = true
 serde = { version = "1", features = ["derive"] }

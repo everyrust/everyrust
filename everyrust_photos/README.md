@@ -135,7 +135,8 @@ gift.
 ## Limits
 
 - The iOS Simulator opens the camera, but can't take a photo. Use an iPhone for that.
-- No live picture of the camera inside a screen, such as to scan a code, and no recording of a video.
+- No live picture of the camera inside a screen, and no recording of a video. To scan a code, use
+  [`everyrust_scan`](../everyrust_scan).
 - For a photo, the original file, a transparent background and movement are lost. A Live Photo is a
   photo.
 - A video is not made smaller or put into another format.

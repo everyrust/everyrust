@@ -13,6 +13,7 @@ use everyrust_device::{Device, Haptic, ReadDevice};
 use everyrust_files::{PickFiles, PickedFile, SaveFile};
 use everyrust_notifications::{AllowNotifications, Reminder};
 use everyrust_photos::{Photo, PickPhotos, PickVideos, TakePhoto, VideoFile};
+use everyrust_scan::{Code, Format, ScanCode};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 use everyrust_unlock::{Lock, ReadLock, Unlock};
@@ -143,6 +144,9 @@ pub enum Event {
     FilterPressed,
     FilterClosed,
     FilterCleared,
+    /// Scan the QR code of a tea, which has its link.
+    ScanPressed,
+    Scanned(Result<Option<Code>, PluginError>),
     TeaOpened(String),
     TeaClosed,
     SectionChanged(Option<usize>),
@@ -274,6 +278,16 @@ impl App for TeaShop {
                 model.filter.kinds.clear();
                 model.filter.sort = Sort::default();
             }
+            Event::ScanPressed => {
+                return ScanCode::only([Format::Qr])
+                    .request()
+                    .then_send(Event::Scanned);
+            }
+            Event::Scanned(Ok(Some(code))) => match code.text().parse() {
+                Ok(link) => return open(model, &link),
+                Err(_) => return Message::new("This code is not for the shop").show(),
+            },
+            Event::Scanned(Ok(None)) => return Command::done(),
             Event::TeaOpened(id) => {
                 model.open = Some(id);
                 model.section = Some(0);
@@ -486,7 +500,9 @@ impl App for TeaShop {
                 };
                 return command.and(Message::new(text).show());
             }
-            Event::CopyPicked(Err(error)) | Event::CopyRead(Err(error)) => {
+            Event::CopyPicked(Err(error))
+            | Event::CopyRead(Err(error))
+            | Event::Scanned(Err(error)) => {
                 return Command::event(Event::Done(None, Err(error)));
             }
             Event::QuestionClosed => model.question = None,
@@ -733,6 +749,21 @@ mod tests {
         let _ = TeaShop.update(Event::PhaseChanged(Phase::Background), &mut model);
         let _ = TeaShop.update(Event::LockRead(Err(PluginError::Unavailable)), &mut model);
         assert!(!model.are_orders_hidden());
+    }
+
+    #[test]
+    fn the_qr_code_of_a_tea_opens_it() {
+        let mut model = shop([Event::TabSelected(CART)]);
+        let mut command = TeaShop.update(Event::ScanPressed, &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(request.operation.read(), Some(ScanCode::only([Format::Qr])));
+
+        let code = Code::new("teashop://teas/mint", Format::Qr);
+        let _ = TeaShop.update(Event::Scanned(Ok(Some(code))), &mut model);
+        assert_eq!((model.tab, model.open.as_deref()), (TEAS, Some("mint")));
+        // Closed without a code.
+        let _ = TeaShop.update(Event::Scanned(Ok(None)), &mut model);
+        assert_eq!(model.open.as_deref(), Some("mint"));
     }
 
     #[test]
