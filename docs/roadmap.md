@@ -91,6 +91,7 @@ privacy forms short.
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
+| Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
 
 ### Must have
 
@@ -103,7 +104,6 @@ privacy forms short.
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
 | Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |
-| Web page in the app, sign in with a browser | WKWebView, ASWebAuthenticationSession | WebView, Custom Tabs | `<iframe>`, redirect | Add-on |
 
 ### Later
 

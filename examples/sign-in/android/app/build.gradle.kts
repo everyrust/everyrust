@@ -27,6 +27,7 @@ kotlin { jvmToolchain(21) }
 dependencies {
     implementation(project(":everyrust-ui"))
     implementation(project(":everyrust-sign-in"))
+    implementation(project(":everyrust-web-view"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 
