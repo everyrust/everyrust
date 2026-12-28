@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_location`, which says where the device is, once for each time the
+  app asks. The user can allow only an approximate location, and the app knows it.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
