@@ -5,8 +5,9 @@
 - `everyrust_sync` brings what the other devices changed. A `Synced` table is on the server and on
   each device, and `Outbox::receive` gets its new, changed and removed rows. If two devices changed
   the same row, the newest change of each field wins, by the time on the device, and a removed row
-  stays removed. `Report` has the new field `received`. The feature `testing` has `TestServer`, a
-  server in memory, which also takes a merge of the app for a kind of rows.
+  stays removed, also after a later edit. The server sends whole rows, and only it merges. `Report`
+  has the new field `received`. The feature `testing` has `TestServer`, a server in memory, which
+  also takes a merge of the app for a kind of rows.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in

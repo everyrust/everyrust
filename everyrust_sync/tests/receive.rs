@@ -467,6 +467,63 @@ fn an_app_can_merge_in_its_own_way() {
 }
 
 #[test]
+fn the_merge_also_runs_for_what_the_server_changes() {
+    fn never_below_zero(merge: Merge) -> serde_json::Map<String, serde_json::Value> {
+        let mut fields = merge.newest;
+        if fields["stock"].as_i64() < Some(0) {
+            fields.insert("stock".into(), 0.into());
+        }
+        fields
+    }
+    let server = RefCell::new(TestServer::default().merge("product", never_below_zero));
+    let (ann, _) = both_have_rice(&server);
+    server
+        .borrow_mut()
+        .record("product", "rice", json!({ "stock": -2 }));
+    ann.sync(&server);
+    assert_eq!(ann.products(), [product("rice", "Red rice", 0)]);
+}
+
+#[test]
+fn a_row_comes_whole_also_if_one_field_changed() {
+    let server = RefCell::new(TestServer::default());
+    let (ann, bob) = both_have_rice(&server);
+    ann.save(PRODUCT.update("rice").set("stock", 4).save());
+    ann.sync(&server);
+    let mut fields = Vec::new();
+    bob.finish(bob.send(), |request| {
+        let result = server.borrow_mut().serve(request).unwrap();
+        if let HttpResult::Ok(response) = &result {
+            let feed: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+            let changes = feed["changes"].as_array().unwrap();
+            fields.extend(changes.iter().map(|change| change["fields"].clone()));
+        }
+        result
+    });
+    assert_eq!(fields, [json!({ "name": "Red rice", "stock": 4 })]);
+}
+
+#[test]
+fn a_field_that_the_merge_leaves_out_stays() {
+    fn only_the_stock(merge: Merge) -> serde_json::Map<String, serde_json::Value> {
+        merge
+            .newest
+            .into_iter()
+            .filter(|(name, _)| name == "stock")
+            .collect()
+    }
+    let server = RefCell::new(TestServer::default().merge("product", only_the_stock));
+    let (ann, _) = both_have_rice(&server);
+    ann.save(PRODUCT.update("rice").set("stock", 4).save());
+    ann.sync(&server);
+    // A new phone, which can only take the row if it has the name too.
+    let cid = Phone::default();
+    let (_, report) = cid.sync(&server);
+    assert_eq!(report.stopped, None);
+    assert_eq!(cid.products(), [product("rice", "Red rice", 4)]);
+}
+
+#[test]
 #[should_panic(expected = "favourite is not a column of the synced table product")]
 fn a_column_that_is_not_synced_is_a_mistake() {
     let _ = PRODUCT.update("rice").set("favourite", 1);

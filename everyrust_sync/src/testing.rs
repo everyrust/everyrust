@@ -14,7 +14,9 @@ use serde_json::{Map, Value, json};
 /// The rows of all devices, and what changed when.
 ///
 /// The newest change of each field wins, by the time on the device that made it. A time after
-/// the time of the server counts as the time of the server. A removed row stays removed.
+/// the time of the server counts as the time of the server. A removed row stays removed, also if
+/// a change to it was made later. Each row in `GET /changes` has all of its fields, also those
+/// that didn't change.
 ///
 /// ```
 /// # use everyrust_sync::testing::TestServer;
@@ -82,7 +84,10 @@ impl TestServer {
     }
 
     /// Merges the changes to rows of this `kind` with `merge` instead. It gives the fields of the
-    /// row after the change, for example the larger of two numbers.
+    /// row after the change, for example the larger of two numbers. A field that it leaves out
+    /// keeps the value of `newest`.
+    ///
+    /// The merge runs only here, on the server. The devices take what it gives.
     #[must_use]
     pub fn merge(mut self, kind: &str, merge: fn(Merge) -> Map<String, Value>) -> Self {
         self.merges.push((kind.to_owned(), merge));
@@ -145,7 +150,8 @@ impl TestServer {
     }
 
     /// Changes these fields of a row, as the server itself does it, for example for a number that
-    /// only it can give. `fields` is a JSON object. Gives the row as JSON.
+    /// only it can give. It has the time of the server, and the merge of its kind runs too.
+    /// `fields` is a JSON object. Gives the row as JSON.
     pub fn record(&mut self, kind: &str, id: &str, fields: Value) -> Value {
         let fields = match fields {
             Value::Object(fields) => fields,
@@ -166,12 +172,18 @@ impl TestServer {
             }
             let merge = self.merges.iter().find(|(name, _)| name == kind);
             let fields = match merge {
-                Some((_, merge)) => merge(Merge {
-                    id,
-                    stored: &row.fields,
-                    sent,
-                    newest,
-                }),
+                Some((_, merge)) => {
+                    // A field that the merge leaves out keeps its newest value. The row stays
+                    // whole, so that a device can always take it.
+                    let mut fields = newest.clone();
+                    fields.extend(merge(Merge {
+                        id,
+                        stored: &row.fields,
+                        sent,
+                        newest,
+                    }));
+                    fields
+                }
                 None => newest,
             };
             for name in sent.keys() {
@@ -201,7 +213,8 @@ impl TestServer {
         row.filter(|row| !row.deleted).map(|row| &row.fields)
     }
 
-    /// The answer to `GET /changes?since=…`: the newest state of each row that changed.
+    /// The answer to `GET /changes?since=…`: the newest state of each row that changed, with all
+    /// of its fields.
     ///
     /// # Errors
     ///

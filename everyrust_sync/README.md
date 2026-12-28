@@ -101,10 +101,12 @@ For `Synced` tables, the server also has:
 
 - `POST /changes` with `{ "kind", "id", "fields": { … }, "at" }`, or `"deleted": true` in place of
   the fields. `at` is the time of the change, in milliseconds since 1970. It keeps the time of
-  each field, and takes a field only from a change that is as new or newer.
+  each field, and takes a field only from a change that is as new or newer. A removal has no time,
+  because nothing comes after it.
 - `GET /changes?since=…`, which gives `{ "changes": [ … ], "cursor", "more" }`. Each change is
   the newest state of a row, with `kind`, `id`, `fields`, `deleted` and `at`, the time of its
-  newest field. Without `since`, it gives all rows. The device doesn't look into the cursor.
+  newest field. `fields` has all fields of the row that the server has, also those that didn't
+  change. Without `since`, it gives all rows. The device doesn't look into the cursor.
 
 ## Tables on every device
 
@@ -148,18 +150,26 @@ The server decides, and the devices get its answer:
   that got a change is always newer with its next one, even if its clock is behind. The server
   counts a time after its own as its own, so that a phone with a wrong clock doesn't win each
   conflict for a day.
-- **A removed row stays removed.** A change to it that comes later is dropped.
+- **A removed row stays removed.** A change to it is dropped, also if it was made after the
+  removal. So the user never sees a row come back that they removed. To bring it back, make a new
+  row with a new id.
 - **An app can merge in its own way** for a kind of rows, such as keeping the larger of two
-  numbers. This is done on the server.
+  numbers. The merge runs only on the server, also for the changes of the server itself. The
+  devices take the row that it gives, and don't merge.
 
-Two devices that both change a field without a connection still lose one change, as with
-`stock - 1`. The server gets the new value, and not the step.
+### Counters
+
+Two devices that both do `stock - 1` without a connection lose one step. The server gets the new
+value, and not the step, so the newest one wins. For a number that several devices count, keep
+each step as its own row, such as a table `stock_move` with `product` and `change`, and add them
+up with `SUM`. Rows that are only added never conflict. Where it fits, a merge of the app can help
+too, such as keeping the larger of two numbers.
 
 ## Try it without a server
 
 The feature `testing` has `TestServer`, a server in memory for `Synced` tables. A test gives it
 the requests of `Sender::send`, and gets the answers. `TestServer::merge` takes a merge of the
-app.
+app. It behaves like the server of [`everyrust_api`](https://github.com/everyrust/everyrust_api).
 
 ## Good to know
 
@@ -171,8 +181,9 @@ app.
   button "Send now" is a good idea.
 - **Load the new data after `Event::Synced`.** Rows that came from the server are in the
   database then.
-- **Every column that a `NOT NULL` has needs a value from the server** too. Otherwise a row that
-  comes is refused, and the report says `Stopped::Database` until the server sends it.
+- **Every column that a `NOT NULL` has needs a value in `insert`.** The server sends whole rows,
+  but only with the fields that it got. A row without such a value is refused, and the report says
+  `Stopped::Database`.
 - **Browsers** have no database yet, so the report says `Stopped::Database` there.
 - The outbox is not encrypted, like the rest of the database. Don't put secrets into a job. The
   token is not in it.
