@@ -154,6 +154,16 @@ impl App for Gallery {
                     .section("Delivery", Text::new("Two days"))
                     .section("Returns", Text::new("30 days")),
             )
+            .child(Animated::changing(
+                if model.changed { "2" } else { "1" },
+                Transition::Slide,
+                Text::new("Count"),
+            ))
+            .child(Animated::visible(
+                model.changed,
+                Transition::Scale,
+                Text::new("Shown"),
+            ))
             .child(
                 Grid::new(if model.changed { 3 } else { 2 })
                     .gap(Gap::Small)

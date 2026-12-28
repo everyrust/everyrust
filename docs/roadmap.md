@@ -10,7 +10,7 @@ are below.
 | 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
 | 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Done: [`everyrust_photos`](../everyrust_photos) |
-| 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
+| 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Done: [`Animated`](../everyrust_ui/README.md#animations) |
 | 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
 
 A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
@@ -54,8 +54,9 @@ screen, such as for scanning a code, is a separate feature.
 
 ## Animations
 
-The app says what changes and how, such as "fade" or "move", and the platform draws each frame.
-Rust doesn't send a message for each frame. Free drawing, such as a chart, is a separate feature.
+Done: the app says what changes and how, such as "fade" or "slide", and the platform draws each
+frame ([how](../everyrust_ui/README.md#animations)). Rust doesn't send a message for each frame.
+Free drawing, such as a chart, is a separate feature. Not tried yet on a real iPhone.
 
 ## Maps
 

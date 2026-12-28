@@ -217,6 +217,8 @@ extension UINode {
         switch widget {
         case .text(_, .caption), .dateText(_, .caption), .timeText(_, .caption): true
         case .row: !children.isEmpty && children.allSatisfy(\.isCaption)
+        // While it shows nothing, it stays in the footer, so that the sections don't move.
+        case .animated: children.allSatisfy(\.isCaption)
         default: false
         }
     }

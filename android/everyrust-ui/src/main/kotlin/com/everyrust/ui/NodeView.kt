@@ -2,9 +2,23 @@
 
 package com.everyrust.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -233,6 +247,7 @@ internal fun NodeView(node: UiNode, place: Modifier = Modifier) {
         is Widget.Accordion -> AccordionView(node, modifier)
         is Widget.Section -> SectionView(node, widget, modifier)
         is Widget.Grid -> GridView(node, widget, modifier)
+        is Widget.Animated -> AnimatedView(node, widget, modifier)
         // Their parents draw these.
         is Widget.Cell,
         is Widget.Search,
@@ -644,6 +659,63 @@ private fun SectionView(node: UiNode, widget: Widget.Section, modifier: Modifier
             }
         }
     }
+}
+
+/**
+ * The child that leaves is still drawn while the new one comes, because the node is kept. While
+ * nothing is shown, it is not in the layout, so the column has no gap for it. It moves with the
+ * springs of Material 3. With animations turned off in the settings, it changes at once.
+ */
+@Composable
+private fun AnimatedView(node: UiNode, widget: Widget.Animated, modifier: Modifier) {
+    val motion = StandardMotion
+    val child = node.children.firstOrNull()
+    // What was shown last, while it leaves.
+    val shown = remember { mutableStateOf(child) }
+    if (child != null) shown.value = child
+    val enter: EnterTransition
+    val exit: ExitTransition
+    when (widget.transition) {
+        Transition.Fade -> {
+            enter = fadeIn(motion.defaultEffectsSpec())
+            exit = fadeOut(motion.defaultEffectsSpec())
+        }
+        Transition.Slide -> {
+            enter = slideInVertically(motion.defaultSpatialSpec()) { it } +
+                fadeIn(motion.defaultEffectsSpec())
+            exit = slideOutVertically(motion.defaultSpatialSpec()) { -it } +
+                fadeOut(motion.defaultEffectsSpec())
+        }
+        Transition.Scale -> {
+            enter = scaleIn(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec())
+            exit = scaleOut(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec())
+        }
+    }
+    // The space opens and closes with the content.
+    AnimatedVisibility(
+        child != null,
+        modifier,
+        enter = enter + expandIn(motion.defaultSpatialSpec()),
+        exit = exit + shrinkOut(motion.defaultSpatialSpec()),
+    ) {
+        AnimatedContent(
+            shown.value,
+            transitionSpec = { enter togetherWith exit },
+            contentKey = { it?.id },
+        ) {
+            if (it != null) NodeView(it)
+        }
+    }
+}
+
+/**
+ * The standard motion scheme of Material 3: springs for what moves or changes its size, and for
+ * what fades. `MaterialTheme.motionScheme` is internal in Material 3 1.4, so these are its values.
+ */
+private object StandardMotion {
+    fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spring(0.9f, 700f)
+
+    fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = spring(1f, 1600f)
 }
 
 /** For each row, the first column and the index of its cells. */
@@ -1218,7 +1290,8 @@ private val UiNode.scrollsItself: Boolean
             is Widget.Tabs,
             is Widget.Navigation -> true
             is Widget.Column,
-            is Widget.Row -> children.any { it.scrollsItself }
+            is Widget.Row,
+            is Widget.Animated -> children.any { it.scrollsItself }
             else -> false
         }
 

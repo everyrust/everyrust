@@ -15,13 +15,14 @@ pub fn teas(model: &Model) -> Navigation<Event> {
     if let Some(problem) = &model.problem {
         content = content.child(Text::new(problem).caption());
     }
-    if let Some(chosen) = filter.summary() {
-        content = content.child(
-            Row::new()
-                .child(Text::new(chosen).caption().fill())
-                .child(Button::new("Clear", Event::FilterCleared)),
-        );
-    }
+    let chosen = filter.summary();
+    content = content.child(Animated::visible(
+        chosen.is_some(),
+        Transition::Fade,
+        Row::new()
+            .child(Text::new(chosen.unwrap_or_default()).caption().fill())
+            .child(Button::new("Clear", Event::FilterCleared)),
+    ));
     content = if teas.is_empty() {
         content.child(app_empty("No tea is like this"))
     } else {

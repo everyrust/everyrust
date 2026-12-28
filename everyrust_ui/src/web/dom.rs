@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use wasm_bindgen::JsCast;
+use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{
     Document, Element, FocusOptions, HtmlDialogElement, HtmlElement, HtmlInputElement,
     HtmlSelectElement, HtmlTextAreaElement,
@@ -11,7 +11,7 @@ use web_sys::{
 use super::{dates, popup, window};
 use crate::{
     Action, Align, ButtonStyle, Corners, Date, Days, FieldKind, Gap, IconName, ImageSize, NodeId,
-    Patch, RowAction, TextStyle, Theme, Widget, WireNode,
+    Patch, RowAction, TextStyle, Theme, Transition, Widget, WireNode,
 };
 
 const ID: &str = "data-id";
@@ -245,12 +245,24 @@ impl Dom {
                 node,
             } => {
                 let id = node.id;
-                let buttons = RowButtons::of(&self.view(parent).widget);
-                self.mount(node, buttons.as_ref());
+                let parent_widget = &self.view(parent).widget;
+                let buttons = RowButtons::of(parent_widget);
+                let is_animated = matches!(parent_widget, Widget::Animated { .. });
+                let element = self.mount(node, buttons.as_ref());
+                if is_animated {
+                    // The style sheet lets it come in from its first style.
+                    set(&element, "data-enter", "");
+                }
                 self.place(parent, id, before);
             }
             Patch::Move { parent, id, before } => self.place(parent, id, before),
-            Patch::Remove { id, .. } => self.remove(id),
+            Patch::Remove { parent, id } => {
+                if matches!(self.view(parent).widget, Widget::Animated { .. }) {
+                    self.leave(id);
+                } else {
+                    self.remove(id);
+                }
+            }
         }
     }
 
@@ -340,6 +352,26 @@ impl Dom {
         }
         self.view(id).outer.remove();
         self.forget(id);
+    }
+
+    /// Lets the style sheet move the content of an animation away, and then removes it. It
+    /// is no longer a node.
+    fn leave(&mut self, id: NodeId) {
+        let outer = self.view(id).outer.clone();
+        self.forget(id);
+        if reduces_motion() {
+            outer.remove();
+            return;
+        }
+        set(&outer, "data-leave", "");
+        // A screen reader and the keyboard no longer find it.
+        set(&outer, "inert", "");
+        let _ = outer.remove_attribute(ID);
+        let remove = Closure::once_into_js(move || outer.remove());
+        // A little longer than the transitions in the style sheet.
+        window()
+            .set_timeout_with_callback_and_timeout_and_arguments_0(remove.unchecked_ref(), 300)
+            .expect("a window has timers");
     }
 
     fn forget(&mut self, id: NodeId) {
@@ -528,6 +560,7 @@ impl Dom {
                 append(&section, &self.create("div", "er-section-body"));
                 section
             }
+            Widget::Animated { .. } => self.create("div", "er-animated"),
             Widget::Grid { .. } => self.create("div", "er-grid"),
             Widget::Cell { .. } => self.create("div", "er-cell"),
             Widget::Sheet => {
@@ -916,6 +949,14 @@ impl Dom {
                 part(&summary, "er-section-label").set_text_content(Some(title));
                 let _ = element.toggle_attribute_with_force("open", *open);
             }
+            Widget::Animated { transition } => {
+                let name = match transition {
+                    Transition::Fade => "fade",
+                    Transition::Slide => "slide",
+                    Transition::Scale => "scale",
+                };
+                set(element, "data-transition", name);
+            }
             Widget::Grid { columns, gap } => {
                 set(element, "data-gap", gap_name(*gap));
                 set(element, "style", &format!("--er-columns: {columns}"));
@@ -1277,6 +1318,15 @@ impl Dom {
             focus(Some(&last.unwrap_or(title)));
         }
     }
+}
+
+/// Whether the user asked for less movement.
+fn reduces_motion() -> bool {
+    window()
+        .match_media("(prefers-reduced-motion: reduce)")
+        .ok()
+        .flatten()
+        .is_some_and(|query| query.matches())
 }
 
 fn add_row_button(row: &Element, button: &Element, name: &str) {

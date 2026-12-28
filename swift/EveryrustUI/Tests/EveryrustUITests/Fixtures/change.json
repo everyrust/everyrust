@@ -14,7 +14,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 71,
+            "id": 74,
             "widget": {
               "label": "",
               "name": "note",
@@ -24,7 +24,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 72,
+            "id": 75,
             "widget": {
               "style": "headline",
               "type": "text",
@@ -33,7 +33,7 @@
           }
         ],
         "fill": false,
-        "id": 70,
+        "id": 73,
         "widget": {
           "align": "center",
           "gap": "standard",
@@ -44,7 +44,7 @@
       "parent": 5
     },
     {
-      "before": 70,
+      "before": 73,
       "id": 6,
       "op": "move",
       "parent": 5
@@ -295,8 +295,43 @@
       }
     },
     {
+      "id": 57,
+      "op": "remove",
+      "parent": 56
+    },
+    {
+      "before": null,
+      "node": {
+        "children": [],
+        "fill": false,
+        "id": 76,
+        "widget": {
+          "style": "body",
+          "type": "text",
+          "value": "Count"
+        }
+      },
+      "op": "insert",
+      "parent": 56
+    },
+    {
+      "before": null,
+      "node": {
+        "children": [],
+        "fill": false,
+        "id": 77,
+        "widget": {
+          "style": "body",
+          "type": "text",
+          "value": "Shown"
+        }
+      },
+      "op": "insert",
+      "parent": 58
+    },
+    {
       "fill": true,
-      "id": 56,
+      "id": 59,
       "op": "update",
       "widget": {
         "columns": 3,
@@ -311,7 +346,7 @@
           {
             "children": [],
             "fill": false,
-            "id": 77,
+            "id": 82,
             "widget": {
               "disabled": false,
               "icon": null,
@@ -322,7 +357,7 @@
           }
         ],
         "fill": false,
-        "id": 76,
+        "id": 81,
         "widget": {
           "close": "Keep",
           "message": "For ever.",
@@ -334,7 +369,7 @@
       "parent": 21
     },
     {
-      "before": 76,
+      "before": 81,
       "node": {
         "children": [
           {
@@ -342,7 +377,7 @@
               {
                 "children": [],
                 "fill": false,
-                "id": 75,
+                "id": 80,
                 "widget": {
                   "style": "body",
                   "type": "text",
@@ -351,7 +386,7 @@
               }
             ],
             "fill": false,
-            "id": 74,
+            "id": 79,
             "widget": {
               "title": "Help",
               "type": "screen"
@@ -359,7 +394,7 @@
           }
         ],
         "fill": false,
-        "id": 73,
+        "id": 78,
         "widget": {
           "type": "sheet"
         }
@@ -369,7 +404,7 @@
     },
     {
       "fill": false,
-      "id": 64,
+      "id": 67,
       "op": "update",
       "widget": {
         "badge": 3,

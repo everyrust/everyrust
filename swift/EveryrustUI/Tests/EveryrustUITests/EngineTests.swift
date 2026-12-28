@@ -142,6 +142,7 @@ struct EngineTests {
         #expect(has(.card(press: nil)))
         #expect(has(.card(press: "Open tea")))
         #expect(has(.cell(columns: 2)))
+        #expect(has(.animated(transition: .slide)))
         #expect(has(.tab(title: "Icons", icon: .settings, badge: 0)))
         #expect(has(.icon(name: .cart, label: "Cart")))
         #expect(has(.icon(name: .filter, label: "Filter")))

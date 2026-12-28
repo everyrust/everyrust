@@ -112,6 +112,7 @@ class EngineTest {
         assertTrue(has(Widget.Card(null)))
         assertTrue(has(Widget.Card("Open tea")))
         assertTrue(has(Widget.Cell(2)))
+        assertTrue(has(Widget.Animated(Transition.Slide)))
         assertTrue(has(Widget.Tab("Icons", IconName.Settings, 0)))
         assertTrue(has(Widget.Icon(IconName.Cart, "Cart")))
         assertTrue(has(Widget.Icon(IconName.Filter, "Filter")))
