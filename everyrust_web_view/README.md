@@ -40,6 +40,8 @@ Event::Page(PageEvent::Blocked { url }) => return OpenLink::to(url).request().th
   without an origin of its own. So it can't reach into the app, but it also has no cookies or
   storage. A page of another origin, such as `help.example.com`, keeps its own, and the browser keeps
   it away from the app. Put the pages that need to remember something there.
+  But that page can still load a page of your app's own origin inside the frame, and that page can
+  then reach the app. So in a browser, too, show only pages that you trust.
 - **On Android,** it is the `WebView` of the platform, because Material 3 has none of its own. The
   back button goes back in the page first, as in Android's browser.
 
@@ -144,6 +146,8 @@ Follow the [steps for a plugin](../everyrust_share/README.md#add-it-to-an-app), 
 
 - No JavaScript between the page and the app, no cookies from the app, and no downloads. The page
   can't open files of the app, or a `javascript:` link.
+- In a browser, a page of another origin can load a page of the app's own origin in the frame, and
+  so reach the app. Show only pages that you trust.
 - A page can't open a new window. On iOS and Android, such a link opens in the same place.
 - On iOS, the scheme of `BrowserSignIn` can't be `https`. That needs the associated domains of the
   website, and is not done yet.
