@@ -215,6 +215,11 @@ internal sealed interface Widget {
 
     @Serializable @SerialName("cell") data class Cell(val columns: Int) : Widget
 
+    /** Its child comes, goes and changes with an animation. It has none while nothing is shown. */
+    @Serializable
+    @SerialName("animated")
+    data class Animated(val transition: Transition) : Widget
+
     @Serializable @SerialName("sheet") data object Sheet : Widget
 
     @Serializable
@@ -261,6 +266,13 @@ internal enum class FieldKind {
     @SerialName("phone") Phone,
     @SerialName("address") Address,
     @SerialName("number") Number,
+}
+
+@Serializable
+internal enum class Transition {
+    @SerialName("fade") Fade,
+    @SerialName("slide") Slide,
+    @SerialName("scale") Scale,
 }
 
 @Serializable

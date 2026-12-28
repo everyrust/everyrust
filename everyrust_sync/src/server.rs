@@ -2,7 +2,7 @@ use std::fmt;
 
 use everyrust_http::protocol::{HttpHeader, HttpRequest};
 
-use crate::Next;
+use crate::{Next, receive, table::PATH};
 
 /// Where the jobs go, and as whom:
 /// `Server::new("https://api.example.com").bearer(token).account(user_id)`.
@@ -51,6 +51,26 @@ impl Server {
     }
 
     pub(crate) fn request(&self, job: &Next) -> HttpRequest {
+        let body = job.body.as_deref().map(str::as_bytes);
+        self.http(&job.method, &job.path, Some(&job.key), body)
+    }
+
+    /// Asks for what changed since the `cursor`.
+    pub(crate) fn changes(&self, cursor: Option<&str>) -> HttpRequest {
+        let path = cursor.map_or_else(
+            || PATH.to_owned(),
+            |cursor| format!("{PATH}?since={}", receive::encode(cursor)),
+        );
+        self.http("GET", &path, None, None)
+    }
+
+    fn http(
+        &self,
+        method: &str,
+        path: &str,
+        key: Option<&str>,
+        body: Option<&[u8]>,
+    ) -> HttpRequest {
         let mut headers = self.headers.clone();
         let mut add = |name: &str, value: &str| {
             headers.push(HttpHeader {
@@ -59,21 +79,23 @@ impl Server {
             });
         };
         add("Accept", "application/json");
-        add("Idempotency-Key", &job.key);
-        if job.body.is_some() {
+        if let Some(key) = key {
+            add("Idempotency-Key", key);
+        }
+        if body.is_some() {
             add("Content-Type", "application/json");
         }
         HttpRequest {
-            method: job.method.clone(),
+            method: method.into(),
             // There is always one `/` in between. Otherwise a path such as `@example.org` would
             // make another server of it, which would then get the token.
             url: format!(
                 "{}/{}",
                 self.address.trim_end_matches('/'),
-                job.path.trim_start_matches('/')
+                path.trim_start_matches('/')
             ),
             headers,
-            body: job.body.clone().unwrap_or_default().into_bytes(),
+            body: body.unwrap_or_default().to_vec(),
         }
     }
 }

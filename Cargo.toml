@@ -21,6 +21,7 @@ members = [
     "everyrust_ui",
     "everyrust_unlock",
     "everyrust_web",
+    "everyrust_web_view",
     "doctest_support",
     "examples_support/api_server",
 ]

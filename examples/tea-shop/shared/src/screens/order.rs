@@ -88,6 +88,19 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>, can_remind: bool) 
                 problem => content.child(Text::new(problem.to_string()).caption()),
             };
         }
+        content = match &form.video {
+            None => content.child(Button::new("Choose a video", Event::VideoPressed)),
+            Some(video) => content
+                .child(video.player("Your video for the card"))
+                .child(
+                    Row::new()
+                        .child(Button::new("Change video", Event::VideoPressed))
+                        .child(Button::new("Remove video", Event::VideoRemoved).destructive()),
+                ),
+        };
+        if let Some(problem) = &form.video_problem {
+            content = content.child(Text::new(problem.to_string()).caption());
+        }
     }
     let content = content
         .child(Checkbox::new(

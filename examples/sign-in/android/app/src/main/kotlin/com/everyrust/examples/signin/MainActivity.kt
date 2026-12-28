@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.everyrust.signin.SignInPlugin
 import com.everyrust.ui.EveryrustApp
+import com.everyrust.webview.WebViewPlugin
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -14,7 +15,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             EveryrustApp(
                 library = "sign_in_example",
-                plugins = listOf(SignInPlugin()),
+                plugins = listOf(SignInPlugin(), WebViewPlugin()),
             )
         }
     }

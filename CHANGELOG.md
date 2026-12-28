@@ -6,8 +6,23 @@
   app asks. The user can allow only an approximate location, and the app knows it. For a precise
   one, iOS and Android ask the user once more. Android asks to turn location on, and works without
   Google Play services.
+- `everyrust_sync` brings what the other devices changed. A `Synced` table is on the server and on
+  each device, and `Outbox::receive` gets its new, changed and removed rows. If two devices changed
+  the same row, the newest change of each field wins, by the time on the device, and a removed row
+  stays removed, also after a later edit. The server sends whole rows, and only it merges. `Report`
+  has the new field `received`. The feature `testing` has `TestServer`, a server in memory, which
+  also takes a merge of the app for a kind of rows.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
+- Added the plugin `everyrust_web_view`: a web page inside a screen, with `WKWebView` on iOS,
+  `WebView` on Android and an `<iframe>` in a browser, and sign-in on a website, such as with OAuth,
+  in the browser of the platform: `ASWebAuthenticationSession` on iOS, and an Auth Tab or a Custom
+  Tab on Android. The answer must have the `state` of the link. In a browser, a page of the app's
+  own origin runs in the frame without that origin. It is not tried yet on a phone.
+- Added `PickVideos` and `PickMedia` to the plugin `everyrust_photos`, which pick videos, or photos
+  and videos together, with the picker of each platform. A video is a file, which `Video` plays.
+  Its `size` and, on iOS and Android, its `path` help to send a large one a part at a time.
+  In `tea-shop`, the card of a gift can have a video.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
   a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
 - Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,
@@ -25,6 +40,10 @@
   `everyrust run --port 8081` uses it. It still uses port 8080 without it. If the port is taken, it
   says so before the build, and how to choose another. An argument that it doesn't know is now an
   error.
+- Added `Animated` to `everyrust_ui`: content that comes, goes or changes with a `Transition`, which
+  the platform draws. While `Animated::visible` shows nothing, it takes no space. On Android, it
+  moves with the springs of Material 3. In `tea-shop`, the filter that is chosen fades in, and the stepper of the cart
+  takes the place of "Add to cart".
 
 ## 0.0.1 - 2026-12-25
 
