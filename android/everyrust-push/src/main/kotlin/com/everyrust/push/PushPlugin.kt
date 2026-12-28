@@ -27,7 +27,7 @@ class PushPlugin : Plugin {
         registry.call("everyrust_push.start") { context, _: StartPush ->
             val messaging = context.messaging()
             context.allowNotifications()
-            Address(id = Registration.start(messaging))
+            Address(service = "firebase", id = Registration.start(messaging))
         }
         registry.call("everyrust_push.stop") { context, _: StopPush ->
             context.messaging().unregister().await()
@@ -96,4 +96,4 @@ internal class PushService : FirebaseMessagingService() {
 
 @Serializable private class StopPush
 
-@Serializable private class Address(val service: String = "firebase", val id: String)
+@Serializable private class Address(val service: String, val id: String)
