@@ -19,7 +19,12 @@ serde_json = "1.0"
 
 [dev-dependencies]
 everyrust_db = { path = "../everyrust_db", features = ["testing"] }
+everyrust_sync = { path = ".", features = ["testing"] }
 everyrust_ui = { path = "../everyrust_ui" }
+
+[features]
+# The part of a server in memory, for the tests of an app and for a small server to try it.
+testing = []
 
 [lints]
 workspace = true

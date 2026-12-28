@@ -205,7 +205,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
 | [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
 | [`everyrust_db`](./everyrust_db)               | SQLite database capability                                 |
-| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection                   |
+| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection, and gets what others changed |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
 | [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add`, `dev` and `update` |

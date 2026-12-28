@@ -1,7 +1,8 @@
 # Sync
 
-Sends what the user did without a connection, as soon as there is one. What waits is in the SQLite
-database of the app ([`everyrust_db`](../everyrust_db)), so it is still there after a restart.
+Sends what the user did without a connection, as soon as there is one, and brings what the others
+changed. What waits is in the SQLite database of the app ([`everyrust_db`](../everyrust_db)), so it
+is still there after a restart.
 
 ```rust
 use everyrust_core::Command;
@@ -96,6 +97,70 @@ An answer can get lost, and then the server gets the same job **again**. Each jo
 
 Without this, a bill can be there twice.
 
+For `Synced` tables, the server also has:
+
+- `POST /changes` with `{ "kind", "id", "fields": { … }, "at" }`, or `"deleted": true` in place of
+  the fields. `at` is the time of the change, in milliseconds since 1970. It keeps the time of
+  each field, and takes a field only from a change that is as new or newer.
+- `GET /changes?since=…`, which gives `{ "changes": [ … ], "cursor", "more" }`. Each change is
+  the newest state of a row, with `kind`, `id`, `fields`, `deleted` and `at`, the time of its
+  newest field. Without `since`, it gives all rows. The device doesn't look into the cursor.
+
+## Tables on every device
+
+A `Synced` table is on the server and on each device of the user. Change its rows with `insert`,
+`update` and `delete`, which also put the change into the outbox. With `Outbox::receive`, a sync
+then also brings what the others changed, and what they removed.
+
+```rust
+use everyrust_sync::{Outbox, Synced};
+use everyrust_ui::{Database, Statement};
+
+const SHOP: Database = Database::new(
+    "shop",
+    &[
+        "CREATE TABLE product (id TEXT PRIMARY KEY, name TEXT NOT NULL, stock INTEGER NOT NULL)",
+        everyrust_sync::TABLE,
+        everyrust_sync::REPLICA,
+    ],
+);
+const PRODUCT: Synced = Synced::new("product", &["name", "stock"]);
+const OUTBOX: Outbox = Outbox::new(SHOP).receive(&[PRODUCT]);
+
+/// Put these into one transaction with the bill.
+fn sell_one(id: &str) -> Vec<Statement> {
+    PRODUCT.update(id).sql("stock", "stock - 1").save()
+}
+```
+
+The jobs that wait always go first. Only then does the device ask for the changes of the others,
+so a change of the user is never overwritten before the server has it. `Report::received` says
+how many rows came.
+
+### When two devices changed the same row
+
+The server decides, and the devices get its answer:
+
+- **The newest change of each field wins.** If Ann changed the name and Bob the stock, both stay.
+  If both changed the name, the one that Bob made later wins, even if Ann was offline and her
+  change comes later.
+- **"Newest" is the time on the device** when the user made the change, in milliseconds. A device
+  that got a change is always newer with its next one, even if its clock is behind. The server
+  counts a time after its own as its own, so that a phone with a wrong clock doesn't win each
+  conflict for a day.
+- **A removed row stays removed.** A change to it that comes later is dropped.
+- **An app can merge in its own way** for a kind of rows, such as keeping the larger of two
+  numbers. This is done on the server.
+
+Two devices that both change a field without a connection still lose one change, as with
+`stock - 1`. The server gets the new value, and not the step.
+
+## Try it without a server
+
+The feature `testing` has `TestServer`, a server in memory for `Synced` tables. A test gives it
+the requests of `Sender::send`, and gets the answers. `TestServer::merge` takes a merge of the
+app.
+
 ## Good to know
 
 - **Several users on one device:** give each job the id of its user with `Job::account`, and the
@@ -104,8 +169,10 @@ Without this, a bill can be there twice.
   jobs wait until it is open again.
 - **No timer.** If only the server had a problem, the jobs go with the next call of `send`. A
   button "Send now" is a good idea.
-- **One direction.** It doesn't get what others changed on the server, and it doesn't settle
-  conflicts. Load the new data after `Event::Synced`.
+- **Load the new data after `Event::Synced`.** Rows that came from the server are in the
+  database then.
+- **Every column that a `NOT NULL` has needs a value from the server** too. Otherwise a row that
+  comes is refused, and the report says `Stopped::Database` until the server sends it.
 - **Browsers** have no database yet, so the report says `Stopped::Database` there.
 - The outbox is not encrypted, like the rest of the database. Don't put secrets into a job. The
   token is not in it.
