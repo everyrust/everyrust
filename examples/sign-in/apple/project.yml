@@ -6,6 +6,8 @@ packages:
     path: ../../../swift/EveryrustSignIn
   EveryrustGoogleSignIn:
     path: ../../../swift/EveryrustGoogleSignIn
+  EveryrustWebView:
+    path: ../../../swift/EveryrustWebView
 targets:
   "SignInExample":
     type: application
@@ -17,6 +19,7 @@ targets:
         product: EveryrustHost
       - package: EveryrustSignIn
       - package: EveryrustGoogleSignIn
+      - package: EveryrustWebView
     # Only a paid Apple account can have these.
     entitlements:
       path: App/App.entitlements

@@ -10,7 +10,7 @@ are below.
 | 1. Video player | AVKit | Media3, with Material 3 | `<video>` | Done |
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
 | 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Done: [`everyrust_photos`](../everyrust_photos) |
-| 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
+| 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Done: [`Animated`](../everyrust_ui/README.md#animations) |
 | 5. Maps | MapKit | Google Maps, with a key of the app | A link to Google Maps | Done: [`everyrust_maps`](../everyrust_maps) |
 
 A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
@@ -38,9 +38,10 @@ browsers have no control, so we look at the options first.
    and face or fingerprint (done, [`everyrust_unlock`](../everyrust_unlock); tried on a simulator, an
    emulator and in a browser, and not yet on a phone).
 
-Everything under [Later](#later), and location, comes after these. Maps are done,
-[`everyrust_maps`](../everyrust_maps), and not tried yet on iOS and Android. Animations don't
-depend on plugins, so they can come at any time.
+Everything under [Later](#later) comes after these. Maps are done,
+[`everyrust_maps`](../everyrust_maps), and not tried yet on iOS and Android. The location of the
+device is done, [`everyrust_location`](../everyrust_location), and not tried yet on a device.
+Animations don't depend on plugins, so they can come at any time.
 
 ## Hot reload
 
@@ -49,14 +50,15 @@ real iPhone, and a change of a large app.
 
 ## Camera and photos
 
-Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo and gets the
-file, or nothing if the user closes the picker or the camera. A live camera picture inside a
+Done, as the plugin [`everyrust_photos`](../everyrust_photos): the app asks for a photo or a video
+and gets the file, or nothing if the user closes the picker or the camera. A live camera picture inside a
 screen, such as for scanning a code, is a separate feature.
 
 ## Animations
 
-The app says what changes and how, such as "fade" or "move", and the platform draws each frame.
-Rust doesn't send a message for each frame. Free drawing, such as a chart, is a separate feature.
+Done: the app says what changes and how, such as "fade" or "slide", and the platform draws each
+frame ([how](../everyrust_ui/README.md#animations)). Rust doesn't send a message for each frame.
+Free drawing, such as a chart, is a separate feature. Not tried yet on a real iPhone.
 
 ## Maps
 
@@ -95,6 +97,7 @@ privacy forms short.
 | The app goes to the background and comes back | scenePhase | Lifecycle | Page Visibility |
 | Online or not | NWPathMonitor | ConnectivityManager | `navigator.onLine` |
 | Pick photos (plugin) | PHPickerViewController | Photo Picker | File field |
+| Pick videos (plugin) | PHPickerViewController | Photo Picker | File field |
 | Take a photo (plugin) | UIImagePickerController | Camera app | File field |
 | Reminders that the app plans (plugin) | UserNotifications | AlarmManager, NotificationManager | None |
 | Open and save files (plugin) | UIDocumentPickerViewController | Storage Access Framework | File field, download |
@@ -102,18 +105,17 @@ privacy forms short.
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
 | Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to Google Maps |
+| Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
+| Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
 
 ### Must have
 
 | | iOS | Android | Browser | Where |
 | --- | --- | --- | --- | --- |
-| Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
-| Location | Core Location | Fused Location | Geolocation | Add-on |
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
 | Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |
-| Web page in the app, sign in with a browser | WKWebView, ASWebAuthenticationSession | WebView, Custom Tabs | `<iframe>`, redirect | Add-on |
 
 ### Later
 

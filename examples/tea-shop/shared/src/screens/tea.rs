@@ -30,12 +30,20 @@ fn text(tea: &Tea, model: &Model) -> Column<Event> {
         )
         .child(Text::new(tea.about));
     if let Some(saved) = &model.saved {
-        content = match saved.cart.count_of(tea.id) {
-            0 => content.child(app_button("Add to cart", Event::TeaAdded(tea.id.into())).fill()),
-            count => content
+        let count = saved.cart.count_of(tea.id);
+        let cart = match count {
+            0 => Column::new()
+                .child(app_button("Add to cart", Event::TeaAdded(tea.id.into())).fill()),
+            count => Column::new()
                 .child(tea_count("In your cart", tea, count))
                 .child(app_button("Go to cart", Event::TabSelected(CART)).fill()),
         };
+        // The stepper takes the place of the button, so that the user sees what happened.
+        content = content.child(Animated::changing(
+            if count == 0 { "add" } else { "count" },
+            Transition::Fade,
+            cart,
+        ));
     }
     content
         .child(

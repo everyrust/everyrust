@@ -10,8 +10,9 @@ members = [
     "everyrust_files",
     "everyrust_http",
     "everyrust_kv",
-    "everyrust_maps",
+    "everyrust_location",
     "everyrust_macros",
+    "everyrust_maps",
     "everyrust_photos",
     "everyrust_push",
     "everyrust_share",
@@ -21,6 +22,7 @@ members = [
     "everyrust_ui",
     "everyrust_unlock",
     "everyrust_web",
+    "everyrust_web_view",
     "doctest_support",
     "examples_support/api_server",
 ]

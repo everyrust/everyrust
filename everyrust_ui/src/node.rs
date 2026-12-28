@@ -192,6 +192,11 @@ pub enum Widget {
     Cell {
         columns: u8,
     },
+    /// Its child comes, goes and changes with an animation of the platform. It has no child
+    /// while nothing is shown.
+    Animated {
+        transition: Transition,
+    },
     /// In front of the [`Widget::Screen`] that contains it. Its child is a screen.
     Sheet,
     /// In front of the [`Widget::Screen`] that contains it. Its children are buttons.
@@ -327,6 +332,20 @@ pub enum FieldKind {
     Address,
     /// Digits, and what separates decimals in the user's country.
     Number,
+}
+
+/// How the content of an [`Animated`] comes and goes. The platform decides how long it takes
+/// and how it moves, and moves less if the user asked for that.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Transition {
+    /// It becomes visible, or invisible.
+    #[default]
+    Fade,
+    /// It comes in from below, and leaves at the top, such as a number that goes up.
+    Slide,
+    /// It grows from its middle, and shrinks.
+    Scale,
 }
 
 /// The space between the children of a [`Row`] or [`Column`].
@@ -1207,6 +1226,65 @@ impl<Event: Clone + Send + Sync + 'static> From<Card<Event>> for Node<Event> {
         node.handler = event.map(|event| Handler::Press(Box::new(move || event.clone()) as Box<_>));
         node.fill = true;
         node.children.push(card.content);
+        node
+    }
+}
+
+/// Content that comes, goes or changes with an animation. The app says only what is shown,
+/// and the platform draws each frame, with CSS in a browser.
+///
+/// ```
+/// # use everyrust_ui::prelude::*;
+/// # let (is_saved, count) = (true, 3);
+/// # let saved: Node<()> =
+/// Animated::visible(is_saved, Transition::Fade, Text::new("Saved"))
+/// # .into();
+/// # let count: Node<()> =
+/// Animated::changing(count.to_string(), Transition::Slide, Text::new(format!("{count} packs")))
+/// # .into();
+/// ```
+///
+/// Use it for a change that the user should notice. Screens, sheets, alerts, sections and
+/// rows of a list already move as the platform has it.
+pub struct Animated<Event> {
+    transition: Transition,
+    content: Option<Node<Event>>,
+}
+
+impl<Event> Animated<Event> {
+    /// Shows `content` while `visible` is true. It comes and goes with `transition`.
+    pub fn visible(visible: bool, transition: Transition, content: impl View<Event>) -> Self {
+        Self {
+            transition,
+            content: visible.then(|| content.into()),
+        }
+    }
+
+    /// Each time `value` is another one, the new content takes the place of the old one with
+    /// `transition`. Content that changes while `value` stays the same changes at once.
+    pub fn changing(
+        value: impl Into<String>,
+        transition: Transition,
+        content: impl View<Event>,
+    ) -> Self {
+        Self {
+            transition,
+            // Another key is another node, which the platform can animate.
+            content: Some(content.key(value)),
+        }
+    }
+}
+
+impl<Event> From<Animated<Event>> for Node<Event> {
+    fn from(animated: Animated<Event>) -> Self {
+        let mut node = Self::new(Widget::Animated {
+            transition: animated.transition,
+        });
+        node.fill = animated
+            .content
+            .as_ref()
+            .is_some_and(|content| content.fill);
+        node.children.extend(animated.content);
         node
     }
 }

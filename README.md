@@ -193,7 +193,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`swift/EveryrustUI`](./swift/EveryrustUI)     | The SwiftUI renderer                                       |
 | [`android/everyrust-ui`](./android/everyrust-ui) | The Jetpack Compose renderer                             |
 | [`everyrust_share`](./everyrust_share)         | Share, copy, paste and open links ([a plugin](./docs/plugins.md)) |
-| [`everyrust_photos`](./everyrust_photos)       | Pick and take photos (a plugin)                            |
+| [`everyrust_photos`](./everyrust_photos)       | Pick photos and videos, and take photos (a plugin)         |
 | [`everyrust_device`](./everyrust_device)       | Version, device, languages and haptics (a plugin)          |
 | [`everyrust_files`](./everyrust_files)         | Open and save files (a plugin)                             |
 | [`everyrust_notifications`](./everyrust_notifications) | Reminders that the app plans (a plugin)            |
@@ -201,12 +201,14 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_sign_in`](./everyrust_sign_in)     | Sign in with Apple, Google and passkeys (a plugin)         |
 | [`everyrust_unlock`](./everyrust_unlock)       | Unlock with a face, a finger or the screen lock (a plugin) |
 | [`everyrust_maps`](./everyrust_maps)           | A map of a place, with markers (a plugin)                  |
+| [`everyrust_location`](./everyrust_location)   | Where the device is (a plugin)                             |
+| [`everyrust_web_view`](./everyrust_web_view)   | A web page in the app, and sign-in with a browser (a plugin) |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
 | [`everyrust_kv`](./everyrust_kv)               | Key-value store capability                                 |
 | [`everyrust_db`](./everyrust_db)               | SQLite database capability                                 |
-| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection                   |
+| [`everyrust_sync`](./everyrust_sync)           | Sends what was done without a connection, and gets what others changed |
 | [`everyrust_time`](./everyrust_time)           | Time capability                                            |
 | [`everyrust_web`](./everyrust_web)             | Builds and serves an app for browsers                      |
 | [`everyrust_cli`](./everyrust_cli)             | The command `everyrust`, with `new`, `add`, `dev` and `update` |
@@ -218,7 +220,7 @@ With the UI in Rust:
 
 - [`tea-shop`](./examples/tea-shop): a small shop with a cart, an order form and a theme
 - [`push`](./examples/push): push notifications, on iOS and Android
-- [`sign-in`](./examples/sign-in): Apple, Google and passkeys
+- [`sign-in`](./examples/sign-in): Apple, Google, passkeys and a browser, and a web page in the app
 - [`notes-native`](./examples/notes-native): notes kept on the device, and a tab to try the widgets
 - [`offline-shop`](./examples/offline-shop): 10,000 products and their bills in a database on the device, sent when there is a connection
 

@@ -565,11 +565,21 @@ fn widgets(demo: &Demo, now: Option<Now>, width: Width) -> Screen<Event> {
             demo.agrees,
             Event::AgreeChanged,
         ))
+        .child(Animated::visible(
+            demo.agrees,
+            Transition::Scale,
+            Text::new("So do we").caption(),
+        ))
         .child(Stepper::new(
             "Guests",
             demo.guests,
             0..=12,
             Event::GuestsChanged,
+        ))
+        .child(Animated::changing(
+            demo.guests.to_string(),
+            Transition::Slide,
+            Text::new(format!("Chairs for {}", demo.guests)).caption(),
         ))
         .child(day)
         .child(trip)

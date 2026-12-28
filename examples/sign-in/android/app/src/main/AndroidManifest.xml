@@ -15,5 +15,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- A browser without Auth Tab sends the sign-in back through this. -->
+        <activity
+            android:name="com.everyrust.webview.BrowserRedirect"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.everyrust.examples.signin" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

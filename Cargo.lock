@@ -782,6 +782,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_location"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_macros"
 version = "0.10.1"
 dependencies = [
@@ -880,6 +894,7 @@ dependencies = [
  "everyrust_core",
  "everyrust_db",
  "everyrust_http",
+ "everyrust_sync",
  "everyrust_ui",
  "serde",
  "serde_json",
@@ -940,6 +955,20 @@ dependencies = [
  "anyhow",
  "everyrust_dev",
  "wasm-bindgen-cli-support",
+]
+
+[[package]]
+name = "everyrust_web_view"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.19",
+ "url",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
