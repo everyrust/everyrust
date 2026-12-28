@@ -886,9 +886,14 @@ private struct AnimatedNodeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // The new child and the old one are in the same place while they change.
-        ZStack {
-            ForEach(node.children) { NodeView(node: $0).transition(swiftUITransition) }
+        // While nothing is shown, it is not there, so a stack has no spacing for it. The views
+        // around it move together while it leaves.
+        if !node.children.isEmpty {
+            // The new child and the old one are in the same place while they change.
+            ZStack {
+                ForEach(node.children) { NodeView(node: $0).transition(swiftUITransition) }
+            }
+            .transition(swiftUITransition)
         }
     }
 

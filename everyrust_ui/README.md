@@ -147,11 +147,14 @@ Animated::changing(count.to_string(), Transition::Slide, Text::new(format!("{cou
 ```
 
 - **`visible`** shows the content while it is true. It comes and goes with the transition.
+  While it is false, it takes no space, and its row or column has no gap for it. The space
+  closes when the content has left.
 - **`changing`** replaces the content with an animation each time the value is another one.
   The old content leaves while the new one comes. A change with the same value is at once.
 - **The transition** is `Fade`, `Slide` (in from below, out at the top) or `Scale`. The platform
-  decides how long it takes and how it moves: SwiftUI transitions on iOS, `AnimatedContent` on
-  Android, and CSS transitions in a browser.
+  decides how long it takes and how it moves: SwiftUI transitions on iOS, `AnimatedVisibility`
+  and `AnimatedContent` with the springs of Material 3 on Android, and CSS transitions in a
+  browser.
 - If the user asked for less movement, it only fades on iOS and changes at once in a browser.
   On Android, it follows the setting for the speed of animations.
 - Screens, sheets, alerts, sections and the rows of a list already move as the platform has it.

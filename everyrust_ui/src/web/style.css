@@ -750,6 +750,12 @@ summary.er-input::-webkit-details-marker {
   grid-area: 1 / 1;
 }
 
+/* While nothing is shown, it takes no space, and the gap of its column is not there. Content that
+   leaves is still a child until its transition ends. */
+.er-animated:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .er-animated > :is([data-enter], [data-leave]) {
     transition: opacity 0.2s ease-out, translate 0.25s ease-out, scale 0.25s ease-out;

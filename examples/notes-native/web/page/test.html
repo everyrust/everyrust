@@ -327,6 +327,9 @@
           all(".er-checkbox")[0].labels[0].click();
           same(shown(), ["Chairs for 12"]);
           await until(() => inside().length === 1);
+          // Empty, it takes no space, and its column has no gap for it.
+          const hidden = all(".er-animated").find((e) => !e.firstElementChild);
+          same(hidden.getClientRects().length, 0);
           all(".er-checkbox")[0].labels[0].click();
           same(shown(), ["So do we", "Chairs for 12"]);
         });
