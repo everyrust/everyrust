@@ -34,6 +34,7 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     implementation(project(":everyrust-ui"))
+    implementation(project(":everyrust-background"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 

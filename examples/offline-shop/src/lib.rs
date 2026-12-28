@@ -1,9 +1,12 @@
 //! A shop that works without a connection. Everything is in a database on the device, and the
 //! server gets the bills when it can be reached.
 
+use std::time::Duration;
+
+use everyrust_background::{FinishTask, ScheduleTask};
 use everyrust_core::{App, Command, render::render};
 use everyrust_sync::{Report, Sender, Stopped};
-use everyrust_ui::{DatabaseError, prelude::*};
+use everyrust_ui::{DatabaseError, plugin::PluginError, prelude::*};
 
 mod data;
 
@@ -14,7 +17,11 @@ everyrust_ui::export_app!(
     start = Event::Started,
     phase = Event::PhaseChanged,
     online = Event::OnlineChanged,
+    background = Event::Background,
 );
+
+/// The work in the background that sends the bills, also while the app is closed.
+pub const SEND_BILLS: &str = "send-bills";
 
 #[derive(Default)]
 pub struct Shop;
@@ -30,6 +37,8 @@ pub struct Model {
     /// Why the last bills could not be sent.
     stopped: Option<Stopped>,
     problem: Option<&'static str>,
+    /// The work in the background that waits for the bills to be sent.
+    background: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -50,6 +59,11 @@ pub enum Event {
     Sold(Result<Vec<u64>, DatabaseError>),
     BillsLoaded(Result<Vec<Bill>, DatabaseError>),
     TotalsLoaded(Result<Option<Totals>, DatabaseError>),
+    /// The platform gives the app time while it is not on screen, or that time is over. It can
+    /// come after a `Started` without a window.
+    Background(BackgroundTime),
+    /// About the work in the background. It is not available in a browser, which is fine.
+    BackgroundAnswered(Result<(), PluginError>),
 }
 
 impl App for Shop {
@@ -60,15 +74,24 @@ impl App for Shop {
 
     fn update(&self, event: Event, model: &mut Model) -> Command<UiEffect, Event> {
         match event {
-            Event::Started | Event::Sold(Ok(_)) => return load(model).and(send(model)),
+            Event::Started => return load(model).and(send(model)).and(plan_sending()),
+            Event::Sold(Ok(_)) => return load(model).and(send(model)),
+            Event::Background(BackgroundTime::Started(name)) => {
+                model.background = Some(name);
+                return send(model);
+            }
+            // The bills that were not sent yet stay in the outbox for the next time.
+            Event::Background(BackgroundTime::Ended(_)) => model.background = None,
+            Event::BackgroundAnswered(_) => return Command::done(),
             Event::PhaseChanged(Phase::Foreground)
             | Event::OnlineChanged(true)
             | Event::SendPressed => return send(model),
             Event::PhaseChanged(Phase::Background) => {}
             Event::OnlineChanged(false) => model.stopped = Some(Stopped::Offline),
             Event::Synced(report) => {
+                let done = model.background.take().map(|name| finish(name, &report));
                 model.stopped = report.stopped;
-                return load(model);
+                return load(model).and(Command::all(done));
             }
             Event::RetryPressed(job) => return data::retry(&job, Event::Sold),
             Event::UndoPressed(job) => return data::undo(&job, Event::Sold),
@@ -118,6 +141,25 @@ fn load(model: &Model) -> Command<UiEffect, Event> {
 
 fn send(model: &Model) -> Command<UiEffect, Event> {
     data::send(&model.sender, Event::Synced)
+}
+
+/// The bills that could not be sent wait for the next time.
+fn finish(name: String, report: &Report) -> Command<UiEffect, Event> {
+    let done = FinishTask::new(name);
+    let done = if report.stopped.is_none() {
+        done
+    } else {
+        done.failed()
+    };
+    done.request().then_send(Event::BackgroundAnswered)
+}
+
+/// The system decides when. Asking again at each start changes nothing.
+fn plan_sending() -> Command<UiEffect, Event> {
+    ScheduleTask::every(SEND_BILLS, Duration::from_secs(60 * 60))
+        .needs_network()
+        .request()
+        .then_send(Event::BackgroundAnswered)
 }
 
 fn sell_screen(model: &Model) -> Screen<Event> {

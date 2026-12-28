@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "OfflineShop"
 
-include(":app", ":everyrust-ui")
+include(":app", ":everyrust-ui", ":everyrust-background")
 
 project(":everyrust-ui").projectDir = file("../../../android/everyrust-ui")
+project(":everyrust-background").projectDir = file("../../../android/everyrust-background")

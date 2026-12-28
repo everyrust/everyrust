@@ -55,15 +55,7 @@ private var engine: Engine? = null
 @Composable
 fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
     val screen = LocalContext.current
-    val context = screen.applicationContext
-    val engine =
-        engine
-            ?: Engine(
-                    transport(context, library),
-                    PluginRegistry(plugins, context),
-                    NativeEffects(context),
-                )
-                .also { engine = it }
+    val engine = startEngine(screen, library, plugins)
     SideEffect { engine.plugins.activity = WeakReference(screen) }
     val density = LocalDensity.current
     FastestScreen()
@@ -92,6 +84,35 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
             }
         }
     }
+}
+
+/** The Rust app of [prepareEveryrust]. */
+private var prepared: Pair<String, List<Plugin>>? = null
+
+/**
+ * Lets a plugin start the Rust app without its UI, such as for work in the background. Call it in
+ * `Application.onCreate`, with the same parameters as [EveryrustApp].
+ *
+ * Nothing starts yet. The Rust app starts when its UI opens, or when the system gives a plugin
+ * time without the activity. Both use the same app, whichever comes first.
+ */
+fun prepareEveryrust(library: String, plugins: List<Plugin> = emptyList()) {
+    prepared = library to plugins
+}
+
+internal fun startPrepared(context: Context): Engine? {
+    engine?.let { return it }
+    val (library, plugins) = prepared ?: return null
+    // Nobody sees it. When the activity starts, PhaseEffect says that the app is on screen.
+    return startEngine(context, library, plugins).also { it.changePhase(foreground = false) }
+}
+
+private fun startEngine(context: Context, library: String, plugins: List<Plugin>): Engine {
+    val app = context.applicationContext
+    return engine
+        ?: Engine(transport(app, library), PluginRegistry(plugins, app), NativeEffects(app)).also {
+            engine = it
+        }
 }
 
 /** The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there. */

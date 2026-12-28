@@ -152,7 +152,9 @@ everything else there are [plugins](./plugins.md), which go through the same two
 also have a native view of its own.
 
 The platform also tells the app about things that it didn't ask for: the width of the window, if
-the user sees the app, if there is a network, and links that open the app.
+the user sees the app, if there is a network, links that open the app, and time for
+[work in the background](../everyrust_background). For that work, the platform can start the app
+without a window, and Rust runs as usual, with a tree that nobody sees.
 
 ## While you develop
 

@@ -40,9 +40,10 @@ browsers have no control, so we look at the options first.
 
 Everything under [Later](#later) comes after these. Maps are done,
 [`everyrust_maps`](../everyrust_maps), and not tried yet on iOS and Android. The location of the
-device is done, [`everyrust_location`](../everyrust_location), and not tried yet on a device.
-Scanning a QR code or a barcode is done, [`everyrust_scan`](../everyrust_scan), and not tried yet
-on a device.
+device is done, [`everyrust_location`](../everyrust_location), and not tried yet on a device. Work
+in the background is done for iOS and Android, [`everyrust_background`](../everyrust_background),
+and not tried yet on a device. Scanning a QR code or a barcode is done,
+[`everyrust_scan`](../everyrust_scan), and not tried yet on a device.
 Animations don't depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -110,6 +111,7 @@ privacy forms short.
 | Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to Google Maps |
 | Scan a QR code or a barcode (plugin) | VisionKit, `DataScannerViewController` | Google's code scanner, needs Google Play services | File field and `BarcodeDetector`, only in Chromium |
 | Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
+| Work in the background (plugin) | BackgroundTasks | WorkManager | None yet, needs the app in a service worker |
 | Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
 
 ### Must have
@@ -130,7 +132,6 @@ privacy forms short.
 | Ads | Google Mobile Ads | Google Mobile Ads | AdSense |
 | Live camera inside a screen | AVFoundation | CameraX | `getUserMedia` |
 | Play and record sound | AVFoundation | Media3, AudioRecord | Web Audio |
-| Work in the background | BackgroundTasks | WorkManager | Service worker |
 | Widgets on the home screen | WidgetKit | Glance | None |
 | Contacts and calendar | Contacts, EventKit | Contacts and Calendar Provider | None that works everywhere |
 | Bluetooth and NFC | Core Bluetooth, Core NFC | Bluetooth, NFC | Chrome only |

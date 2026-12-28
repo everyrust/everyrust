@@ -35,12 +35,29 @@ public struct EveryrustApp: View {
         #endif
     }
 
-    private func start() -> Engine {
-        if let engine { return engine }
-        let new = Engine(transport: transport, plugins: plugins)
-        engine = new
-        return new
+    /// Lets a plugin start the Rust app without a window, such as for work in the background. Call
+    /// it in the `init` of your `App`, with the same plugins as `EveryrustApp(plugins:)`.
+    ///
+    /// Nothing starts yet. The Rust app starts when its UI opens, or when the system gives a
+    /// plugin time without a window. Both use the same app, whichever comes first.
+    public static func prepare(plugins: [any Plugin] = []) {
+        PluginRegistry.starter = {
+            if let engine { return engine.plugins }
+            let new = startEngine(plugins)
+            // Nobody sees it. When the UI opens, its view says that the app is on screen.
+            new.change(to: .background)
+            return new.plugins
+        }
     }
+
+    private func start() -> Engine { startEngine(plugins) }
+}
+
+@MainActor private func startEngine(_ plugins: [any Plugin]) -> Engine {
+    if let engine { return engine }
+    let new = Engine(transport: transport, plugins: plugins)
+    engine = new
+    return new
 }
 
 struct RustTransport: Transport {

@@ -6,6 +6,16 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<!-- For the server on this computer, which has no https. Remove it with your own server. -->
+	<!-- The bills are sent in the background. Each name of everyrust_background is here. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).send-bills</string>
+	</array>
+	<!-- "Background fetch" for a short refresh. Long work while charging needs "processing". -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

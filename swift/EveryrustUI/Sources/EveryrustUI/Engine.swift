@@ -58,7 +58,7 @@ public final class Engine {
     @ObservationIgnored private var nodes: [NodeID: UINode] = [:]
     @ObservationIgnored private let transport: any Transport
     @ObservationIgnored private let effects: any EffectRunner
-    @ObservationIgnored let plugins: PluginRegistry
+    @ObservationIgnored package let plugins: PluginRegistry
     @ObservationIgnored private let log = Logger(subsystem: "everyrust", category: "ui")
 
     public init(
@@ -70,6 +70,8 @@ public final class Engine {
         self.effects = effects
         receive(transport.start())
         self.plugins.onOpen = { [weak self] in self?.open($0) }
+        self.plugins.onBackground = { [weak self] in self?.background($0) ?? false }
+        self.plugins.onBackgroundEnded = { [weak self] in self?.backgroundEnded($0) }
         transport.onReload { [weak self] reply in
             self?.failure = nil
             self?.receive(reply)
@@ -95,7 +97,7 @@ public final class Engine {
     }
 
     /// Tell the app that the user sees it, or no longer.
-    func change(to phase: ScenePhase) {
+    package func change(to phase: ScenePhase) {
         // `inactive` is for example while a system question is above the app.
         guard let root, phase != .inactive else { return }
         send(root, .phase(foreground: phase == .active))
@@ -113,6 +115,30 @@ public final class Engine {
         send(root, .link(url: url.absoluteString))
     }
 
+    /// The system gives the app time for its work with this name. Gives false if the app can't
+    /// take it, for example because its `export_app!` has no `background`.
+    func background(_ name: String) -> Bool {
+        tell(.background(name: name))
+    }
+
+    /// The time for the work with this name is over.
+    func backgroundEnded(_ name: String) {
+        tell(.backgroundEnded(name: name))
+    }
+
+    /// Sends an event that the user did not cause. Gives false if the app rejected it.
+    @discardableResult
+    private func tell(_ action: UIEvent.Action) -> Bool {
+        guard let root else { return false }
+        do {
+            let event = UIEvent(node: root.id, action: action)
+            return receive(transport.dispatch(try JSONEncoder().encode(event)))
+        } catch {
+            fail(error)
+            return false
+        }
+    }
+
     private func resolve(_ id: UInt64, _ result: EffectResult) {
         do {
             let response = try JSONEncoder().encode(EffectResponse(id: id, result: result))
@@ -122,7 +148,9 @@ public final class Engine {
         }
     }
 
-    private func receive(_ data: Data) {
+    /// Gives false if the app rejected the event.
+    @discardableResult
+    private func receive(_ data: Data) -> Bool {
         do {
             let reply = try JSONDecoder().decode(Reply.self, from: data)
             if let error = reply.error {
@@ -146,8 +174,10 @@ public final class Engine {
                 }
                 effects.run(request.effect) { [weak self] in self?.resolve(request.id, $0) }
             }
+            return reply.error == nil
         } catch {
             fail(error)
+            return false
         }
     }
 

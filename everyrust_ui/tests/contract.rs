@@ -278,6 +278,12 @@ fn events_from_the_renderer_can_be_read() {
             Action::Link {
                 url: "https://example.com/a?b=c".into()
             },
+            Action::Background {
+                name: "refresh".into()
+            },
+            Action::BackgroundEnded {
+                name: "refresh".into()
+            },
         ]
     );
 }
@@ -345,7 +351,8 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     let mut host = Host::<Told>::default()
         .on_phase(|phase| format!("{phase:?}"))
         .on_online(|online| format!("online {online}"))
-        .on_link(|link| link.path().join("+"));
+        .on_link(|link| link.path().join("+"))
+        .on_background(|time| format!("{time:?}"));
     host.start();
     let mut send = |action: &str| -> Value {
         let event = format!(r#"{{"node":1,"action":{{{action}}}}}"#);
@@ -364,6 +371,47 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     );
     let reply = send(r#""type":"link","url":"teas""#);
     assert!(reply["error"].as_str().unwrap().contains("not a link"));
+    send(r#""type":"background","name":"refresh""#);
+    let reply = send(r#""type":"backgroundEnded","name":"refresh""#);
+    assert!(
+        reply["patches"][0]["widget"]["value"]
+            .as_str()
+            .unwrap()
+            .ends_with(r#"teas+mint, Started("refresh"), Ended("refresh")"#)
+    );
+}
+
+/// What the platforms send when they start the Rust code for work in the background, and the user
+/// opens the app later.
+#[test]
+fn an_app_started_in_the_background_is_not_on_screen_until_the_ui_opens() {
+    let mut host = Host::<Told>::default()
+        .on_start("start".into())
+        .on_phase(|phase| format!("{phase:?}"))
+        .on_background(|time| format!("{time:?}"));
+    host.start();
+    let mut send = |action: &str| -> Value {
+        let event = format!(r#"{{"node":1,"action":{{{action}}}}}"#);
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    send(r#""type":"phase","foreground":false"#);
+    send(r#""type":"background","name":"refresh""#);
+    let reply = send(r#""type":"phase","foreground":true"#);
+    assert_eq!(
+        reply["patches"][0]["widget"]["value"],
+        r#"start, Background, Started("refresh"), Foreground"#
+    );
+}
+
+#[test]
+fn an_app_without_work_in_the_background_says_so() {
+    let mut host = Host::<Told>::default();
+    host.start();
+    for kind in ["background", "backgroundEnded"] {
+        let event = format!(r#"{{"node":1,"action":{{"type":"{kind}","name":"refresh"}}}}"#);
+        let reply: Value = serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap();
+        assert!(reply["error"].as_str().unwrap().contains("no `background`"));
+    }
 }
 
 const SHOP: Database = Database::new("shop", &["CREATE TABLE tea (id INTEGER PRIMARY KEY)"]);
