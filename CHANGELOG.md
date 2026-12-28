@@ -7,7 +7,8 @@
 - Added the plugin `everyrust_web_view`: a web page inside a screen, with `WKWebView` on iOS,
   `WebView` on Android and an `<iframe>` in a browser, and sign-in on a website, such as with OAuth,
   in the browser of the platform: `ASWebAuthenticationSession` on iOS, and an Auth Tab or a Custom
-  Tab on Android. The answer must have the `state` of the link. It is not tried yet on a phone.
+  Tab on Android. The answer must have the `state` of the link. In a browser, a page of the app's
+  own origin runs in the frame without that origin. It is not tried yet on a phone.
 - Added `everyrust run`, which builds the app and opens it on a simulator, an emulator, a phone or in
   a browser, with hot reload, and `everyrust build` for `web`, `ios`, `ipa`, `apk` and `appbundle`.
 - Added the commands `devices`, `emulators`, `install`, `logs`, `screenshot`, `symbolize`, `test`,

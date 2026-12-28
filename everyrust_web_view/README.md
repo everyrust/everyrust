@@ -36,6 +36,12 @@ Event::Page(PageEvent::Blocked { url }) => return OpenLink::to(url).request().th
 - **In a browser,** it is a frame of another website, so the app can't know its address and title.
   `Loaded` has the address that you gave, and no title, and `Blocked` never comes. Many websites,
   such as Google, can't be shown in a frame, and the browser shows an error there.
+- **A page of your app's own origin,** such as `/help` of the website of the app, runs in the frame
+  without an origin of its own. So it can't reach into the app, but it also has no cookies or
+  storage. A page of another origin, such as `help.example.com`, keeps its own, and the browser keeps
+  it away from the app. Put the pages that need to remember something there.
+- **On Android,** it is the `WebView` of the platform, because Material 3 has none of its own. The
+  back button goes back in the page first, as in Android's browser.
 
 ## Sign in with a browser
 
@@ -68,9 +74,14 @@ Give the website two `redirect_uri`, and the link the one for the platform:
 **iOS** needs nothing else. The sheet of Safari closes when the website opens the scheme. Without
 `.private()`, iOS first asks the user if the app may use the website.
 
-**Android** opens an Auth Tab, which closes when the website opens the scheme. A browser without
-it, such as an old Chrome or Firefox, opens a Custom Tab, and Android opens the scheme. Add this to
-the `<application>` of `AndroidManifest.xml`, with your scheme, so that the answer comes back then too:
+**Android** opens an Auth Tab, which closes when the website opens the scheme. That is what Google
+asks apps to use for sign-in now. A browser without it, such as an old Chrome or Firefox, opens a
+Custom Tab, and Android opens the scheme.
+
+> [!IMPORTANT]
+> **Add `BrowserRedirect` to your manifest.** Without it, the sign-in works with an Auth Tab, but
+> with a Custom Tab the user signs in and the answer never comes back. Put this in the
+> `<application>` of `AndroidManifest.xml`, with your scheme in place of `com.example.app`:
 
 ```xml
 <activity
@@ -85,6 +96,7 @@ the `<application>` of `AndroidManifest.xml`, with your scheme, so that the answ
 </activity>
 ```
 
+It is `exported`, so any app can send it a link. That is why the answer must have the `state`.
 Use another scheme than that of [the links of your app](../docs/links.md), or the user can get a
 question which app to open.
 
@@ -124,6 +136,7 @@ Follow the [steps for a plugin](../everyrust_share/README.md#add-it-to-an-app), 
 | `AppMain.swift` | `import EveryrustWebView`, `WebViewPlugin()` |
 | Gradle | `:everyrust-web-view`, in `android/everyrust-web-view` |
 | `MainActivity.kt` | `import com.everyrust.webview.WebViewPlugin`, `WebViewPlugin()` |
+| `AndroidManifest.xml` | For `BrowserSignIn`, [the `BrowserRedirect` activity](#the-address-to-come-back-to), with your scheme |
 
 [`examples/sign-in`](../examples/sign-in) uses both parts.
 

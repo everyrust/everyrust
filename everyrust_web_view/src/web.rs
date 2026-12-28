@@ -14,11 +14,8 @@ fn window() -> Window {
 pub fn frame(document: &Document) -> Result<Element, JsValue> {
     let frame = document.create_element("iframe")?;
     // The page can't lead the app away, or open a dialog in it. Its links to other tabs work.
-    frame.set_attribute(
-        "sandbox",
-        "allow-scripts allow-same-origin allow-forms allow-popups \
-         allow-popups-to-escape-sandbox",
-    )?;
+    // `update_frame` sets the rest before each page, by its origin.
+    frame.set_attribute("sandbox", "allow-scripts")?;
     frame.set_attribute("referrerpolicy", "strict-origin-when-cross-origin")?;
     let style = frame.unchecked_ref::<HtmlElement>().style();
     style.set_property("display", "block")?;
@@ -45,6 +42,10 @@ pub fn update_frame(page: &WebPage, element: &Element) {
         let _ = element.set_attribute("data-url", &page.url);
         // A `javascript:` link would run in the page of the app.
         if page.allows(&page.url) {
+            // The browser reads the sandbox when the page loads, so it goes first.
+            let origin = window().location().origin().unwrap_or_default();
+            let sandbox = crate::frame_sandbox(&page.url, &origin);
+            let _ = element.set_attribute("sandbox", sandbox);
             let _ = element.set_attribute("src", &page.url);
         } else {
             let _ = element.remove_attribute("src");

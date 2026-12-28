@@ -117,6 +117,25 @@ impl WebPage {
     }
 }
 
+/// The `sandbox` of the `<iframe>` for `url`, in a page at `app_origin`, such as
+/// `https://example.com`.
+///
+/// A page of another origin keeps its own, so that its scripts and cookies work, and the browser
+/// keeps it away from the app. A page of the app's own origin gets none of its own, because it
+/// could reach into the app with it. So could a link that isn't one.
+#[cfg(any(target_arch = "wasm32", test))]
+fn frame_sandbox(url: &str, app_origin: &str) -> &'static str {
+    let own = Url::parse(url).map_or(true, |url| {
+        let origin = url.origin();
+        !origin.is_tuple() || origin.ascii_serialization() == app_origin
+    });
+    if own {
+        "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
+    } else {
+        "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+    }
+}
+
 /// The host of `url`, such as `example.com`, in small letters.
 fn host_of(url: &str) -> Option<String> {
     let url = Url::parse(url).ok()?;
@@ -313,6 +332,21 @@ mod tests {
         assert!(!page.allows("mailto:tea@example.com"));
         assert!(!page.allows("javascript:alert(1)"));
         assert!(!page.allows("not a link"));
+    }
+
+    #[test]
+    fn a_frame_of_the_apps_own_origin_gets_no_origin() {
+        let app = "https://example.com";
+        let own = frame_sandbox("https://Example.com:443/terms", app);
+        assert!(own.contains("allow-scripts"));
+        assert!(!own.contains("allow-same-origin"));
+        let local = frame_sandbox("http://localhost:8080/help", "http://localhost:8080");
+        assert!(!local.contains("allow-same-origin"));
+        assert!(!frame_sandbox("javascript:alert(1)", app).contains("allow-same-origin"));
+        assert!(frame_sandbox("https://example.com:8443/", app).contains("allow-same-origin"));
+        assert!(frame_sandbox("https://help.example.com/", app).contains("allow-same-origin"));
+        assert!(frame_sandbox("http://example.com/", app).contains("allow-same-origin"));
+        assert!(!frame_sandbox("not a link", app).contains("allow-same-origin"));
     }
 
     #[test]
