@@ -46,7 +46,8 @@ and not tried yet on a device. Scanning a QR code or a barcode is done,
 [`everyrust_scan`](../everyrust_scan), and not tried yet on a device. The live camera inside a
 screen is done, [`everyrust_camera`](../everyrust_camera), and not tried yet on a device or in a
 browser. Selling digital goods is done, [`everyrust_purchases`](../everyrust_purchases), and not
-tried yet with the stores.
+tried yet with the stores. Playing and recording sound is done,
+[`everyrust_sound`](../everyrust_sound), and not tried yet on a device.
 Animations don't depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -118,6 +119,7 @@ privacy forms short.
 | Work in the background (plugin) | BackgroundTasks | WorkManager | None yet, needs the app in a service worker |
 | Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
 | Selling digital goods (plugin) | StoreKit | Play Billing | None, a payment service on the server |
+| Play and record sound (plugin) | AVKit, AVAudioPlayer, AVAudioRecorder | Media3, MediaRecorder | `<audio>`, MediaRecorder |
 
 ### Must have
 
@@ -134,7 +136,6 @@ privacy forms short.
 | --- | --- | --- | --- |
 | Paying for real goods | Apple Pay | Google Pay | Payment Request |
 | Ads | Google Mobile Ads | Google Mobile Ads | AdSense |
-| Play and record sound | AVFoundation | Media3, AudioRecord | Web Audio |
 | Widgets on the home screen | WidgetKit | Glance | None |
 | Contacts and calendar | Contacts, EventKit | Contacts and Calendar Provider | None that works everywhere |
 | Bluetooth and NFC | Core Bluetooth, Core NFC | Bluetooth, NFC | Chrome only |

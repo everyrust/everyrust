@@ -52,6 +52,8 @@ Links such as `teashop://teas/mint`, `teashop://cart` and `teashop://orders` ope
 a browser `http://localhost:8080/teas/mint`. [How this works](../../docs/links.md).
 "Scan" on the list of teas reads a QR code with such a link, with
 [`everyrust_scan`](../../everyrust_scan).
+A gift card can have a message that the user records and listens to, with
+[`everyrust_sound`](../../everyrust_sound).
 
 ## Test
 

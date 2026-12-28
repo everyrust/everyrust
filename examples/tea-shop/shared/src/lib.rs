@@ -15,6 +15,7 @@ use everyrust_notifications::{AllowNotifications, Reminder};
 use everyrust_photos::{Photo, PickPhotos, PickVideos, TakePhoto, VideoFile};
 use everyrust_scan::{Code, Format, ScanCode};
 use everyrust_share::{CopyText, OpenLink, OpenSettings, Share};
+use everyrust_sound::{RecordSound, Recording, StopRecording};
 use everyrust_ui::{Now, plugin::PluginError, prelude::*, storage::DataResult};
 use everyrust_unlock::{Lock, ReadLock, Unlock};
 
@@ -85,6 +86,10 @@ pub struct Form {
     /// Also for the card, which plays it when it is opened.
     video: Option<VideoFile>,
     video_problem: Option<PluginError>,
+    /// A message that the user says, which the card plays too.
+    voice: Option<Recording>,
+    is_recording: bool,
+    voice_problem: Option<PluginError>,
     /// Remember the name and address for the next order.
     is_kept: bool,
     /// Show what is missing, after the first try.
@@ -103,6 +108,9 @@ impl Default for Form {
             photo_problem: None,
             video: None,
             video_problem: None,
+            voice: None,
+            is_recording: false,
+            voice_problem: None,
             is_kept: true,
             is_checked: false,
         }
@@ -184,6 +192,11 @@ pub enum Event {
     VideoPressed,
     VideoPicked(Result<Vec<VideoFile>, PluginError>),
     VideoRemoved,
+    RecordPressed,
+    RecordStarted(Result<(), PluginError>),
+    StopPressed,
+    RecordStopped(Result<Option<Recording>, PluginError>),
+    VoiceRemoved,
     KeepChanged(bool),
     OrderSent,
     /// Has the number of the order.
@@ -440,6 +453,35 @@ impl App for TeaShop {
                     form.video = None;
                 }
             }
+            Event::RecordPressed => {
+                return RecordSound::new().request().then_send(Event::RecordStarted);
+            }
+            Event::RecordStarted(result) => {
+                if let Some(form) = &mut model.form {
+                    form.is_recording = result.is_ok();
+                    form.voice_problem = result.err();
+                }
+            }
+            Event::StopPressed => {
+                return StopRecording::new()
+                    .request()
+                    .then_send(Event::RecordStopped);
+            }
+            Event::RecordStopped(result) => {
+                if let Some(form) = &mut model.form {
+                    form.is_recording = false;
+                    form.voice_problem = result.as_ref().err().cloned();
+                    // Without a new one, the message from before stays.
+                    if let Some(voice) = result.ok().flatten() {
+                        form.voice = Some(voice);
+                    }
+                }
+            }
+            Event::VoiceRemoved => {
+                if let Some(form) = &mut model.form {
+                    form.voice = None;
+                }
+            }
             Event::TownChanged(town) => {
                 return change(model, |saved| saved.customer.town = town);
             }
@@ -683,6 +725,36 @@ mod tests {
         assert_eq!(model.form.as_ref().unwrap().video, Some(video));
         let _ = TeaShop.update(Event::VideoRemoved, &mut model);
         assert_eq!(model.form.unwrap().video, None);
+    }
+
+    #[test]
+    fn the_card_can_have_a_message_to_listen_to() {
+        let mut model = shop([Event::OrderPressed, Event::GiftChanged(true)]);
+        let mut command = TeaShop.update(Event::RecordPressed, &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(request.operation.read(), Some(RecordSound::new()));
+        let _ = TeaShop.update(Event::RecordStarted(Ok(())), &mut model);
+        assert!(model.form.as_ref().unwrap().is_recording);
+
+        let mut command = TeaShop.update(Event::StopPressed, &mut model);
+        let request = command.effects().find_map(UiEffect::into_plugin).unwrap();
+        assert_eq!(request.operation.read(), Some(StopRecording::new()));
+        let length = std::time::Duration::from_secs(5);
+        let voice = Recording::new("file:///voice.m4a", length, 40_000, "audio/mp4");
+        let _ = TeaShop.update(Event::RecordStopped(Ok(Some(voice.clone()))), &mut model);
+        let form = model.form.as_ref().unwrap();
+        assert_eq!(
+            (form.voice.as_ref(), form.is_recording),
+            (Some(&voice), false)
+        );
+
+        // The user didn't allow the microphone.
+        let _ = TeaShop.update(Event::RecordStarted(Err(PluginError::Denied)), &mut model);
+        let form = model.form.as_ref().unwrap();
+        assert_eq!(form.voice_problem, Some(PluginError::Denied));
+        assert_eq!(form.voice, Some(voice));
+        let _ = TeaShop.update(Event::VoiceRemoved, &mut model);
+        assert_eq!(model.form.unwrap().voice, None);
     }
 
     #[test]

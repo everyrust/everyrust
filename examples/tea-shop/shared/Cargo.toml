@@ -15,6 +15,7 @@ everyrust_notifications.workspace = true
 everyrust_photos.workspace = true
 everyrust_scan.workspace = true
 everyrust_share.workspace = true
+everyrust_sound.workspace = true
 everyrust_ui.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

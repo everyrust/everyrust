@@ -11,6 +11,7 @@ import com.everyrust.notifications.NotificationsPlugin
 import com.everyrust.photos.PhotosPlugin
 import com.everyrust.scan.ScanPlugin
 import com.everyrust.share.SharePlugin
+import com.everyrust.sound.SoundPlugin
 import com.everyrust.ui.EveryrustApp
 import com.everyrust.unlock.UnlockPlugin
 
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
                         UnlockPlugin(),
                         MapsPlugin(),
                         ScanPlugin(),
+                        SoundPlugin(),
                     ),
             )
         }

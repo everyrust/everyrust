@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_sound`, which plays and records sound. `SoundPlayer` is the player of
+  the platform in a screen: AVKit's `AVPlayerViewController` on iOS, Media3's Material 3
+  `MiniController` on Android, and `<audio controls>` in a browser. `PlaySound` plays a short
+  sound without a player, along with the music of other apps, and quiet when the phone is silent.
+  `RecordSound` and `StopRecording` record from the microphone into an M4A file with AAC, and in a
+  browser into what it records, M4A or Opus in WebM or Ogg. The user is asked for the microphone
+  the first time. In `tea-shop`, a gift card can have a recorded message.
 - Added the plugin `everyrust_purchases`, to sell digital goods with the store of the platform:
   StoreKit 2 on iOS and Google Play Billing 9 on Android, with the system's sheet to pay. The app
   loads products with the price as the store writes it, buys one (purchased, pending or

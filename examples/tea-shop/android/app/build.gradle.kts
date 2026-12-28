@@ -37,6 +37,7 @@ dependencies {
     implementation(project(":everyrust-files"))
     implementation(project(":everyrust-maps"))
     implementation(project(":everyrust-scan"))
+    implementation(project(":everyrust-sound"))
     implementation("androidx.activity:activity-compose:1.12.3")
 }
 

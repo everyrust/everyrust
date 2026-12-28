@@ -20,6 +20,7 @@ members = [
     "everyrust_push",
     "everyrust_scan",
     "everyrust_share",
+    "everyrust_sound",
     "everyrust_sign_in",
     "everyrust_sync",
     "everyrust_time",

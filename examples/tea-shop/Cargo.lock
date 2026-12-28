@@ -435,6 +435,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_sound"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "js-sys",
+ "serde",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_ui"
 version = "0.1.0"
 dependencies = [
@@ -1278,6 +1291,7 @@ dependencies = [
  "everyrust_photos",
  "everyrust_scan",
  "everyrust_share",
+ "everyrust_sound",
  "everyrust_ui",
  "everyrust_unlock",
  "serde",
