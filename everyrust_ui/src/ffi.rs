@@ -88,7 +88,8 @@ where
 {
     /// Send `event` to the app before its UI is shown, for example to load data. It comes once,
     /// when the Rust code starts. That can also be without a window, when the platform gives the
-    /// app time for work in the background.
+    /// app time for work in the background. The [`Phase`] is then [`Phase::Background`] right
+    /// after this event, until the user opens the app.
     #[must_use]
     pub fn on_start(mut self, event: A::Event) -> Self {
         self.on_start = Some(event);
@@ -322,7 +323,8 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 /// export_app!(
 ///     Notes,
 ///     // The app receives this event first, for example to load data. It comes once when the
-///     // Rust code starts, also without a window, such as for work in the background.
+///     // Rust code starts, also without a window, such as for work in the background. Then the
+///     // phase is `Background` right after it.
 ///     start = Event::Started,
 ///     // Tells the app if there is room for two things next to each other.
 ///     width = Event::WidthChanged,

@@ -100,8 +100,12 @@ fun prepareEveryrust(library: String, plugins: List<Plugin> = emptyList()) {
     prepared = library to plugins
 }
 
-internal fun startPrepared(context: Context): Engine? =
-    engine ?: prepared?.let { (library, plugins) -> startEngine(context, library, plugins) }
+internal fun startPrepared(context: Context): Engine? {
+    engine?.let { return it }
+    val (library, plugins) = prepared ?: return null
+    // Nobody sees it. When the activity starts, PhaseEffect says that the app is on screen.
+    return startEngine(context, library, plugins).also { it.changePhase(foreground = false) }
+}
 
 private fun startEngine(context: Context, library: String, plugins: List<Plugin>): Engine {
     val app = context.applicationContext

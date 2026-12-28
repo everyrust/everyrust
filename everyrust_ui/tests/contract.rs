@@ -381,6 +381,28 @@ fn an_app_is_told_when_the_user_leaves_and_opens_a_link() {
     );
 }
 
+/// What the platforms send when they start the Rust code for work in the background, and the user
+/// opens the app later.
+#[test]
+fn an_app_started_in_the_background_is_not_on_screen_until_the_ui_opens() {
+    let mut host = Host::<Told>::default()
+        .on_start("start".into())
+        .on_phase(|phase| format!("{phase:?}"))
+        .on_background(|time| format!("{time:?}"));
+    host.start();
+    let mut send = |action: &str| -> Value {
+        let event = format!(r#"{{"node":1,"action":{{{action}}}}}"#);
+        serde_json::from_slice(&host.dispatch(event.as_bytes())).unwrap()
+    };
+    send(r#""type":"phase","foreground":false"#);
+    send(r#""type":"background","name":"refresh""#);
+    let reply = send(r#""type":"phase","foreground":true"#);
+    assert_eq!(
+        reply["patches"][0]["widget"]["value"],
+        r#"start, Background, Started("refresh"), Foreground"#
+    );
+}
+
 #[test]
 fn an_app_without_work_in_the_background_says_so() {
     let mut host = Host::<Told>::default();

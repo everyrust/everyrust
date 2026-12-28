@@ -41,7 +41,13 @@ public struct EveryrustApp: View {
     /// Nothing starts yet. The Rust app starts when its UI opens, or when the system gives a
     /// plugin time without a window. Both use the same app, whichever comes first.
     public static func prepare(plugins: [any Plugin] = []) {
-        PluginRegistry.starter = { startEngine(plugins).plugins }
+        PluginRegistry.starter = {
+            if let engine { return engine.plugins }
+            let new = startEngine(plugins)
+            // Nobody sees it. When the UI opens, its view says that the app is on screen.
+            new.change(to: .background)
+            return new.plugins
+        }
     }
 
     private func start() -> Engine { startEngine(plugins) }

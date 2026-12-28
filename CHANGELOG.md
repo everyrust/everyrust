@@ -7,7 +7,7 @@
   of `export_app!` with `BackgroundTime::Started` when the system gives it time, with
   BackgroundTasks on iOS and WorkManager on Android, and `BackgroundTime::Ended` when that time is
   over. If the Rust code is not running, it starts then, without a window, and the app gets its
-  `start` event first. It says `FinishTask` when it is done. A failed run planned once is tried
+  `start` event and `Phase::Background` first. It says `FinishTask` when it is done. A failed run planned once is tried
   again on Android, and not on iOS. A browser can't do it yet. For it,
   `EveryrustApp.prepare(plugins:)` on iOS and `prepareEveryrust` on Android let a plugin start the
   Rust app without its UI, and `PluginRegistry.start` does it. In `offline-shop`, the bills are

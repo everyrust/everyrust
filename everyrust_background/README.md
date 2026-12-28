@@ -36,7 +36,8 @@ Event::Background(Ended(_)) => model.loading = false,
    the name, so ask at each start of the app.
 2. **When the system gives the app time,** the app gets the `background` event of `export_app!`,
    with `BackgroundTime::Started` and the name. If the Rust code is not running yet, it starts
-   first, without a window, and the app gets its `start` event before that.
+   first, without a window, and the app gets its `start` event and `Phase::Background` before
+   that.
 3. **Do the work, and say `FinishTask`** with the name as soon as it is done, also if it failed
    (`FinishTask::new(name).failed()`). The platform waits for it, and stops the app soon after.
 4. **If the time is over first,** the app gets `BackgroundTime::Ended` with the name. Stop the
@@ -63,7 +64,9 @@ Event::Background(Ended(_)) => model.loading = false,
   notification, does not start it. If the UI opens while the work runs, it shows the same app.
 - **`start` comes once, also without a window.** The app gets its `start` event whenever the
   Rust code starts, also for a run in the background, so that it can load its state. Nothing
-  is on screen then, so don't ask the user anything in `start`.
+  is on screen then, so don't ask the user anything in `start`. Right after `start`, the `phase`
+  event of `export_app!` says `Phase::Background`, and `Phase::Foreground` comes when the user
+  opens the app.
 - **A name is one work.** Two runs of the same name never overlap.
 - **`needs_network()` on iOS** counts only together with `needs_charging()`. A short refresh has no
   such condition there, so a request can fail without a network, and the work then waits for the

@@ -97,7 +97,7 @@ public final class Engine {
     }
 
     /// Tell the app that the user sees it, or no longer.
-    func change(to phase: ScenePhase) {
+    package func change(to phase: ScenePhase) {
         // `inactive` is for example while a system question is above the app.
         guard let root, phase != .inactive else { return }
         send(root, .phase(foreground: phase == .active))
