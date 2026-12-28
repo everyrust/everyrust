@@ -175,8 +175,9 @@ app. It behaves like the server of [`everyrust_api`](https://github.com/everyrus
 
 - **Several users on one device:** give each job the id of its user with `Job::account`, and the
   same to `Server::account`. Otherwise the next user sends the jobs of the last one.
-- **Only while the app is open.** The platforms can stop an app in the background, and then the
-  jobs wait until it is open again.
+- **Only while the app runs.** The platforms can stop an app in the background, and then the
+  jobs wait until it is open again, or until
+  [`everyrust_background`](../everyrust_background/README.md#with-everyrust_sync) gives it time.
 - **No timer.** If only the server had a problem, the jobs go with the next call of `send`. A
   button "Send now" is a good idea.
 - **Load the new data after `Event::Synced`.** Rows that came from the server are in the

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_background`, for work while the app is not on screen: the app plans
+  work with a name, an interval and conditions such as a network, and gets the event `background`
+  of `export_app!` when the system gives it time, with BackgroundTasks on iOS and WorkManager on
+  Android. If the app was closed, it starts without a window. It says `FinishTask` when it is done.
+  A browser can't do it yet. For it, `EveryrustApp.start(plugins:)` on iOS and `startEveryrust` on
+  Android start the Rust app without its UI. In `offline-shop`, the bills are sent in the background.
 - Added the plugin `everyrust_maps`, a map of a place with markers: MapKit on iOS, Google Maps on
   Android with a key of the app, and a link to Google Maps in a browser. In `tea-shop`, each tea
   shows where it grows.

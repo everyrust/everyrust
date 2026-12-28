@@ -2,13 +2,16 @@
 //! can be switched off.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
+use everyrust_background::{FinishTask, ScheduleTask};
 use everyrust_core::{App, Command};
 use everyrust_db::testing::TestDatabase;
 use everyrust_ui::UiEffect;
 use everyrust_ui::http::HttpError;
 use everyrust_ui::http::protocol::{HttpRequest, HttpResponse, HttpResult};
-use offline_shop::{Event, Model, Shop};
+use everyrust_ui::plugin::{Call, PluginOperation};
+use offline_shop::{Event, Model, SEND_BILLS, Shop};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -18,6 +21,8 @@ struct Phone {
     is_online: bool,
     /// The bills that the server has, with their keys.
     server: HashMap<String, Value>,
+    /// What the app asked the plugins for.
+    plugins: Vec<PluginOperation>,
 }
 
 impl Phone {
@@ -42,6 +47,10 @@ impl Phone {
                     UiEffect::Http(mut request) => {
                         let result = self.serve(&request.operation);
                         request.resolve(result).unwrap();
+                    }
+                    UiEffect::Plugin(mut request) => {
+                        self.plugins.push(request.operation.clone());
+                        request.resolve(Ok("null".into())).unwrap();
                     }
                     _ => {}
                 }
@@ -91,6 +100,11 @@ impl Phone {
         let mut all = String::new();
         collect(&Shop.view(&self.model), &mut all);
         all
+    }
+
+    /// The last call of a plugin of this kind.
+    fn asked<C: Call>(&self) -> Option<C> {
+        self.plugins.iter().rev().find_map(PluginOperation::read)
     }
 
     fn shows(&self, text: &str) {
@@ -183,4 +197,28 @@ fn a_refused_bill_can_be_undone() {
     phone.send(Event::UndoPressed(job));
     phone.shows("1 sold, 0 to send");
     phone.shows("Nu. 5.74 · 15 left");
+}
+
+#[test]
+fn the_bills_are_sent_in_the_background() {
+    let mut phone = opened();
+    let planned = phone.asked::<ScheduleTask>();
+    let hourly = ScheduleTask::every(SEND_BILLS, Duration::from_secs(3600));
+    assert_eq!(planned, Some(hourly.needs_network()));
+    phone.send(Event::SellPressed(1));
+
+    // The system starts the app without a window, and there is no network.
+    phone.model = Model::default();
+    phone.send(Event::Started);
+    phone.plugins.clear();
+    phone.send(Event::Background(SEND_BILLS.into()));
+    let finished = phone.asked::<FinishTask>();
+    assert_eq!(finished, Some(FinishTask::new(SEND_BILLS).failed()));
+
+    phone.is_online = true;
+    phone.plugins.clear();
+    phone.send(Event::Background(SEND_BILLS.into()));
+    let finished = phone.asked::<FinishTask>();
+    assert_eq!(finished, Some(FinishTask::new(SEND_BILLS)));
+    assert_eq!(phone.server.len(), 1);
 }

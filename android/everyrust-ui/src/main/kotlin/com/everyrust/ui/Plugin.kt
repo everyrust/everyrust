@@ -49,6 +49,9 @@ internal constructor(
     /** Android can create another activity at any time, so don't keep the old one alive. */
     internal var activity = WeakReference<Context>(null)
 
+    /** The engine hears of the work in the background here. */
+    internal var onBackground: (String) -> Boolean = { false }
+
     init {
         plugins.forEach { it.register(this) }
     }
@@ -99,6 +102,13 @@ internal constructor(
                 }
         }
     }
+
+    /**
+     * Tells the app that the system gives it time now for its work in the background with this
+     * name. The app gets the `background` event of `export_app!`. Gives false if the app can't take
+     * it, for example because it has no such event. Call it on the main thread.
+     */
+    fun background(name: String): Boolean = onBackground(name)
 
     internal fun run(name: String, input: String, done: (EffectResult) -> Unit) {
         val call = calls[name]

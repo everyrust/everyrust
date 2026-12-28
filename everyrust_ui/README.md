@@ -493,6 +493,9 @@ Event::PhaseChanged(Phase::Foreground) => load_again(),
 - The platform can end the app then, without another event. Small work such as `Storage::set` has
   time. A request to a server can be cut off.
 - Turning an Android phone is not a change.
+- For work while the app is not on screen, such as sending what waits, the plugin
+  [`everyrust_background`](../everyrust_background) asks the system for time, and the app gets the
+  event `background`.
 
 ## With and without a network
 

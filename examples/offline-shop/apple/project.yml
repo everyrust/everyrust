@@ -17,6 +17,8 @@ schemes:
 packages:
   EveryrustUI:
     path: ../../../swift/EveryrustUI
+  EveryrustBackground:
+    path: ../../../swift/EveryrustBackground
 targets:
   "OfflineShop":
     type: application
@@ -26,6 +28,7 @@ targets:
     dependencies:
       - package: EveryrustUI
         product: EveryrustHost
+      - package: EveryrustBackground
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.example.offlineshop
       # So that no app name is also the name of a Swift module.

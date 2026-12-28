@@ -75,6 +75,9 @@ pub enum Action {
     Online { online: bool },
     /// A link opened the app. It goes the same way as [`Resize`](Self::Resize).
     Link { url: String },
+    /// The platform gives the app time for its work in the background with this name, such as
+    /// with `everyrust_background`. It goes the same way as [`Resize`](Self::Resize).
+    Background { name: String },
     /// The view of a plugin says what the user did, in JSON.
     Plugin { output: String },
 }

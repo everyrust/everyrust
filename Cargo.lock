@@ -645,6 +645,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_background"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "everyrust_cli"
 version = "0.0.1"
 dependencies = [

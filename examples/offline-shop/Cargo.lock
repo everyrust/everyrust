@@ -338,6 +338,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
+name = "everyrust_background"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+]
+
+[[package]]
 name = "everyrust_core"
 version = "0.20.0"
 dependencies = [
@@ -371,6 +380,7 @@ dependencies = [
  "anyhow",
  "libloading",
  "serde_json",
+ "socket2",
 ]
 
 [[package]]
@@ -1110,6 +1120,7 @@ checksum = "bc0287524726960e07b119cebd01678f852f147742ae0d925e6a520dca956126"
 name = "offline_shop"
 version = "0.1.0"
 dependencies = [
+ "everyrust_background",
  "everyrust_core",
  "everyrust_db",
  "everyrust_sync",

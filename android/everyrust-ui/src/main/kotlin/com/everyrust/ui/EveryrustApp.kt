@@ -55,15 +55,7 @@ private var engine: Engine? = null
 @Composable
 fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
     val screen = LocalContext.current
-    val context = screen.applicationContext
-    val engine =
-        engine
-            ?: Engine(
-                    transport(context, library),
-                    PluginRegistry(plugins, context),
-                    NativeEffects(context),
-                )
-                .also { engine = it }
+    val engine = startEngine(screen, library, plugins)
     SideEffect { engine.plugins.activity = WeakReference(screen) }
     val density = LocalDensity.current
     FastestScreen()
@@ -92,6 +84,22 @@ fun EveryrustApp(library: String, plugins: List<Plugin> = emptyList()) {
             }
         }
     }
+}
+
+/**
+ * Starts the Rust app without its UI, such as for work in the background. Call it in
+ * `Application.onCreate`, with the same parameters as [EveryrustApp], which then shows this app.
+ */
+fun startEveryrust(context: Context, library: String, plugins: List<Plugin> = emptyList()) {
+    startEngine(context, library, plugins)
+}
+
+private fun startEngine(context: Context, library: String, plugins: List<Plugin>): Engine {
+    val app = context.applicationContext
+    return engine
+        ?: Engine(transport(app, library), PluginRegistry(plugins, app), NativeEffects(app)).also {
+            engine = it
+        }
 }
 
 /** The Rust code in the app, or in a debug build that of `everyrust dev`, if it is there. */

@@ -50,6 +50,7 @@ pub struct Host<A: App> {
     on_online: Option<fn(bool) -> A::Event>,
     online: bool,
     on_link: Option<fn(Link) -> A::Event>,
+    on_background: Option<fn(String) -> A::Event>,
     theme: Option<Theme>,
     pub(crate) outstanding: Outstanding,
     /// Only during development.
@@ -72,6 +73,7 @@ where
             on_online: None,
             online: true,
             on_link: None,
+            on_background: None,
             theme: None,
             outstanding: Outstanding::default(),
             recorder: None,
@@ -117,6 +119,15 @@ where
     #[must_use]
     pub fn on_link(mut self, event: fn(Link) -> A::Event) -> Self {
         self.on_link = Some(event);
+        self
+    }
+
+    /// Send an event to the app when the platform gives it time for work in the background, with
+    /// the name of that work. The plugin `everyrust_background` plans such work, and the app says
+    /// when it is done.
+    #[must_use]
+    pub fn on_background(mut self, event: fn(String) -> A::Event) -> Self {
+        self.on_background = Some(event);
         self
     }
 
@@ -181,6 +192,7 @@ where
             })),
             Action::Online { online } => Ok(self.change_online(online)),
             Action::Link { url } => self.open(&url),
+            Action::Background { name } => self.background(name),
             _ => self.ui.dispatch(event),
         };
         if let (Ok(_), Some(recorder), Some(entry)) = (&result, &mut self.recorder, entry) {
@@ -215,6 +227,16 @@ where
             .parse()
             .map_err(|error: crate::ParseLinkError| UiError::InvalidEvent(error.to_string()))?;
         Ok(self.tell(self.on_link.map(|event| event(link))))
+    }
+
+    /// Without the event, the platform would wait for an answer until its time is over.
+    fn background(&mut self, name: String) -> Result<Update<UiEffect>, UiError> {
+        let event = self.on_background.ok_or_else(|| {
+            UiError::InvalidEvent(format!(
+                "the app has no `background` in `export_app!`, so it can't do \"{name}\""
+            ))
+        })?;
+        Ok(self.ui.send(event(name)))
     }
 
     /// Send an event that doesn't come from the UI, if the app wants it.
@@ -304,6 +326,8 @@ fn read<'a, T: Deserialize<'a>>(json: &'a [u8]) -> Result<T, UiError> {
 ///     online = Event::OnlineChanged,
 ///     // The user opened a link to the app.
 ///     link = Event::LinkOpened,
+///     // The platform gives the app time for work in the background, with `everyrust_background`.
+///     background = Event::Background,
 ///     // The look of the app.
 ///     theme = theme::theme(),
 /// );
@@ -320,6 +344,7 @@ macro_rules! export_app {
         $(, phase = $on_phase:expr)?
         $(, online = $on_online:expr)?
         $(, link = $on_link:expr)?
+        $(, background = $on_background:expr)?
         $(, theme = $theme:expr)?
         $(,)?
     ) => {
@@ -334,6 +359,7 @@ macro_rules! export_app {
                     $(.on_phase($on_phase))?
                     $(.on_online($on_online))?
                     $(.on_link($on_link))?
+                    $(.on_background($on_background))?
                     $(.theme($theme))?
             }
 

@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+everyrust_background.workspace = true
 everyrust_core.workspace = true
 everyrust_sync.workspace = true
 everyrust_ui.workspace = true
@@ -28,6 +29,7 @@ publish = false
 # If you move the app or Everyrust, change the path here, in `apple/project.yml` and in
 # `android/settings.gradle.kts`.
 [workspace.dependencies]
+everyrust_background = { path = "../../everyrust_background" }
 everyrust_core = { path = "../../everyrust_core" }
 everyrust_db = { path = "../../everyrust_db" }
 everyrust_sync = { path = "../../everyrust_sync" }

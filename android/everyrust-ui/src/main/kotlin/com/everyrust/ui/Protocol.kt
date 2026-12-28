@@ -586,5 +586,7 @@ internal sealed interface Action {
 
     @Serializable @SerialName("link") data class Link(val url: String) : Action
 
+    @Serializable @SerialName("background") data class Background(val name: String) : Action
+
     @Serializable @SerialName("plugin") data class Plugin(val output: String) : Action
 }

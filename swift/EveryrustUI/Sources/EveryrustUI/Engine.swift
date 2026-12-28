@@ -70,6 +70,7 @@ public final class Engine {
         self.effects = effects
         receive(transport.start())
         self.plugins.onOpen = { [weak self] in self?.open($0) }
+        self.plugins.onBackground = { [weak self] in self?.background($0) ?? false }
         transport.onReload { [weak self] reply in
             self?.failure = nil
             self?.receive(reply)
@@ -113,6 +114,19 @@ public final class Engine {
         send(root, .link(url: url.absoluteString))
     }
 
+    /// The system gives the app time for its work with this name. Gives false if the app can't
+    /// take it, for example because its `export_app!` has no `background`.
+    func background(_ name: String) -> Bool {
+        guard let root else { return false }
+        do {
+            let event = UIEvent(node: root.id, action: .background(name: name))
+            return receive(transport.dispatch(try JSONEncoder().encode(event)))
+        } catch {
+            fail(error)
+            return false
+        }
+    }
+
     private func resolve(_ id: UInt64, _ result: EffectResult) {
         do {
             let response = try JSONEncoder().encode(EffectResponse(id: id, result: result))
@@ -122,7 +136,9 @@ public final class Engine {
         }
     }
 
-    private func receive(_ data: Data) {
+    /// Gives false if the app rejected the event.
+    @discardableResult
+    private func receive(_ data: Data) -> Bool {
         do {
             let reply = try JSONDecoder().decode(Reply.self, from: data)
             if let error = reply.error {
@@ -146,8 +162,10 @@ public final class Engine {
                 }
                 effects.run(request.effect) { [weak self] in self?.resolve(request.id, $0) }
             }
+            return reply.error == nil
         } catch {
             fail(error)
+            return false
         }
     }
 

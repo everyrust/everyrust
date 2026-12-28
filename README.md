@@ -202,6 +202,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_unlock`](./everyrust_unlock)       | Unlock with a face, a finger or the screen lock (a plugin) |
 | [`everyrust_maps`](./everyrust_maps)           | A map of a place, with markers (a plugin)                  |
 | [`everyrust_location`](./everyrust_location)   | Where the device is (a plugin)                             |
+| [`everyrust_background`](./everyrust_background) | Work while the app is not on screen (a plugin)           |
 | [`everyrust_web_view`](./everyrust_web_view)   | A web page in the app, and sign-in with a browser (a plugin) |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |

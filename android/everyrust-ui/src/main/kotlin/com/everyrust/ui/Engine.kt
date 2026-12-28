@@ -44,6 +44,7 @@ internal class Engine(
 
     init {
         receive(transport.start())
+        plugins.onBackground = ::background
         transport.onReload {
             failure = null
             receive(it)
@@ -75,12 +76,23 @@ internal class Engine(
         root?.let { send(it, Action.Link(url)) }
     }
 
+    /**
+     * The system gives the app time for its work with this name. Gives false if the app can't take
+     * it, for example because its `export_app!` has no `background`.
+     */
+    fun background(name: String): Boolean {
+        val root = root ?: return false
+        val event = json.encodeToString(UiEvent(root.id, Action.Background(name)))
+        return receive(transport.dispatch(event.encodeToByteArray()))
+    }
+
     private fun resolve(id: Long, result: EffectResult) {
         val response = json.encodeToString(EffectResponse(id, result))
         receive(transport.resolve(response.encodeToByteArray()))
     }
 
-    private fun receive(bytes: ByteArray) {
+    /** Gives false if the app rejected the event. */
+    private fun receive(bytes: ByteArray): Boolean {
         try {
             val reply = json.decodeFromString<Reply>(bytes.decodeToString())
             // For example a tap on a row that is being removed.
@@ -97,10 +109,12 @@ internal class Engine(
                     else -> effects.run(effect) { resolve(request.id, it) }
                 }
             }
+            return reply.error == null
         } catch (e: IllegalArgumentException) {
             // A reply that can't be read, or a patch for an unknown node.
             Log.e(TAG, "The UI can't be updated", e)
             failure = e.message ?: e.toString()
+            return false
         }
     }
 

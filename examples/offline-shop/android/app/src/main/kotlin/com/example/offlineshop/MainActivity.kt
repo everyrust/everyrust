@@ -10,6 +10,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { EveryrustApp(library = "offline_shop") }
+        setContent { EveryrustApp(library = LIBRARY, plugins = PLUGINS) }
     }
 }
