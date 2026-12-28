@@ -655,6 +655,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_camera"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_cli"
 version = "0.0.1"
 dependencies = [
