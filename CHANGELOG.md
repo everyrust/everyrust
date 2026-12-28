@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_sound`, which plays and records sound. `SoundPlayer` is the player of
+  the platform in a screen: AVKit's `AVPlayerViewController` on iOS, Media3's Material 3
+  `MiniController` on Android, and `<audio controls>` in a browser. `PlaySound` plays a short
+  sound without a player, along with the music of other apps, and quiet when the phone is silent.
+  `RecordSound` and `StopRecording` record from the microphone into an M4A file with AAC, and in a
+  browser into what it records, M4A or Opus in WebM or Ogg. The user is asked for the microphone
+  the first time. In `tea-shop`, a gift card can have a recorded message.
 - Added the plugin `everyrust_background`, for work while the app is not on screen: the app plans
   work with a name, an interval and conditions such as a network, and gets the event `background`
   of `export_app!` with `BackgroundTime::Started` when the system gives it time, with

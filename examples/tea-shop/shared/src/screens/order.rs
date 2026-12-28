@@ -101,6 +101,7 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>, can_remind: bool) 
         if let Some(problem) = &form.video_problem {
             content = content.child(Text::new(problem.to_string()).caption());
         }
+        content = voice(form, content);
     }
     let content = content
         .child(Checkbox::new(
@@ -111,4 +112,33 @@ pub fn order(form: &Form, saved: &Saved, today: Option<Date>, can_remind: bool) 
         .child(app_total(saved.cart.total()))
         .child(app_button("Send order", Event::OrderSent).fill());
     Screen::new("Your order", content)
+}
+
+/// A message that the user records for the card, and can listen to.
+fn voice(form: &Form, mut content: Column<Event>) -> Column<Event> {
+    content = match &form.voice {
+        _ if form.is_recording => content.child(Button::new("Stop recording", Event::StopPressed)),
+        None => content.child(Button::new("Record a message", Event::RecordPressed)),
+        Some(voice) => content
+            .child(voice.player("Your message for the card"))
+            .child(
+                Row::new()
+                    .child(Button::new("Record again", Event::RecordPressed))
+                    .child(Button::new("Remove message", Event::VoiceRemoved).destructive()),
+            ),
+    };
+    if let Some(problem) = &form.voice_problem {
+        content = match problem {
+            PluginError::Denied => content
+                .child(
+                    Text::new("Allow the microphone in the settings to record a message").caption(),
+                )
+                .child(Button::new("Open settings", Event::SettingsPressed)),
+            PluginError::Unavailable => {
+                content.child(Text::new("There is no microphone here").caption())
+            }
+            problem => content.child(Text::new(problem.to_string()).caption()),
+        };
+    }
+    content
 }

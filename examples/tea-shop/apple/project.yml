@@ -16,6 +16,8 @@ packages:
     path: ../../../swift/EveryrustScan
   EveryrustShare:
     path: ../../../swift/EveryrustShare
+  EveryrustSound:
+    path: ../../../swift/EveryrustSound
   EveryrustUnlock:
     path: ../../../swift/EveryrustUnlock
 targets:
@@ -34,6 +36,7 @@ targets:
       - package: EveryrustPhotos
       - package: EveryrustScan
       - package: EveryrustShare
+      - package: EveryrustSound
       - package: EveryrustUnlock
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.everyrust.examples.teashop

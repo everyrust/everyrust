@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The user is asked when the app starts to record. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- A phone without a microphone can still install the app, and recording is unavailable. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+</manifest>
