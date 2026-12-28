@@ -10,6 +10,11 @@
   also takes a merge of the app for a kind of rows.
 - Added the plugin `everyrust_unlock`, to ask for the face, the finger or the screen lock of the user.
   In `tea-shop`, it can lock the past orders.
+- Added the plugin `everyrust_web_view`: a web page inside a screen, with `WKWebView` on iOS,
+  `WebView` on Android and an `<iframe>` in a browser, and sign-in on a website, such as with OAuth,
+  in the browser of the platform: `ASWebAuthenticationSession` on iOS, and an Auth Tab or a Custom
+  Tab on Android. The answer must have the `state` of the link. In a browser, a page of the app's
+  own origin runs in the frame without that origin. It is not tried yet on a phone.
 - Added `PickVideos` and `PickMedia` to the plugin `everyrust_photos`, which pick videos, or photos
   and videos together, with the picker of each platform. A video is a file, which `Video` plays.
   Its `size` and, on iOS and Android, its `path` help to send a large one a part at a time.

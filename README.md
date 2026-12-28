@@ -200,6 +200,7 @@ compares it with the last one, and sends only the changes to the renderer of the
 | [`everyrust_push`](./everyrust_push)           | Push notifications (a plugin)                              |
 | [`everyrust_sign_in`](./everyrust_sign_in)     | Sign in with Apple, Google and passkeys (a plugin)         |
 | [`everyrust_unlock`](./everyrust_unlock)       | Unlock with a face, a finger or the screen lock (a plugin) |
+| [`everyrust_web_view`](./everyrust_web_view)   | A web page in the app, and sign-in with a browser (a plugin) |
 | [`everyrust_core`](./everyrust_core)           | Runtime, commands and effects, FFI bridge, type generation |
 | [`everyrust_macros`](./everyrust_macros)       | The `#[effect]` macro                                      |
 | [`everyrust_http`](./everyrust_http)           | HTTP capability                                            |
@@ -217,7 +218,7 @@ With the UI in Rust:
 
 - [`tea-shop`](./examples/tea-shop): a small shop with a cart, an order form and a theme
 - [`push`](./examples/push): push notifications, on iOS and Android
-- [`sign-in`](./examples/sign-in): Apple, Google and passkeys
+- [`sign-in`](./examples/sign-in): Apple, Google, passkeys and a browser, and a web page in the app
 - [`notes-native`](./examples/notes-native): notes kept on the device, and a tab to try the widgets
 - [`offline-shop`](./examples/offline-shop): 10,000 products and their bills in a database on the device, sent when there is a connection
 
