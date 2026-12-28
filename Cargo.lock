@@ -875,6 +875,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_purchases"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "everyrust_push"
 version = "0.1.0"
 dependencies = [
