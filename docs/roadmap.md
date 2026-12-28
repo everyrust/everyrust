@@ -43,7 +43,8 @@ Everything under [Later](#later) comes after these. Maps are done,
 device is done, [`everyrust_location`](../everyrust_location), and not tried yet on a device. Work
 in the background is done for iOS and Android, [`everyrust_background`](../everyrust_background),
 and not tried yet on a device. Scanning a QR code or a barcode is done,
-[`everyrust_scan`](../everyrust_scan), and not tried yet on a device.
+[`everyrust_scan`](../everyrust_scan), and not tried yet on a device. Selling digital goods is done,
+[`everyrust_purchases`](../everyrust_purchases), and not tried yet with the stores.
 Animations don't depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -113,6 +114,7 @@ privacy forms short.
 | Where the device is (plugin) | Core Location | Fused Location, or LocationManager without Google Play services | Geolocation |
 | Work in the background (plugin) | BackgroundTasks | WorkManager | None yet, needs the app in a service worker |
 | Web page in the app, sign in with a browser (plugin) | WKWebView, ASWebAuthenticationSession | WebView, Auth Tab and Custom Tabs | `<iframe>`, redirect |
+| Selling digital goods (plugin) | StoreKit | Play Billing | None, a payment service on the server |
 
 ### Must have
 
@@ -127,7 +129,6 @@ privacy forms short.
 
 | | iOS | Android | Browser |
 | --- | --- | --- | --- |
-| Selling digital goods | StoreKit | Play Billing | A payment service |
 | Paying for real goods | Apple Pay | Google Pay | Payment Request |
 | Ads | Google Mobile Ads | Google Mobile Ads | AdSense |
 | Live camera inside a screen | AVFoundation | CameraX | `getUserMedia` |

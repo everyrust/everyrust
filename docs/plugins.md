@@ -81,6 +81,10 @@ class BatteryPlugin : Plugin {
   `PluginRegistry.start(context)` in Kotlin start the Rust code first, if the app prepared it with
   `EveryrustApp.prepare(plugins:)` or `prepareEveryrust`.
   [`everyrust_background`](../everyrust_background) does it.
+- **Something that comes later, many times,** such as a purchase that a parent agreed to: a call
+  can wait until there is one, and keep what comes meanwhile for the next time. The app asks again
+  after each answer. Answer an earlier call that still waits with nothing, so that only one waits.
+  [`everyrust_purchases`](../everyrust_purchases) does it with `PurchaseUpdates`.
 - **Files:** use `plugin::Bytes` in Rust, `Data` in Swift, and a `String` with `Base64` in Kotlin.
 - **Nothing to answer:** use `type Output = ()`, and return nothing in Swift and Kotlin.
 

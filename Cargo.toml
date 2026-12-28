@@ -15,6 +15,7 @@ members = [
     "everyrust_macros",
     "everyrust_maps",
     "everyrust_photos",
+    "everyrust_purchases",
     "everyrust_push",
     "everyrust_scan",
     "everyrust_share",

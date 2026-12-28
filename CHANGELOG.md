@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added the plugin `everyrust_purchases`, to sell digital goods with the store of the platform:
+  StoreKit 2 on iOS and Google Play Billing 9 on Android, with the system's sheet to pay. The app
+  loads products with the price as the store writes it, buys one (purchased, pending or
+  cancelled), finishes or consumes it, and reads what the user owns, also after "Restore
+  purchases". Purchases that complete outside of the app, such as after Ask to Buy, come from
+  `PurchaseUpdates`, which the app asks again after each answer. Each purchase has what a server
+  needs to check it: the signed transaction of Apple, or the purchase token of Google Play. A
+  browser has no store, and answers `PluginError::Unavailable`.
 - Added the plugin `everyrust_background`, for work while the app is not on screen: the app plans
   work with a name, an interval and conditions such as a network, and gets the event `background`
   of `export_app!` with `BackgroundTime::Started` when the system gives it time, with
