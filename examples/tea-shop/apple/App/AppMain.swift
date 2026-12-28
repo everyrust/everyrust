@@ -4,6 +4,7 @@ import EveryrustHost
 import EveryrustMaps
 import EveryrustNotifications
 import EveryrustPhotos
+import EveryrustScan
 import EveryrustShare
 import EveryrustUI
 import EveryrustUnlock
@@ -13,7 +14,7 @@ import SwiftUI
 struct AppMain: App {
     private let plugins: [any Plugin] = [
         SharePlugin(), PhotosPlugin(), DevicePlugin(), FilesPlugin(), NotificationsPlugin(),
-        UnlockPlugin(), MapsPlugin(),
+        UnlockPlugin(), MapsPlugin(), ScanPlugin(),
     ]
 
     var body: some Scene {

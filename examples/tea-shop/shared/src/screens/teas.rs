@@ -32,7 +32,8 @@ pub fn teas(model: &Model) -> Navigation<Event> {
 
     let mut screen = Screen::new("Teas", content)
         .search("Name or country", &filter.text, Event::Searched)
-        .toolbar(Button::new("Filter", Event::FilterPressed).icon(IconName::Filter));
+        .toolbar(Button::new("Filter", Event::FilterPressed).icon(IconName::Filter))
+        .toolbar(Button::new("Scan", Event::ScanPressed));
     if model.is_filtering {
         screen = screen.sheet(filter_sheet(filter, teas.len()), Event::FilterClosed);
     }

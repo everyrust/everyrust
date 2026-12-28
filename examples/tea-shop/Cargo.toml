@@ -18,6 +18,7 @@ everyrust_files = { path = "../../everyrust_files" }
 everyrust_maps = { path = "../../everyrust_maps" }
 everyrust_notifications = { path = "../../everyrust_notifications" }
 everyrust_photos = { path = "../../everyrust_photos" }
+everyrust_scan = { path = "../../everyrust_scan" }
 everyrust_share = { path = "../../everyrust_share" }
 everyrust_ui = { path = "../../everyrust_ui" }
 everyrust_web = { path = "../../everyrust_web" }

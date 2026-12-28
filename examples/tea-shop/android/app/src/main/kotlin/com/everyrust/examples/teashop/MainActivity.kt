@@ -9,6 +9,7 @@ import com.everyrust.files.FilesPlugin
 import com.everyrust.maps.MapsPlugin
 import com.everyrust.notifications.NotificationsPlugin
 import com.everyrust.photos.PhotosPlugin
+import com.everyrust.scan.ScanPlugin
 import com.everyrust.share.SharePlugin
 import com.everyrust.ui.EveryrustApp
 import com.everyrust.unlock.UnlockPlugin
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
                         NotificationsPlugin(),
                         UnlockPlugin(),
                         MapsPlugin(),
+                        ScanPlugin(),
                     ),
             )
         }
