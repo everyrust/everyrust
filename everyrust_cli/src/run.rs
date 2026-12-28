@@ -131,7 +131,18 @@ pub fn install(app: &App, device: &Device, mode: Mode) -> Result<Installed> {
         (Ios::Device(Some(id)), xcrun(tool))
     };
     let bundle = app.build_ios(mode, target)?;
-    tools::text(tool.arg(&bundle))?;
+    tools::text(tool.arg(&bundle)).map_err(|error| {
+        if format!("{error:#}")
+            .to_lowercase()
+            .contains("developer mode")
+        {
+            return anyhow::anyhow!(
+                "{error:#}\n\nTurn on Developer Mode on the iPhone, in Settings, Privacy & \
+                 Security. It starts again, and then asks once more"
+            );
+        }
+        error
+    })?;
     let bundle_id = tools::text(
         Command::new("plutil")
             .args(["-extract", "CFBundleIdentifier", "raw", "-o", "-"])
