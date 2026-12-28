@@ -11,7 +11,7 @@ are below.
 | 2. Hot reload | The same for all | The same for all | The same for all | Done |
 | 3. Camera and photos | The system camera, and the photo picker | The system camera, and the photo picker | A file field that opens the camera | Done: [`everyrust_photos`](../everyrust_photos) |
 | 4. Animations | SwiftUI animations | Compose animations | CSS transitions | Planned |
-| 5. Maps | MapKit | Google Maps, with a key of the app | **None** | Needs a decision |
+| 5. Maps | MapKit | Google Maps, with a key of the app | A link to a maps website | Done: [`everyrust_maps`](../everyrust_maps) |
 
 A photo in full screen, with zoom, comes with number 3. iOS has Quick Look for it. Material and
 browsers have no control, so we look at the options first.
@@ -38,7 +38,8 @@ browsers have no control, so we look at the options first.
    and face or fingerprint (done, [`everyrust_unlock`](../everyrust_unlock); tried on a simulator, an
    emulator and in a browser, and not yet on a phone).
 
-Everything under [Later](#later), and location with maps, comes after these. Animations don't
+Everything under [Later](#later), and location, comes after these. Maps are done,
+[`everyrust_maps`](../everyrust_maps), and not tried yet on iOS and Android. Animations don't
 depend on plugins, so they can come at any time.
 
 ## Hot reload
@@ -59,9 +60,17 @@ Rust doesn't send a message for each frame. Free drawing, such as a chart, is a 
 
 ## Maps
 
-- **Android:** Google Maps needs a key from Google for each app, and Google Play services.
-- **Browser:** there is no map control. We need a library, such as MapLibre, and a server that
-  sends the map. This breaks "native first", so we decide it before we build it.
+Done, as the plugin [`everyrust_maps`](../everyrust_maps): a place with markers, and an event when
+the user taps one.
+
+- **iOS:** MapKit's `Map`, which needs no key.
+- **Android:** Google Maps, with `maps-compose`. Each app brings its own key from Google, and the
+  phone needs Google Play services.
+- **Browser:** there is no map control, and we don't draw one. A link opens the place on a maps
+  website, so there is no map library and no server for maps.
+
+Not there yet: the position of the user on the map, routes, groups of many markers, and other
+looks of the map.
 
 ## Every native library that apps need
 
@@ -91,6 +100,7 @@ privacy forms short.
 | Version, device, languages (plugin) | Bundle, UIDevice, Locale | PackageManager, Build, LocaleManager | `navigator` |
 | Haptics (plugin) | UIFeedbackGenerator | HapticFeedbackConstants | Vibration API, not in Safari |
 | Copy and paste text (plugin) | UIPasteboard, PasteButton | ClipboardManager | Clipboard API |
+| Maps (plugin) | MapKit | Google Maps, needs a key and Google Play services | A link to a maps website |
 
 ### Must have
 
@@ -99,7 +109,6 @@ privacy forms short.
 | Pick videos | PHPickerViewController | Photo Picker | File field | Plugin |
 | Permissions | Each framework | Activity Result | Permissions API | Built in |
 | Location | Core Location | Fused Location | Geolocation | Add-on |
-| Maps | MapKit | Google Maps | None, needs MapLibre | Add-on |
 | Push notifications | APNs | Firebase Messaging | Web Push | Add-on |
 | Face or fingerprint | LocalAuthentication | BiometricPrompt | WebAuthn | Add-on |
 | Sign in, passkeys | AuthenticationServices | Credential Manager | WebAuthn | Add-on |

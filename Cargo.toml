@@ -10,6 +10,7 @@ members = [
     "everyrust_files",
     "everyrust_http",
     "everyrust_kv",
+    "everyrust_maps",
     "everyrust_macros",
     "everyrust_photos",
     "everyrust_push",

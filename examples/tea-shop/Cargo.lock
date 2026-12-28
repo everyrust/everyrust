@@ -377,6 +377,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_maps"
+version = "0.1.0"
+dependencies = [
+ "everyrust_ui",
+ "serde",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_notifications"
 version = "0.1.0"
 dependencies = [
@@ -1250,6 +1260,7 @@ dependencies = [
  "everyrust_core",
  "everyrust_device",
  "everyrust_files",
+ "everyrust_maps",
  "everyrust_notifications",
  "everyrust_photos",
  "everyrust_share",

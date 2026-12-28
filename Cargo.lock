@@ -801,6 +801,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "everyrust_maps"
+version = "0.1.0"
+dependencies = [
+ "everyrust_core",
+ "everyrust_ui",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "everyrust_notifications"
 version = "0.1.0"
 dependencies = [

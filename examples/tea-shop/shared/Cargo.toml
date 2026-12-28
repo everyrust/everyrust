@@ -10,6 +10,7 @@ everyrust_core.workspace = true
 everyrust_device.workspace = true
 everyrust_unlock.workspace = true
 everyrust_files.workspace = true
+everyrust_maps.workspace = true
 everyrust_notifications.workspace = true
 everyrust_photos.workspace = true
 everyrust_share.workspace = true
